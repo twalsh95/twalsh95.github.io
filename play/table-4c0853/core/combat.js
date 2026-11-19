@@ -324,6 +324,8 @@ export function attackRoll(S, ctx, rng, att, tgt, attackIdx = 0, opts = {}) {
   att.hidden = false; att.disNext = false; att.aimed = false; tgt.markAdv = false;
   if (att.conds.includes('invisible') && att.invisBy) { att.conds = att.conds.filter((c) => c !== 'invisible'); }
   const modeTxt = mode ? ` (${mode === 'adv' ? 'advantage: ' + adv.join(', ') : 'disadvantage: ' + dis.join(', ')})` : '';
+  if (att.blessed && !r.fumble) { const b = rng.dice.die(4); r.total += b; say(S, `Bless adds ${b}.`); }
+  if (att.inspired && !r.fumble && !r.crit && r.total < ac) { const b = rng.dice.die(att.inspired); r.total += b; att.inspired = 0; say(S, `${att.name} spends Bardic Inspiration: +${b}.`); }
   const hit = !r.fumble && (r.crit || r.total >= ac);
   // Wizard Shield reaction for PCs: AI auto-casts if it would turn a hit into a miss.
   if (hit && !r.crit && tgt.kind === 'pc' && !tgt.reactionUsed) {
