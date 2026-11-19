@@ -3,6 +3,7 @@
 // death saves is "taken out" and wakes after the fight with 1 HP.
 import { derive, d20Test, rollDamage, applyDamage, heal, spendSlot, hasSlot, resLeft, mod } from './rules.js';
 import { buildEncounter } from './variety.js';
+import { shortName } from './text.js';
 
 export const LEGEND = {
   '.': { t: 'floor' }, '#': { t: 'wall', block: true, los: true }, '~': { t: 'water', cost: 2 }, '*': { t: 'ice', cost: 2, slick: true },
@@ -89,7 +90,7 @@ export function startCombat(S, enc, ctx, rng) {
   partyIds.forEach((id, i) => {
     const rt = S.chars[id], d = ctx.derived(S, id);
     const [x, y] = pickSpot(sp, i);
-    C.units[id] = { id, kind: 'pc', ref: id, team: 'party', name: rt.sheet.name.split(' ')[0], x, y, hp: rt.hp, maxHp: d.hpMax, ac: rt.mageArmor ? Math.max(d.ac, d.mageArmorAC) : d.ac, speed: d.speed, conds: rt.hp <= 0 ? ['unconscious', 'prone'] : [], init: 0 };
+    C.units[id] = { id, kind: 'pc', ref: id, team: 'party', name: shortName(rt.sheet.name), x, y, hp: rt.hp, maxHp: d.hpMax, ac: rt.mageArmor ? Math.max(d.ac, d.mageArmorAC) : d.ac, speed: d.speed, conds: rt.hp <= 0 ? ['unconscious', 'prone'] : [], init: 0 };
   });
   const comps = Object.values(S.companions).filter((c) => c.hp > 0 && !c.waiting);
   comps.forEach((c, i) => {

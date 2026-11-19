@@ -1,6 +1,9 @@
 // Narration helpers: condition checks, templating, and anti-repeat variant picking.
 // Pure functions over (state, ctx). No DOM.
 
+// Short name for narration: first word, unless the name starts with an article ("The Duke").
+export const shortName = (full) => { const w = String(full || '').split(' '); return /^(the|a|an)$/i.test(w[0]) && w.length > 1 ? w.slice(0, 2).join(' ') : w[0]; };
+
 const PRON = {
   she: { they: 'she', them: 'her', their: 'her', theyre: "she's", s: 's' },
   he: { they: 'he', them: 'him', their: 'his', theyre: "he's", s: 's' },
@@ -69,7 +72,7 @@ export function fill(text, S, ctx, vars = {}) {
     const [head, tail] = key.split('.');
     if ((head === 'actor' || head === 'leader' || head === 'target') && vars[head + 'Id']) {
       const c = S.chars[vars[head + 'Id']];
-      if (!tail) return c.sheet.name.split(' ')[0];
+      if (!tail) return shortName(c.sheet.name);
       if (tail === 'full') return c.sheet.name;
       return pron(c.sheet.pronouns)[tail] ?? m;
     }
@@ -78,7 +81,7 @@ export function fill(text, S, ctx, vars = {}) {
     if (head === 'companion') return ctx.companionName(S) ?? 'the beast';
     if (head === 'party') return ctx.partyNames(S);
     if (head === 'scene') return ctx.sceneTitle(S);
-    if (head === 'random') { const ids = ctx.partyIds(S); return S.chars[ids[ctx.rand(ids.length)]].sheet.name.split(' ')[0]; }
+    if (head === 'random') { const ids = ctx.partyIds(S); return shortName(S.chars[ids[ctx.rand(ids.length)]].sheet.name); }
     return m;
   });
 }

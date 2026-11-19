@@ -7,6 +7,7 @@ import { cryptoDie, randomSeed, dailySeed } from './core/rng.js';
 import { Store, LocalStorageAdapter } from './core/storage.js';
 import { unlockWithPasskey, mergePacks } from './core/packs.js';
 import { reachable } from './core/combat.js';
+import { shortName } from './core/text.js';
 import { sceneSVG, campaignMapSVG, d20SVG } from './ui/art.js';
 import { ambientStart, ambientStop, ambientVolume, speak, stopSpeaking } from './ui/audio.js';
 
@@ -203,7 +204,7 @@ function activeSeat() {
   if (S.lastHuman && hs.some((s) => s.id === S.lastHuman)) return S.lastHuman;
   return hs[0]?.id || null;
 }
-function seatName(seatId) { const s = APP.S.seats.find((x) => x.id === seatId); if (!s) return ''; return s.playerName || APP.S.chars[s.charId].sheet.name.split(' ')[0]; }
+function seatName(seatId) { const s = APP.S.seats.find((x) => x.id === seatId); if (!s) return ''; return s.playerName || shortName(APP.S.chars[s.charId].sheet.name); }
 
 async function dispatch(cmd) {
   if (!APP.S) return;
@@ -288,7 +289,7 @@ function handoffScreen() {
 
 function partyStrip(v) {
   return h('div', { class: 'party', role: 'list', 'aria-label': 'Party' }, v.party.map((c) => h('button', { class: 'chip' + (c.seat === v.you ? ' active' : ''), role: 'listitem', type: 'button', onclick: () => openSheet(c.id) },
-    h('span', { class: 'nm' }, c.name.split(' ')[0] + (c.controller === 'computer' ? ' 🤖' : ' 🙂')),
+    h('span', { class: 'nm' }, shortName(c.name) + (c.controller === 'computer' ? ' 🤖' : ' 🙂')),
     h('span', { class: 'small muted' }, `${c.className} ${c.level} · AC ${c.ac}`),
     h('span', { class: 'small' }, `HP ${c.hp}/${c.hpMax}${c.tempHp ? ' +' + c.tempHp : ''}`),
     h('div', { class: 'hp' + (c.hp < c.hpMax / 3 ? ' low' : '') }, h('i', { style: `width:${Math.max(0, (100 * c.hp) / c.hpMax)}%` })),
@@ -346,7 +347,7 @@ function actionPanel(v) {
   switch (p.kind) {
     case 'choice': case 'vote': return choicePanel(v, p);
     case 'actor': return h('div', {}, h('h3', {}, 'Who tries it?'), h('p', { class: 'small muted' }, p.label), p.candidates.map((c) => btn([h('b', {}, c.name), h('span', { class: 'meta' }, `${fmt(c.mod)}`)], () => dispatch({ t: 'actor', seat: v.you, char: c.id }), 'opt')));
-    case 'roll': return h('div', {}, h('h3', {}, `${v.party.find((c) => c.id === p.charId)?.name.split(' ')[0]}: roll!`),
+    case 'roll': return h('div', {}, h('h3', {}, `${shortName(v.party.find((c) => c.id === p.charId)?.name)}: roll!`),
       h('div', { class: 'explain' }, p.explain, ' ', whatsThis('d20test'), p.mode ? whatsThis(p.mode === 'adv' ? 'advantage' : 'disadvantage') : null),
       btn([h('span', { html: d20SVG('') , style: 'width:28px;height:28px;display:inline-block' }), 'Roll the d20'], (e) => rollAnim(e.currentTarget, () => dispatch({ t: 'roll', seat: v.you })), 'primary bigroll'));
     case 'reroll': return h('div', {}, h('h3', {}, `${p.total} vs DC ${p.dc}. Not quite.`), p.options.map((o) => btn(o.label, () => dispatch({ t: 'reroll', seat: v.you, use: o.id }), 'opt')), whatsThis('luck'));
@@ -372,7 +373,7 @@ function choicePanel(v, p) {
     p.options.filter((o) => !o.locked).map((o) => {
       const sp = o.spotlight ? v.party.find((c) => c.id === o.spotlight) : null;
       return h('div', { class: 'row', style: 'flex-wrap:nowrap' },
-        btn([h('span', {}, o.label, sp ? [' ', h('span', { class: 'badge' }, `${sp.name.split(' ')[0]}'s idea`)] : ''), o.check ? h('span', { class: 'meta' }, checkMeta(o.check, v)) : null], () => dispatch({ t: isVote ? 'vote' : 'choose', seat: v.you, choice: o.id }), 'opt grow' + (sp ? ' spot' : '')),
+        btn([h('span', {}, o.label, sp ? [' ', h('span', { class: 'badge' }, `${shortName(sp.name)}'s idea`)] : ''), o.check ? h('span', { class: 'meta' }, checkMeta(o.check, v)) : null], () => dispatch({ t: isVote ? 'vote' : 'choose', seat: v.you, choice: o.id }), 'opt grow' + (sp ? ' spot' : '')),
         o.check && !o.check.hidden ? whatsThis('dc', `This one is DC ${o.check.dc}.`) : null);
     }),
     creative);
@@ -560,7 +561,7 @@ function sheetDetails(sheet, d, { rt = null, quirks = [], runQuirk = null, rolla
     h('h3', {}, 'Features'), h('div', {}, [...d.features, ...d.traits].map((f) => h('details', {}, h('summary', { style: 'min-height:36px' }, f.name, f.homebrew ? h('span', { class: 'pill hb' }, 'homebrew') : null), h('p', { class: 'small' }, f.desc)))),
     d.feats.length ? h('p', { class: 'small' }, h('b', {}, 'Feats: '), d.feats.map((f) => srd.feats[f]?.name + (srd.feats[f]?.homebrew ? ' (homebrew)' : '')).join(', ')) : null,
     quirks?.length ? h('div', { class: 'card tight' }, h('b', {}, 'Curious items'), quirks.map((q) => h('p', { class: 'small' }, q.name + ': ' + q.desc))) : null,
-    h('p', { class: 'small muted' }, sheet.quirk || '', runQuirk ? ` Today, ${sheet.name.split(' ')[0]} ${runQuirk}.` : ''),
+    h('p', { class: 'small muted' }, sheet.quirk || '', runQuirk ? ` Today, ${shortName(sheet.name)} ${runQuirk}.` : ''),
     sheet.backstory ? h('details', {}, h('summary', {}, 'Backstory'), h('p', { class: 'small' }, sheet.backstory)) : null);
 }
 const resName = (k) => ({ secondWind: 'Second Wind', actionSurge: 'Action Surge', bardicInspiration: 'Bardic Inspiration', channelDivinity: 'Channel Divinity', arcaneRecovery: 'Arcane Recovery', luck: 'Luck points', heroicInspiration: 'Heroic Inspiration', breathWeapon: 'Breath Weapon', stonesEndurance: "Stone's Endurance", adrenalineRush: 'Adrenaline Rush', relentless: 'Relentless Endurance', gambitDice: 'Gambit dice', lattice: 'Lattice' })[k] || k;

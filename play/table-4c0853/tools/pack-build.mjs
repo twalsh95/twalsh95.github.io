@@ -7,7 +7,7 @@
 // salt and IV (use this to change the passkey).
 import fs from 'fs';
 import path from 'path';
-import { PRIVATE, getPasskey, readIndex, writeIndex, packFile, opaqueId } from './packlib.mjs';
+import { PRIVATE, PACKS, getPasskey, readIndex, writeIndex, packFile, opaqueId } from './packlib.mjs';
 import { encryptJSON, decryptJSON } from '../core/crypto.js';
 import { validatePack } from '../core/validate.js';
 import { loadData } from '../tests/harness.mjs';
@@ -17,6 +17,7 @@ if (!fs.existsSync(srcDir)) { console.error('No private/packs folder found. Noth
 const sources = fs.readdirSync(srcDir).filter((f) => f.endsWith('.json'));
 if (!sources.length) { console.error('No pack sources found.'); process.exit(1); }
 
+fs.mkdirSync(PACKS, { recursive: true });
 const passkey = await getPasskey();
 if (!passkey) { console.error('Empty passkey.'); process.exit(1); }
 const data = loadData();

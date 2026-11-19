@@ -6,7 +6,7 @@
 // A saved game is (initial options + command log); replaying it gives the same state.
 import { Rng, newRngState } from './rng.js';
 import { derive, d20Test, tierOf, isSuccessTier, explainRoll, newRuntime, rest, levelUp, heal, rollDamage, fmt, resLeft, hasSlot, spendSlot } from './rules.js';
-import { when, fill, pickVariant, compose, pron } from './text.js';
+import { when, fill, pickVariant, compose, pron, shortName } from './text.js';
 import { pickSlots, slotVariant, drawEvent, rollLoot, makeNpc } from './variety.js';
 import { startCombat, currentUnit, moveTo, doAction, endTurn, checkEnd, beginTurn } from './combat.js';
 import { aiCombatTurn, approachScore, RUN_QUIRKS } from './ai.js';
@@ -41,7 +41,7 @@ export function createGame(data) {
     npcName: (S, id, tail) => { const n = S.npcs[id]; if (!n) return id; if (tail === 'first') return n.name.split(' ')[0]; if (tail && n[tail]) return n[tail]; return n.name; },
     slotValue: (S, sid, key) => { const v = slotVariant(campaignOf(S).slots, S.slots, sid); return v ? (key ? v.values?.[key] : v.values?.name ?? v.id) : null; },
     companionName: (S) => Object.values(S.companions)[0]?.name ?? null,
-    partyNames: (S) => { const n = ctx.partyIds(S).map((id) => S.chars[id].sheet.name.split(' ')[0]); return n.length > 1 ? n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1] : n[0]; },
+    partyNames: (S) => { const n = ctx.partyIds(S).map((id) => shortName(S.chars[id].sheet.name)); return n.length > 1 ? n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1] : n[0]; },
     sceneTitle: (S) => sceneOf(S)?.title || '',
     rand: (n) => ctx._rng ? ctx._rng.int(n) : 0,
     partyHasItem: (S, id) => [].concat(id).every((i) => S.items.includes(i) || ctx.partyIds(S).some((c) => S.chars[c].items.includes(i))),
@@ -98,7 +98,7 @@ export function createGame(data) {
       const fresh = lines.map((l, i) => i).filter((i) => !S.seen[`cb:${c.id}:${event}:${mood}#${i}`]);
       if (!fresh.length) continue;
       const i = r.flavor.pick(fresh); S.seen[`cb:${c.id}:${event}:${mood}#${i}`] = 1;
-      narrate(S, lines[i], { kind: 'banter', who: c.id, vars: { companion: c.name, owner: S.chars[c.owner]?.sheet.name.split(' ')[0] || 'its friend' } });
+      narrate(S, lines[i], { kind: 'banter', who: c.id, vars: { companion: c.name, owner: S.chars[c.owner] ? shortName(S.chars[c.owner].sheet.name) : 'its friend' } });
     }
   }
   const companionMood = (c) => (c.hunger >= 4 ? 'hungry' : c.comfort <= -2 ? 'grumpy' : c.loyalty >= 7 ? 'happy' : 'calm');
@@ -129,7 +129,7 @@ export function createGame(data) {
           case 'hp': {
             const ids = v.who === 'party' ? ctx.partyIds(S) : [vars.actorId || ctx.partyIds(S)[0]];
             for (const id of ids) { const rt = S.chars[id]; const d = ctx.derived(S, id); const amt = rollDamage(String(v.amount).replace('-', ''), r.dice).total;
-              if (String(v.amount).startsWith('-')) { rt.hp = Math.max(1, rt.hp - amt); narrate(S, `(${rt.sheet.name.split(' ')[0]} takes ${amt} damage.)`, { kind: 'sys' }); const ally = ctx.partyIds(S).find((x) => x !== id); if (ally) banter(S, r, ally, 'allyHurt', 0.5); }
+              if (String(v.amount).startsWith('-')) { rt.hp = Math.max(1, rt.hp - amt); narrate(S, `(${shortName(rt.sheet.name)} takes ${amt} damage.)`, { kind: 'sys' }); const ally = ctx.partyIds(S).find((x) => x !== id); if (ally) banter(S, r, ally, 'allyHurt', 0.5); }
               else heal(rt, d, amt); }
             break;
           }
@@ -212,8 +212,8 @@ export function createGame(data) {
     for (const id of ctx.partyIds(S)) {
       const rt = S.chars[id]; if (rt.level >= level) continue;
       const res = levelUp(rt, srd, level);
-      narrate(S, pickVariant(common.grammar.levelUp, S, ctx, r.flavor, 'lvl:' + id + level)?.replace('{name}', rt.sheet.name.split(' ')[0]).replace('{level}', level) || `${rt.sheet.name} reaches level ${level}.`, { kind: 'sys' });
-      if (res.gained.length) narrate(S, `New for ${rt.sheet.name.split(' ')[0]}: ${res.gained.map((f) => f.name).join(', ')}.`, { kind: 'sys' });
+      narrate(S, pickVariant(common.grammar.levelUp, S, ctx, r.flavor, 'lvl:' + id + level)?.replace('{name}', shortName(rt.sheet.name)).replace('{level}', level) || `${rt.sheet.name} reaches level ${level}.`, { kind: 'sys' });
+      if (res.gained.length) narrate(S, `New for ${shortName(rt.sheet.name)}: ${res.gained.map((f) => f.name).join(', ')}.`, { kind: 'sys' });
     }
     for (const c of Object.values(S.companions)) rescaleCompanion(S, c);
   }
@@ -320,7 +320,7 @@ export function createGame(data) {
     applyEffects(S, r, out?.effects, { actorId: who });
   }
 
-  const name = (S, id) => S.chars[id]?.sheet.name.split(' ')[0] || id;
+  const name = (S, id) => (S.chars[id] ? shortName(S.chars[id].sheet.name) : id);
   function modFor(S, id, chk) {
     const d = ctx.derived(S, id);
     if (chk.skill) return d.skillMods[chk.skill];
