@@ -1096,9 +1096,9 @@
             "time": "dusk"
           },
           "text": [
-            "Dusk. Wind that smells of coal and wet dog. The mining town of Hollowtooth squats at the bottom of a frozen pass, chimneys coughing black into a white sky. Doors slam as you roll in. A man drops his lantern, stares at you, and leaves it burning in the snow.",
-            "The road down into Hollowtooth is more ice than road. The town below is all slate roofs and smoke, hunched like it's expecting a punch. As you come in, shutters close one after another down the street, like a row of eyes blinking. Someone drops a lantern and runs.",
-            "Hollowtooth: one street, two hundred chimneys, and a mine mouth in the mountain like a missing tooth. The snow is grey with soot by the time it lands. A man in a Company coat sees you, drops his lantern with a hiss, and backs into a doorway. Welcome."
+            "Dusk. Wind that smells of coal and wet dog. The mining town of Hollowtooth squats at the bottom of a frozen pass, chimneys coughing black into a white sky. Doors slam as you roll in. Right in front of you, a man in a Company coat drops his lantern, stares at you, and hurries off up the street, leaving it burning in the snow.",
+            "The road down into Hollowtooth is more ice than road. The town below is all slate roofs and smoke, hunched like it's expecting a punch. As you come in, shutters close one after another down the street. A man in a Company coat sees you, drops his lantern with a clatter, and scurries away up the hill without picking it up.",
+            "Hollowtooth: one street, two hundred chimneys, and a mine mouth in the mountain like a missing tooth. The snow is grey with soot by the time it lands. A man in a Company coat takes one look at you, drops his lantern with a hiss, and hurries off toward a building with the Company's sign over the door. Welcome."
           ],
           "choices": [
             {
@@ -1193,7 +1193,7 @@
             },
             {
               "id": "followLantern",
-              "label": "Follow the man who dropped his lantern",
+              "label": "Follow the man who dropped his lantern and ran",
               "approach": "sneak",
               "check": {
                 "skill": "stealth",

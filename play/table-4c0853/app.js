@@ -21,7 +21,7 @@ const APP = {
   screen: 'home', S: null, initOpts: null, cmdLog: [], lastSaveTick: -1, overlay: null, renderedLog: 0, logLimit: 80,
   setup: null, roster: { cls: '', role: '', level: 1 }, combatUI: { target: null, menu: null }, timer: null, holdComputer: false,
   tray: { sides: 20, count: 1, mod: 0, mode: null, history: [], last: null, tracker: { hp: 10, hpMax: 10, luck: 2, luckMax: 2, insp: 3, inspMax: 3, slots: [0, 0, 0], slotsMax: [2, 0, 0] } },
-  replaySeen: [], unmatched: []
+  replaySeen: [], unmatched: [], turnMarks: {}, pickWho: false, scrollTop: false
 };
 
 // ---------- tiny DOM helper ----------
@@ -187,7 +187,7 @@ async function startFromSetup() {
   try {
     APP.S = APP.game.init(initOpts);
   } catch (e) { toast(e.message); return; }
-  APP.initOpts = initOpts; APP.cmdLog = []; APP.renderedLog = 0; APP.lastSaveTick = APP.S.saveTick;
+  APP.initOpts = initOpts; APP.cmdLog = []; APP.renderedLog = 0; APP.turnMarks = { s1: 0, s2: 0, s3: 0, s4: 0, all: 0 }; APP.lastSaveTick = APP.S.saveTick;
   autosave();
   go('game');
   if (APP.settings.ambient) ambientStart(APP.settings.volume);
@@ -211,6 +211,10 @@ async function dispatch(cmd) {
   let next;
   try { next = APP.game.reduce(APP.S, cmd); } catch (e) { console.error(e); toast('The DM fumbled: ' + e.message, 5000); return; }
   if (next.error) { toast(next.error); return; }
+  if (['choose', 'vote', 'freeText', 'next', 'continue', 'endTurn', 'autoTurn', 'actor'].includes(cmd.t) && cmd.seat) {
+    if (cmd.t !== 'actor') APP.turnMarks[cmd.seat] = APP.S.log.length;
+    if (!['endTurn', 'autoTurn'].includes(cmd.t)) APP.scrollTop = true;
+  }
   APP.S = next; APP.cmdLog.push(cmd);
   if (APP.S.unmatched.length) { APP.unmatched.push(...APP.S.unmatched.filter((u) => !APP.unmatched.includes(u))); store.save('unmatched', 'unmatched', APP.unmatched.slice(-300)); }
   if (APP.S.saveTick !== APP.lastSaveTick) { APP.lastSaveTick = APP.S.saveTick; autosave(); }
@@ -259,23 +263,79 @@ function gameScreen() {
   const seatId = activeSeat();
   const v = APP.game.view(S, seatId);
   if (S.handoff) return [handoffScreen(v)];
-  const nodes = [];
-  nodes.push(h('div', { class: 'topbar' },
-    btn('☰', () => openMenu(), 'ghost', { 'aria-label': 'Menu' }),
-    h('div', { class: 'grow' }, h('div', { class: 'title' }, `${v.campaign.title}`), h('div', { class: 'small muted' }, `Chapter ${v.chapter.n}: ${v.chapter.title}`)),
-    btn('🎲', () => openTray(), 'ghost', { 'aria-label': 'Dice tray' })));
-  nodes.push(h('div', { class: 'statusrow' },
-    h('div', { class: 'meter', title: 'Tension' }, 'Tension', h('div', { class: 'bar', role: 'meter', 'aria-valuemin': 0, 'aria-valuemax': 10, 'aria-valuenow': v.tension, 'aria-label': 'Tension' }, h('i', { style: `width:${v.tension * 10}%` })), whatsThis('tension')),
-    v.clocks.map((c) => h('span', { class: 'clock' }, `⏳ ${c.name}: ${c.done ? 'now' : c.value + '/' + c.max}`)), v.clocks.length ? whatsThis('clock') : null));
-  if (v.scene) nodes.push(h('div', { class: 'scene' }, h('div', { html: sceneSVG({ theme: v.scene.art.theme || (v.scene.outdoor ? 'town' : 'office'), time: v.scene.art.time || v.time.of, weather: v.scene.outdoor ? v.weather : 'clear', seed: S.seed + v.scene.id, title: v.scene.title }) }),
-    h('div', { class: 'cap' }, h('span', {}, v.scene.title), h('span', {}, `Day ${v.time.day}, ${fmtHour(v.time.hour)} · ${v.weather}${APP.settings.showSeed ? ' · seed ' + v.seed : ''}`))));
-  nodes.push(partyStrip(v));
-  nodes.push(logView(v));
-  if (v.debug) nodes.push(h('details', { class: 'card small' }, h('summary', {}, 'Debug: hidden rolls and story slots'), h('pre', { style: 'white-space:pre-wrap' }, JSON.stringify(v.debug, null, 1))));
-  nodes.push(h('div', { class: 'actions' }, h('div', { class: 'inner' }, actionPanel(v))));
-  return nodes;
+  return [
+    h('div', { class: 'gamehead' },
+      h('div', { class: 'topbar' },
+        btn('☰', () => openMenu(), 'ghost', { 'aria-label': 'Menu' }),
+        h('div', { class: 'grow' }, h('div', { class: 'title' }, v.campaign.title), h('div', { class: 'small muted' }, `Chapter ${v.chapter.n}: ${v.chapter.title}`)),
+        btn('📖', () => openJournal(), 'ghost', { 'aria-label': 'Story so far' }),
+        btn('🎲', () => openTray(), 'ghost', { 'aria-label': 'Dice tray' })),
+      partyStrip(v)),
+    sceneCard(v),
+    turnCard(v),
+    v.debug ? h('details', { class: 'card small' }, h('summary', {}, 'Debug: hidden rolls and story slots'), h('pre', { style: 'white-space:pre-wrap' }, JSON.stringify(v.debug, null, 1))) : null,
+    h('section', { class: 'actions', id: 'actions', 'aria-label': 'What you can do' }, h('div', { class: 'inner' }, actionPanel(v)))
+  ];
 }
 const fmtHour = (h) => { const hh = Math.floor(h) % 24, mm = Math.round((h % 1) * 60); return `${((hh + 11) % 12) + 1}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'am' : 'pm'}`; };
+
+function sceneCard(v) {
+  if (!v.scene) return null;
+  const S = APP.S;
+  return h('div', { class: 'scene' },
+    h('div', { html: sceneSVG({ theme: v.scene.art.theme || (v.scene.outdoor ? 'town' : 'office'), time: v.scene.art.time || v.time.of, weather: v.scene.outdoor ? v.weather : 'clear', seed: S.seed + v.scene.id, title: v.scene.title }) }),
+    h('div', { class: 'cap' },
+      h('b', {}, v.scene.title),
+      h('span', {}, `Day ${v.time.day}, ${fmtHour(v.time.hour)} · ${v.weather}`)),
+    h('div', { class: 'cap' },
+      h('div', { class: 'meter', title: 'Tension' }, 'Tension', h('div', { class: 'bar', role: 'meter', 'aria-valuemin': 0, 'aria-valuemax': 10, 'aria-valuenow': v.tension, 'aria-label': 'Tension' }, h('i', { style: `width:${v.tension * 10}%` })), whatsThis('tension')),
+      v.clocks.length ? h('span', { class: 'clocks' }, v.clocks.map((c) => h('span', { class: 'clock' }, `⏳ ${c.name}: ${c.done ? 'now!' : c.value + '/' + c.max}`)), whatsThis('clock')) : null));
+}
+
+// The story card shows only what happened since this player's last decision.
+function turnMark(v) {
+  const m = APP.turnMarks[v.you || 'all'];
+  return m == null || m > v.log.length ? Math.max(0, v.log.length - 12) : m;
+}
+function entryNode(e, isNew) {
+  const label = e.k === 'hidden' ? [e.text, ' ', whatsThis('hidden')] : e.k === 'choice' ? ['▶ ', e.text] : e.text;
+  return h('p', { class: `entry ${e.k}${isNew ? ' new' : ''}` }, label);
+}
+function turnCard(v) {
+  const start = turnMark(v);
+  const entries = v.log.slice(start);
+  const fresh = APP.renderedLog;
+  const box = h('section', { class: 'turn card', 'aria-label': 'What just happened', 'aria-live': 'polite' });
+  box.append(h('div', { class: 'row turnhead' }, h('span', { class: 'grow small muted' }, start > 0 ? 'Since your last move' : 'The story begins'), btn('Story so far', () => openJournal(), 'ghost small')));
+  let combat = [];
+  let dividerDone = false;
+  const flushCombat = () => {
+    if (!combat.length) return;
+    const shown = combat.slice(-8);
+    box.append(h('div', { class: 'combatlog' }, combat.length > shown.length ? h('p', { class: 'small muted' }, `…${combat.length - shown.length} earlier moves in the Story`) : null, shown.map(([e, i]) => entryNode(e, i >= fresh))));
+    combat = [];
+  };
+  entries.forEach((e, k) => {
+    const idx = start + k;
+    if (!dividerDone && idx >= fresh && fresh - start >= 2) { flushCombat(); box.append(h('div', { class: 'divider', role: 'separator' }, 'New')); dividerDone = true; }
+    if (e.k === 'combat') combat.push([e, idx]);
+    else { flushCombat(); box.append(entryNode(e, idx >= fresh)); }
+  });
+  flushCombat();
+  if (!entries.length) box.append(h('p', { class: 'muted' }, 'Nothing new yet.'));
+  const newOnes = v.log.slice(fresh).filter((e) => ['narr', 'epilogue', 'title', 'recap', 'banter', 'private'].includes(e.k));
+  if (newOnes.length && APP.settings.tts) newOnes.forEach((e) => speak(e.text, true));
+  APP.renderedLog = v.log.length;
+  return box;
+}
+function openJournal() {
+  APP.overlay = overlay(() => {
+    const v = APP.game.view(APP.S, activeSeat());
+    return h('div', { class: 'log' }, h('h2', {}, 'The story so far'), v.log.map((e) => entryNode(e, false)));
+  });
+  render();
+  setTimeout(() => { const s = document.querySelector('.overlay .sheet'); if (s) s.scrollTop = s.scrollHeight; }, 0);
+}
 
 function handoffScreen() {
   const to = APP.S.handoff.to;
@@ -288,72 +348,55 @@ function handoffScreen() {
 }
 
 function partyStrip(v) {
-  return h('div', { class: 'party', role: 'list', 'aria-label': 'Party' }, v.party.map((c) => h('button', { class: 'chip' + (c.seat === v.you ? ' active' : ''), role: 'listitem', type: 'button', onclick: () => openSheet(c.id) },
-    h('span', { class: 'nm' }, shortName(c.name) + (c.controller === 'computer' ? ' 🤖' : ' 🙂')),
-    h('span', { class: 'small muted' }, `${c.className} ${c.level} · AC ${c.ac}`),
-    h('span', { class: 'small' }, `HP ${c.hp}/${c.hpMax}${c.tempHp ? ' +' + c.tempHp : ''}`),
-    h('div', { class: 'hp' + (c.hp < c.hpMax / 3 ? ' low' : '') }, h('i', { style: `width:${Math.max(0, (100 * c.hp) / c.hpMax)}%` })),
-    c.conditions.length ? h('span', { class: 'small' }, c.conditions.join(', ')) : null)),
-  v.companions.map((c) => h('div', { class: 'chip', role: 'listitem' }, h('span', { class: 'nm' }, c.name + ' 🐾'), h('span', { class: 'small muted' }, `${c.mood}${c.waiting ? ' · waiting outside' : ''}`), h('span', { class: 'small' }, `HP ${c.hp}/${c.hpMax}`), h('div', { class: 'hp' }, h('i', { style: `width:${(100 * c.hp) / Math.max(1, c.hpMax)}%` })))));
-}
-
-function logView(v) {
-  const entries = v.log;
-  const start = Math.max(0, entries.length - APP.logLimit);
-  const box = h('div', { class: 'log', 'aria-live': 'polite' });
-  if (start > 0) box.append(h('div', { class: 'older' }, btn('Show earlier', () => { APP.logLimit += 80; render(); }, 'ghost')));
-  const fresh = APP.renderedLog;
-  entries.slice(start).forEach((e, i) => {
-    const idx = start + i;
-    const label = e.k === 'hidden' ? [e.text, ' ', whatsThis('hidden')] : e.text;
-    box.append(h('p', { class: `entry ${e.k}${idx >= fresh ? ' new' : ''}` }, label));
-  });
-  const newOnes = entries.slice(fresh).filter((e) => ['narr', 'epilogue', 'title', 'recap', 'banter', 'private'].includes(e.k));
-  if (newOnes.length && APP.settings.tts) newOnes.forEach((e) => speak(e.text, true));
-  APP.renderedLog = entries.length;
-  return box;
+  const cur = v.combat ? v.combat.units.find((u) => u.id === v.combat.current) : null;
+  return h('div', { class: 'party', role: 'list', 'aria-label': 'Party (tap for a character sheet)' },
+    v.party.map((c) => h('button', { class: 'chip' + (c.seat === v.you ? ' active' : '') + (cur?.ref === c.id ? ' acting' : ''), role: 'listitem', type: 'button', onclick: () => openSheet(c.id), 'aria-label': `${c.name}, ${c.className} ${c.level}, ${c.hp} of ${c.hpMax} hit points. Open sheet.` },
+      h('span', { class: 'nm' }, shortName(c.name), c.controller === 'computer' ? h('span', { class: 'tag' }, 'CPU') : h('span', { class: 'tag you' }, c.seat === v.you ? 'YOU' : 'P')),
+      h('div', { class: 'hp' + (c.hp < c.hpMax / 3 ? ' low' : '') }, h('i', { style: `width:${Math.max(0, (100 * c.hp) / c.hpMax)}%` })),
+      h('span', { class: 'small' }, `${c.hp}/${c.hpMax} HP${c.conditions.length ? ' · ' + c.conditions.join(', ') : ''}`))),
+    v.companions.map((c) => h('div', { class: 'chip', role: 'listitem' }, h('span', { class: 'nm' }, c.name, h('span', { class: 'tag' }, '🐾')), h('div', { class: 'hp' }, h('i', { style: `width:${(100 * c.hp) / Math.max(1, c.hpMax)}%` })), h('span', { class: 'small' }, c.waiting ? 'waiting outside' : `${c.hp}/${c.hpMax} · ${c.mood}`))));
 }
 
 function afterGameRender() {
-  const status = scheduleComputer();
-  if (status) { /* waiting panel already shows */ }
-  const first = document.querySelector('.log .entry.new');
-  if (first && !APP.overlay) first.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  scheduleComputer();
+  if (APP.scrollTop && !APP.overlay) { APP.scrollTop = false; window.scrollTo({ top: 0, behavior: 'auto' }); }
 }
 
-function checkMeta(chk, v) {
+function checkMeta(chk, v, o) {
   if (!chk) return '';
-  if (chk.hidden) return 'The DM rolls this one secretly';
+  if (chk.hidden) return `${o?.actor ? shortName(v.party.find((c) => c.id === o.actor)?.name) + ' tries · ' : ''}the DM rolls this one secretly`;
   const what = chk.skill ? skillName(chk.skill) : chk.save ? APP.base.srd.abilityNames[chk.save] + ' save' : APP.base.srd.abilityNames[chk.ability];
-  const best = Math.max(...v.party.filter((c) => c.hp > 0).map((c) => (chk.skill ? c.skillMods[chk.skill] : chk.save ? c.saveMods[chk.save] : 0)));
-  return `${chk.group ? 'Everyone rolls ' : ''}${what}: d20 ${fmt(best)} vs DC ${chk.dc}`;
+  if (chk.group) return `Everyone rolls ${what} vs DC ${chk.dc}`;
+  const who = o?.actor ? v.party.find((c) => c.id === o.actor) : null;
+  const m = who ? o.actorMod : Math.max(...v.party.filter((c) => c.hp > 0).map((c) => (chk.skill ? c.skillMods[chk.skill] : chk.save ? c.saveMods[chk.save] : 0)));
+  const pct = Math.max(5, Math.min(95, (21 - (chk.dc - m)) * 5));
+  return `${who ? shortName(who.name) + ' tries · ' : ''}${what} ${fmt(m)} vs DC ${chk.dc} · about ${pct}%`;
 }
 
 function actionPanel(v) {
   const p = v.pending;
   const S = APP.S;
   if (!p) return h('p', {}, '…');
-  const mine = !p.waiting;
   if (p.waiting) {
     const seat = S.seats.find((s) => s.id === p.seat);
     const name = seatName(p.seat);
     const comp = seat?.controller === 'computer';
     const paused = comp && APP.settings.pauseComputer && !APP.holdComputer;
     return h('div', { class: 'stack' },
-      h('div', { class: 'waiting' }, comp ? h('span', { class: 'dots' }, paused ? `${name} is ready` : `${name} is thinking`) : h('span', {}, `Waiting for ${name}${p.kind === 'vote' ? ' to vote' : ''}.`)),
+      h('div', { class: 'waiting' }, comp ? h('span', { class: 'dots' }, paused ? `${name} is ready` : `${name} is taking a turn`) : h('span', {}, `Waiting for ${name}${p.kind === 'vote' ? ' to vote' : ''}.`)),
       comp ? btn(paused ? `Let ${name} act` : 'Skip ahead', () => { APP.holdComputer = true; runComputer(); }, 'block') : null,
-      v.pending.kind === 'combat' ? boardView(v, false) : null);
+      v.combat ? boardView(v, false) : null);
   }
   switch (p.kind) {
     case 'choice': case 'vote': return choicePanel(v, p);
     case 'actor': return h('div', {}, h('h3', {}, 'Who tries it?'), h('p', { class: 'small muted' }, p.label), p.candidates.map((c) => btn([h('b', {}, c.name), h('span', { class: 'meta' }, `${fmt(c.mod)}`)], () => dispatch({ t: 'actor', seat: v.you, char: c.id }), 'opt')));
-    case 'roll': return h('div', {}, h('h3', {}, `${shortName(v.party.find((c) => c.id === p.charId)?.name)}: roll!`),
+    case 'roll': return h('div', {}, h('h3', {}, `${shortName(v.party.find((c) => c.id === p.charId)?.name)} tries: ${p.label}`),
       h('div', { class: 'explain' }, p.explain, ' ', whatsThis('d20test'), p.mode ? whatsThis(p.mode === 'adv' ? 'advantage' : 'disadvantage') : null),
-      btn([h('span', { html: d20SVG('') , style: 'width:28px;height:28px;display:inline-block' }), 'Roll the d20'], (e) => rollAnim(e.currentTarget, () => dispatch({ t: 'roll', seat: v.you })), 'primary bigroll'));
-    case 'reroll': return h('div', {}, h('h3', {}, `${p.total} vs DC ${p.dc}. Not quite.`), p.options.map((o) => btn(o.label, () => dispatch({ t: 'reroll', seat: v.you, use: o.id }), 'opt')), whatsThis('luck'));
+      btn('🎲 Roll the d20', (e) => rollAnim(e.currentTarget, () => dispatch({ t: 'roll', seat: v.you })), 'primary bigroll'));
+    case 'reroll': return h('div', {}, h('h3', {}, `${p.total} vs DC ${p.dc}. Not quite.`), h('p', { class: 'small muted' }, 'You can spend something to try to turn it around, or take the result.'), p.options.map((o) => btn(o.label, () => dispatch({ t: 'reroll', seat: v.you, use: o.id }), 'opt')), whatsThis('luck'));
     case 'confirm': return confirmPanel(v, p);
     case 'combat': return combatPanel(v, p);
-    case 'combatEnd': return h('div', {}, h('h3', {}, p.win ? 'Victory' : 'Defeat, but not the end'), h('p', {}, p.why), btn('Continue', () => dispatch({ t: 'continue', seat: v.you }), 'primary block'));
+    case 'combatEnd': return h('div', {}, h('h3', {}, p.win ? 'Victory!' : 'Defeat, but not the end'), h('p', {}, p.why), btn('Continue the story', () => dispatch({ t: 'continue', seat: v.you }), 'primary block'));
     case 'chapterEnd': return h('div', {}, h('h3', {}, 'Chapter complete'), h('div', { html: campaignMapSVG(v.campaign.chapters) }), h('p', { class: 'small muted' }, 'Your game was saved.'), btn('On to the next chapter', () => dispatch({ t: 'next', seat: v.you }), 'primary block'));
     case 'done': return h('div', {}, h('h3', {}, 'The End'), h('div', { html: campaignMapSVG(v.campaign.chapters) }),
       btn('Remix this campaign (shuffled culprits, layouts, motives)', () => { APP.setup = { ...defaultSetup(), campaignId: S.campaignId, remix: true, chaos: 'surprising', seats: S.seats.map((s) => ({ charId: s.charId, controller: s.controller, playerName: s.playerName })) }; go('setup'); }, 'block'),
@@ -365,7 +408,8 @@ function actionPanel(v) {
 function choicePanel(v, p) {
   const isVote = p.kind === 'vote';
   const creative = h('form', { class: 'row', style: 'margin-top:10px', onsubmit: (e) => { e.preventDefault(); const t = e.target.elements.idea.value.trim(); if (t) dispatch({ t: 'freeText', seat: v.you, text: t }); } },
-    h('input', { name: 'idea', class: 'grow', style: 'width:auto', placeholder: 'Try something creative…', 'aria-label': 'Try something creative', maxlength: 200, autocomplete: 'off' }), h('button', { type: 'submit' }, 'Try it'));
+    h('input', { name: 'idea', class: 'grow', style: 'width:auto', placeholder: 'Or type your own idea…', 'aria-label': 'Try something creative', maxlength: 200, autocomplete: 'off' }), h('button', { type: 'submit' }, 'Try it'));
+  const live = v.party.filter((c) => c.hp > 0).length;
   return h('div', {},
     h('h3', {}, isVote ? `Your vote, ${seatName(v.you)}` : 'What do you do?'),
     isVote && p.votes?.length ? h('p', { class: 'small muted' }, `${p.votes.length} vote(s) in.`) : null,
@@ -373,9 +417,11 @@ function choicePanel(v, p) {
     p.options.filter((o) => !o.locked).map((o) => {
       const sp = o.spotlight ? v.party.find((c) => c.id === o.spotlight) : null;
       return h('div', { class: 'row', style: 'flex-wrap:nowrap' },
-        btn([h('span', {}, o.label, sp ? [' ', h('span', { class: 'badge' }, `${shortName(sp.name)}'s idea`)] : ''), o.check ? h('span', { class: 'meta' }, checkMeta(o.check, v)) : null], () => dispatch({ t: isVote ? 'vote' : 'choose', seat: v.you, choice: o.id }), 'opt grow' + (sp ? ' spot' : '')),
+        btn([h('span', {}, o.label, sp ? [' ', h('span', { class: 'badge' }, `${shortName(sp.name)}'s idea`)] : ''), o.check ? h('span', { class: 'meta' }, checkMeta(o.check, v, o)) : null],
+          () => dispatch({ t: isVote ? 'vote' : 'choose', seat: v.you, choice: o.id, ...(APP.pickWho && !isVote && o.actor && !o.actorFixed ? { pickActor: true } : {}) }), 'opt grow' + (sp ? ' spot' : '')),
         o.check && !o.check.hidden ? whatsThis('dc', `This one is DC ${o.check.dc}.`) : null);
     }),
+    !isVote && live > 1 ? h('label', { class: 'chk small' }, h('input', { type: 'checkbox', checked: !!APP.pickWho, onchange: (e) => { APP.pickWho = e.target.checked; } }), 'Let me pick who tries') : null,
     creative);
 }
 
@@ -393,34 +439,52 @@ function confirmPanel(v, p) {
 function rollAnim(el, done) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return done();
   let n = 0; el.disabled = true;
-  const t = setInterval(() => { el.lastChild.textContent = ' ' + (1 + Math.floor(Math.random() * 20)); if (++n > 7) { clearInterval(t); done(); } }, 60); // visual flicker only
+  const t = setInterval(() => { el.textContent = '🎲 ' + (1 + Math.floor(Math.random() * 20)); if (++n > 7) { clearInterval(t); done(); } }, 60); // visual flicker only
 }
 
 // ---------- combat ----------
+const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+const reachSq = (a) => Math.max(1, Math.floor((a.ranged || a.thrown ? (a.longRange || a.range) : a.range || 5) / 5));
+const liveFoe = (u) => u && u.team === 'foe' && u.hp > 0 && !u.fled;
 function combatPanel(v, p) {
   const me = v.combat.units.find((u) => u.id === p.unit);
   const S = APP.S;
   const d = APP.game.ctx.derived(S, me.ref);
   const rt = S.chars[me.ref];
-  const sel = APP.combatUI.target ? v.combat.units.find((u) => u.id === APP.combatUI.target) : null;
+  // keep a sensible target selected: nearest living enemy
+  let sel = APP.combatUI.target ? v.combat.units.find((u) => u.id === APP.combatUI.target) : null;
+  if (!sel || (sel.team === 'foe' && !liveFoe(sel))) {
+    sel = v.combat.units.filter(liveFoe).sort((a, b) => cheb(me, a) - cheb(me, b))[0] || null;
+    APP.combatUI.target = sel?.id || null;
+  }
   const act = (a) => dispatch({ t: 'act', seat: v.you, ...a, target: a.target ?? APP.combatUI.target ?? undefined });
   const needT = (fn) => () => { if (!APP.combatUI.target) toast('Tap a token on the board to pick a target first.'); else fn(); };
   const left = (id) => (d.resources[id] ? d.resources[id].max - (rt.res[id] || 0) : 0);
   const menu = APP.combatUI.menu;
-  const g = v.combat.goal;
   const comp = v.companions.find((c) => c.owner === me.ref && !c.waiting && c.hp > 0);
+  const canAct = me.action || me.attacksLeft > 0;
+  const moved = me.moveLeft < d.speed;
+  const step = (n, label, done, now) => h('span', { class: 'step' + (done ? ' done' : '') + (now ? ' now' : '') }, `${done ? '✓' : n} ${label}`);
+  const attackBtn = (a, i) => {
+    if (!sel || sel.team !== 'foe') return btn(`${a.name} (pick an enemy)`, needT(() => {}), '', { disabled: true });
+    const dist = cheb(me, sel); const inRange = dist <= reachSq(a);
+    const label = inRange ? `⚔ ${a.name} (${fmt(a.toHit)} to hit)` : `${a.name}: too far (${dist * 5} ft)`;
+    return btn(label, () => act({ kind: 'attack', idx: i }), inRange ? 'primary' : '', { disabled: !canAct || !inRange });
+  };
   return h('div', {},
-    h('div', { class: 'row' }, h('h3', { class: 'grow', style: 'margin:0' }, `${me.name}'s turn · round ${v.combat.round}`), whatsThis('action')),
-    h('p', { class: 'small muted' }, `Move ${me.moveLeft} ft${me.action ? ' · action ready' : ''}${me.bonus ? ' · bonus ready' : ''}${me.attacksLeft ? ` · ${me.attacksLeft} more attack` : ''}. Goal: ${goalText(g)}`),
+    h('h3', { style: 'margin:0' }, `Your turn: ${me.name}`),
+    h('p', { class: 'goal' }, `🎯 Goal: ${goalText(v.combat.goal)} · round ${v.combat.round}`),
+    h('div', { class: 'steps', 'aria-label': 'Turn steps' }, step(1, `Move (${me.moveLeft} ft left)`, moved, false), step(2, 'Act', !canAct, canAct), step(3, 'End turn', false, !canAct)),
     boardView(v, true, me),
-    sel ? h('p', { class: 'small' }, `Target: ${sel.name}${sel.team === 'foe' ? ` (${Math.round((100 * sel.hp) / sel.maxHp)}% HP)` : ''}`) : h('p', { class: 'small muted' }, 'Tap a lit square to move. Tap a token to target it.'),
-    menu === 'cast' ? spellMenu(v, d, rt, act) : menu === 'more' ? moreMenu(v, d, rt, act, left, needT) : h('div', { class: 'acts' },
-      d.attacks.map((a, i) => btn(`${a.name} ${fmt(a.toHit)}`, needT(() => act({ kind: 'attack', idx: i })), '', { disabled: !(me.action || me.attacksLeft) })),
-      d.caster ? btn('Cast…', () => { APP.combatUI.menu = 'cast'; render(); }) : null,
-      btn('Dash', () => act({ kind: 'dash' }), '', { disabled: !me.action }),
-      btn('Dodge', () => act({ kind: 'dodge' }), '', { disabled: !me.action }),
-      btn('More…', () => { APP.combatUI.menu = 'more'; render(); }),
-      btn('End turn', () => { APP.combatUI = { target: null, menu: null }; dispatch({ t: 'endTurn', seat: v.you }); }, 'primary')),
+    h('p', { class: 'small muted' }, 'Glowing squares: where you can move. Tap an enemy to target it.'),
+    sel ? h('div', { class: 'target' }, h('b', {}, `Target: ${sel.name}`), ` · ${sel.hp}/${sel.maxHp} HP · ${cheb(me, sel) <= 1 ? 'next to you' : cheb(me, sel) * 5 + ' ft away'}`) : null,
+    menu === 'cast' ? spellMenu(v, d, rt, act) : menu === 'more' ? moreMenu(v, d, rt, act, left, needT) : h('div', {},
+      h('div', { class: 'acts acts2' }, d.attacks.map(attackBtn)),
+      h('div', { class: 'acts' },
+        d.caster ? btn('✨ Spells', () => { APP.combatUI.menu = 'cast'; render(); }) : null,
+        btn('More moves', () => { APP.combatUI.menu = 'more'; render(); }),
+        btn('🤖 Play my turn for me', () => { APP.combatUI = { target: null, menu: null }; APP.scrollTop = true; dispatch({ t: 'autoTurn', seat: v.you }); }),
+        btn('End turn', () => { APP.combatUI = { target: null, menu: null }; dispatch({ t: 'endTurn', seat: v.you }); }, canAct ? '' : 'primary'))),
     comp ? h('div', { class: 'row small', style: 'margin-top:8px' }, `Ask ${comp.name}:`, ['guard', 'hold', 'attack'].map((r) => btn({ guard: 'Guard me', hold: 'Hold here', attack: 'Charge!' }[r], () => dispatch({ t: 'request', seat: v.you, req: r }), 'ghost')), whatsThis('companion')) : null);
 }
 const goalText = (g) => ({ defeat: 'defeat the enemies', survive: `survive ${g.rounds} rounds`, escape: 'reach an exit (X)', protect: `protect ${g.npcName || 'your ally'}`, steal: 'grab the prize at G', stop: `stop the ritual (G) within ${g.rounds} rounds` })[g.type] || g.type;
@@ -462,14 +526,16 @@ function moreMenu(v, d, rt, act, left, needT) {
   ].filter(Boolean);
   return h('div', {}, h('div', { class: 'acts' }, items.map(([l, f, ok, key]) => h('div', { class: 'row', style: 'flex-wrap:nowrap;gap:2px' }, btn(l, () => { APP.combatUI.menu = null; f(); }, 'grow', { disabled: !ok }), key ? whatsThis(key) : null))), btn('← Back', () => { APP.combatUI.menu = null; render(); }, 'ghost block'));
 }
-const tokLabel = (u) => { const num = (u.name.match(/d+$/) || [''])[0]; const base = u.name.replace(/s*d+$/, ''); return u.kind === 'enemy' ? base.split(' ').pop()[0] + num : base.slice(0, 2); };
+const tokLabel = (u) => { const num = (u.name.match(/[0-9]+$/) || [''])[0]; const base = u.name.replace(/ *[0-9]+$/, ''); return u.kind === 'enemy' ? base.split(' ').pop()[0] + num : base.slice(0, 2); };
 const LEG = { '#': 'wall', '~': 'water', '*': 'ice', '^': 'rubble', 's': 'snow', 'c': 'crate', 'h': 'lowwall', 'D': 'door', 'X': 'exit', 'G': 'goal', 'f': 'fire' };
 function tileType(map, x, y) { return LEG[map.tiles[y * map.w + x]] || 'floor'; }
 const TILE_FILL = { floor: 'var(--panel2)', wall: '#2a2622', water: '#2e5d86', ice: '#a9d6f5', rubble: '#6b5b4b', snow: '#e8eef3', crate: '#7a5a34', lowwall: '#8a7a66', door: '#9a6a3a', exit: '#3f7f3f', goal: '#b8892f', fire: '#d9531e' };
 
 function boardView(v, interactive, me) {
   const C = v.combat; if (!C) return null;
-  const cell = 44, W = C.map.w * cell, H = C.map.h * cell;
+  // fit the whole board on screen so every token is visible (no sideways scrolling)
+  const avail = Math.min(window.innerWidth || 375, 760) - 32 - 26;
+  const cell = Math.max(24, Math.min(44, Math.floor(avail / C.map.w))), W = C.map.w * cell, H = C.map.h * cell;
   const reach = interactive && me ? reachable({ map: C.map, units: Object.fromEntries(C.units.map((u) => [u.id, { ...u, out: u.out, escaped: u.escaped }])) }, { ...me }) : [];
   const rset = new Set(reach.map((p) => p.x + ',' + p.y));
   const parts = [];
@@ -485,9 +551,9 @@ function boardView(v, interactive, me) {
     const cx = u.x * cell + cell / 2, cy = u.y * cell + cell / 2;
     const col = u.kind === 'enemy' ? 'var(--foe)' : u.kind === 'comp' ? 'var(--comp)' : u.kind === 'npc' ? 'var(--npc)' : 'var(--party)';
     const cur = C.current === u.id, tgt = APP.combatUI.target === u.id;
-    const r = u.big ? 19 : 16;
-    parts.push(`<g class="tok" data-unit="${u.id}" style="cursor:pointer"><circle cx="${cx}" cy="${cy}" r="${r}" fill="${col}" ${cur ? 'stroke="var(--accent)" stroke-width="4"' : tgt ? 'stroke="#fff" stroke-width="3" stroke-dasharray="4 3"' : 'stroke="#000" stroke-width="1"'} opacity="${u.hp <= 0 ? 0.45 : 1}"/><text x="${cx}" y="${cy + 4}" text-anchor="middle" font-size="12" font-weight="700" fill="#111" pointer-events="none">${esc(tokLabel(u))}</text>` +
-      `<rect x="${cx - 16}" y="${cy + r - 2}" width="32" height="4" fill="#000a"/><rect x="${cx - 16}" y="${cy + r - 2}" width="${(32 * Math.max(0, u.hp)) / u.maxHp}" height="4" fill="${u.team === 'foe' ? 'var(--bad)' : 'var(--good)'}"/>` +
+    const r = Math.round((u.big ? 0.44 : 0.38) * cell);
+    parts.push(`<g class="tok" data-unit="${u.id}" style="cursor:pointer"><circle cx="${cx}" cy="${cy}" r="${r}" fill="${col}" ${cur ? 'stroke="var(--accent)" stroke-width="4"' : tgt ? 'stroke="#fff" stroke-width="3" stroke-dasharray="4 3"' : 'stroke="#000" stroke-width="1"'} opacity="${u.hp <= 0 ? 0.45 : 1}"/><text x="${cx}" y="${cy + 4}" text-anchor="middle" font-size="${Math.max(9, Math.round(cell * 0.3))}" font-weight="700" fill="#111" pointer-events="none">${esc(tokLabel(u))}</text>` +
+      `<rect x="${cx - r}" y="${cy + r - 2}" width="${2 * r}" height="4" fill="#000a"/><rect x="${cx - r}" y="${cy + r - 2}" width="${(2 * r * Math.max(0, u.hp)) / u.maxHp}" height="4" fill="${u.team === 'foe' ? 'var(--bad)' : 'var(--good)'}"/>` +
       (u.conds.length ? `<text x="${cx + r - 2}" y="${cy - r + 8}" font-size="10" fill="#fff" stroke="#000" stroke-width="0.6" pointer-events="none">${esc(u.conds.map((c) => c[0].toUpperCase()).join(''))}</text>` : '') + '</g>');
   }
   const wrap = h('div', { class: 'board-wrap' });
@@ -500,7 +566,7 @@ function boardView(v, interactive, me) {
     if (c && rset.has(c.dataset.x + ',' + c.dataset.y)) dispatch({ t: 'move', seat: v.you, x: +c.dataset.x, y: +c.dataset.y });
   });
   const order = h('div', { class: 'order', 'aria-label': 'Turn order' }, C.order.map((o) => h('span', { class: o.id === C.current ? 'cur' : '' }, o.name)));
-  const legend = h('p', { class: 'small muted' }, 'Blue: party · Red: enemies · Green: companion · Yellow: ally to protect. Letters on tokens are conditions (P = prone, F = frozen, C = charmed…). ', whatsThis('cover'), ' ', whatsThis('difficult'));
+  const legend = h('details', { class: 'small muted' }, h('summary', { style: 'min-height:36px;display:flex;align-items:center' }, 'Map key'), h('p', {}, 'Blue: your party · Red: enemies · Green: companion · Yellow: ally to protect. Glowing squares: where you can move. Brown blocks give cover; blue and pale squares are slow to cross. Letters on a token are conditions (P = prone, F = frozen, C = charmed…). X = exit, G = goal. ', whatsThis('cover'), ' ', whatsThis('difficult')));
   return h('div', {}, order, wrap, legend);
 }
 

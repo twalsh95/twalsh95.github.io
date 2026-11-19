@@ -159,7 +159,7 @@ export const isSuccessTier = (t) => t === 'success' || t === 'successBig' || t =
 
 export function explainRoll(res, dc) {
   const dice = res.rolls.length > 1 ? `${res.rolls.join(' and ')} (${res.mode === 'adv' ? 'advantage: keep higher' : 'disadvantage: keep lower'}) → ${res.nat}` : `${res.nat}`;
-  const s = `You rolled ${dice}, ${fmt(res.bonus)} = ${res.total}`;
+  const s = `Rolled ${dice}, ${fmt(res.bonus)} = ${res.total}`;
   return dc != null ? `${s} vs DC ${dc}.` : s + '.';
 }
 

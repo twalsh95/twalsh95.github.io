@@ -161,3 +161,32 @@ label { display: block; font-weight: 600; margin: 8px 0 4px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---- game screen v2: pinned header + party, a story card for this turn only ---- */
+.gamehead { position: sticky; top: 0; z-index: 30; background: var(--bg); border-bottom: 1px solid var(--line); margin: 0 -16px; padding: 0 16px 6px; }
+.gamehead .topbar { position: static; border-bottom: 0; padding-bottom: 2px; }
+.gamehead .party { padding: 2px 0 0; }
+.chip { min-width: 108px; padding: 6px 8px; gap: 3px; min-height: 44px; }
+.chip .nm { display: flex; align-items: center; gap: 6px; justify-content: space-between; }
+.chip.acting { border-color: var(--good); box-shadow: 0 0 0 2px var(--good) inset; }
+.tag { font-size: 0.65rem; font-weight: 700; padding: 0 5px; border-radius: 6px; background: var(--panel2); color: var(--muted); border: 1px solid var(--line); }
+.tag.you { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.scene svg { max-height: 150px; }
+.scene .cap + .cap { padding-top: 0; }
+.turn { border-color: var(--accent); }
+.turnhead { margin-bottom: 4px; }
+.turnhead button { min-height: 36px; padding: 4px 10px; font-size: 0.85rem; }
+.divider { display: flex; align-items: center; gap: 8px; color: var(--accent); font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; margin: 14px 0 6px; }
+.divider::before, .divider::after { content: ''; flex: 1; border-top: 1px dashed var(--accent); }
+.entry.choice { font-weight: 700; color: var(--accent); margin-top: 14px; }
+
+.combatlog { background: var(--panel2); border-radius: 10px; padding: 6px 10px; margin: 8px 0; }
+.combatlog .entry { margin: 2px 0; }
+.goal { font-weight: 600; margin: 4px 0; }
+.steps { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+.step { font-size: 0.8rem; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+.step.now { border-color: var(--accent); color: var(--ink); font-weight: 700; }
+.step.done { color: var(--good); border-color: var(--good); }
+.target { background: var(--panel2); border-radius: 10px; padding: 8px 10px; margin: 6px 0; font-size: 0.92rem; }
+.acts2 { grid-template-columns: 1fr !important; margin-bottom: 6px; }
+.acts button.primary { justify-content: center; }

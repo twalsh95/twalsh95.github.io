@@ -255,9 +255,9 @@ export function createGame(data) {
       narrate(S, pickVariant(sc.text, S, ctx, r.flavor, 'sc:' + chapterOf(S).id + ':' + id));
       for (const h of activeHooks(S)) { const hs = h.scenes?.[id]; if (hs?.append) narrate(S, pickVariant(hs.append, S, ctx, r.flavor, 'hk:' + id)); }
       // state-aware flavor
-      if (sc.flavor !== false && r.flavor.chance(0.45)) narrate(S, pickVariant(common.grammar.time[ctx.timeOfDay(S)], S, ctx, r.flavor, 'gt:' + ctx.timeOfDay(S)));
-      if (sc.outdoor && r.flavor.chance(0.4)) narrate(S, pickVariant(common.grammar.weather[S.weather] || [], S, ctx, r.flavor, 'gw:' + S.weather));
+      // at most one short flavor line, so the scene's own text stays in front
       if (ctx.partyHurt(S) && r.flavor.chance(0.5)) narrate(S, pickVariant(common.grammar.hurt, S, ctx, r.flavor, 'gh'));
+      else if (sc.flavor !== false && r.flavor.chance(0.35)) narrate(S, sc.outdoor && r.flavor.chance(0.5) ? pickVariant(common.grammar.weather[S.weather] || [], S, ctx, r.flavor, 'gw:' + S.weather) : pickVariant(common.grammar.time[ctx.timeOfDay(S)], S, ctx, r.flavor, 'gt:' + ctx.timeOfDay(S)));
       else if (S.tension >= 7 && r.flavor.chance(0.4)) narrate(S, pickVariant(common.grammar.tenseHigh, S, ctx, r.flavor, 'gth'));
       const ids = ctx.partyIds(S); banter(S, r, ids[r.flavor.int(ids.length)], 'enter', 0.45);
     }
@@ -406,6 +406,13 @@ export function createGame(data) {
         }
       }
     }
+    for (const o of opts) {
+      const src = sceneChoices(S).find((c) => c.id === o.id);
+      if (!o.check || o.check.group || !src?.check) continue;
+      o.actor = suggestedActor(S, src, o.spotlight);
+      o.actorMod = modFor(S, o.actor, src.check);
+      o.actorFixed = !!src.actor;
+    }
     const decider = leaderSeat(S);
     const p = { kind: 'choice', seat: decider, options: opts, spotlight, advice: [] };
     // vote mode for 2+ humans
@@ -466,6 +473,7 @@ export function createGame(data) {
     if (!opt || opt.locked) return err(S, 'That option is not available.');
     const choice = sceneChoices(S).find((c) => c.id === choiceId) || opt;
     S.used[`${chapterOf(S).id}:${S.sceneId}:${choiceId}`] = 1;
+    S.log.push({ k: 'choice', text: opt.label, vis: 'all', step: S.step });
     advanceTime(S, r, sc.choiceTime ?? 0.2);
     if (S.next) return enterScene(S, r, S.next);
     if (choiceId === 'breather') {
@@ -505,16 +513,25 @@ export function createGame(data) {
     }
     if (choice.check?.group) return groupCheck(S, r, choice);
     S.pendingChoice = { id: choiceId, sceneId: S.sceneId };
-    // who attempts it?
+    // who attempts it? The option already names someone (fixed actor, spotlight, or best
+    // at it). The player can ask to pick someone else with { pickActor: true }.
     const decider = S.pending.seat;
     const live = ctx.partyIds(S).filter((id) => S.chars[id].hp > 0);
     const deciderSeat = S.seats.find((s) => s.id === decider);
     if (actorId && live.includes(actorId)) return startRoll(S, r, choice, actorId);
-    if (opt.spotlight) return startRoll(S, r, choice, opt.spotlight);
-    if (live.length > 1 && deciderSeat?.controller === 'human' && !choice.check.actorFixed) {
+    if (S.pickActor && live.length > 1 && deciderSeat?.controller === 'human' && !choice.actor) {
+      S.pickActor = false;
       return setPending(S, { kind: 'actor', seat: decider, choice: choiceId, label: opt.label, candidates: live.map((id) => ({ id, name: name(S, id), mod: modFor(S, id, choice.check) })).sort((a, b) => b.mod - a.mod), check: opt.check });
     }
-    return startRoll(S, r, choice, bestFor(S, choice.check.skill || 'perception'));
+    return startRoll(S, r, choice, opt.actor && live.includes(opt.actor) ? opt.actor : bestFor(S, choice.check.skill || 'perception'));
+  }
+
+  // Who would attempt this option if nobody says otherwise.
+  function suggestedActor(S, c, spotlightId) {
+    const ids = ctx.partyIds(S).filter((id) => S.chars[id].hp > 0);
+    if (c.actor && ids.includes(c.actor)) return c.actor;
+    if (spotlightId && ids.includes(spotlightId)) return spotlightId;
+    return bestFor(S, c.check.skill || 'perception');
   }
 
   function spendFor(S, spend) {
@@ -901,6 +918,7 @@ export function createGame(data) {
   function dispatch(S, r, cmd, p, isVote) {
       switch (cmd.t) {
         case 'choose':
+          S.pickActor = !!cmd.pickActor;
           if (p.kind === 'choice') return resolveChoice(S, r, cmd.choice, cmd.actor);
           if (isVote) return castVote(S, r, cmd.seat, cmd.choice);
           return err(S, 'Not choosing now.');
