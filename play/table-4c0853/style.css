@@ -85,6 +85,9 @@ label { display: block; font-weight: 600; margin: 8px 0 4px; }
 .entry.private { background: var(--panel2); border: 1px dashed var(--hidden); padding: 8px 10px; border-radius: 10px; }
 .entry.combat { font-size: 0.88rem; color: var(--muted); margin: 3px 0; }
 .entry.player { font-style: italic; text-align: right; color: var(--accent); }
+.entry.flavor { font-family: var(--serif); font-style: italic; color: var(--muted); }
+.entry.npc { font-family: var(--serif); font-size: 1.04rem; padding-left: 10px; border-left: 3px solid var(--npc); }
+.badge.ai { background: var(--info); color: var(--bg); }
 .entry.new { animation: fadein 0.35s ease-out; }
 @keyframes fadein { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .older { text-align: center; }
@@ -146,6 +149,8 @@ label { display: block; font-weight: 600; margin: 8px 0 4px; }
 /* board */
 .board-wrap { overflow-x: auto; margin: 8px 0; border-radius: var(--radius); border: 1px solid var(--line); background: var(--panel); }
 .board { display: block; touch-action: manipulation; }
+.board-wrap.big { max-height: 70vh; overflow: auto; }
+.board-wrap[tabindex]:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .board .cell { cursor: pointer; }
 .board .tok { transition: transform 0.35s ease; }
 .order { display: flex; gap: 4px; overflow-x: auto; font-size: 0.78rem; padding: 4px 0; }

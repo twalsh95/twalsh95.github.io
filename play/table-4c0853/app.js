@@ -10,10 +10,12 @@ import { reachable } from './core/combat.js';
 import { shortName } from './core/text.js';
 import { sceneSVG, campaignMapSVG, d20SVG } from './ui/art.js';
 import { ambientStart, ambientStop, ambientVolume, speak, stopSpeaking } from './ui/audio.js';
+import { buildAiContext, allowedFromView, validateAiAnswer, validateFlavor } from './core/interp.js';
+import { pickInterpreter } from './ui/ai-client.js';
 
 const store = new Store(new LocalStorageAdapter('tbl1'));
 const $app = document.getElementById('app');
-const DEFAULT_SETTINGS = { beginner: true, chaos: 'balanced', decision: 'vote', leaderSeat: 's1', speed: 'normal', pauseComputer: false, tts: false, ambient: false, volume: 0.3, debug: false, theme: 'auto', showSeed: true };
+const DEFAULT_SETTINGS = { beginner: true, chaos: 'balanced', decision: 'vote', leaderSeat: 's1', speed: 'normal', pauseComputer: false, tts: false, ambient: false, volume: 0.3, debug: false, theme: 'auto', showSeed: true, ai: false, aiFlavor: true };
 const SRD_CREDIT = 'This work includes material from the System Reference Document 5.2 ("SRD 5.2") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2 is licensed under CC BY 4.0.';
 
 const APP = {
@@ -21,7 +23,8 @@ const APP = {
   screen: 'home', S: null, initOpts: null, cmdLog: [], lastSaveTick: -1, overlay: null, renderedLog: 0, logLimit: 80,
   setup: null, roster: { cls: '', role: '', level: 1 }, combatUI: { target: null, menu: null }, timer: null, holdComputer: false,
   tray: { sides: 20, count: 1, mod: 0, mode: null, history: [], last: null, tracker: { hp: 10, hpMax: 10, luck: 2, luckMax: 2, insp: 3, inspMax: 3, slots: [0, 0, 0], slotsMax: [2, 0, 0] } },
-  replaySeen: [], unmatched: [], turnMarks: {}, deferMark: {}, hudChar: null, scrollTop: false
+  replaySeen: [], unmatched: [], turnMarks: {}, deferMark: {}, hudChar: null, scrollTop: false,
+  aiCreds: { mode: 'remote', url: '', secret: '', apiKey: '' }, aiBusy: null, flavorAsked: null, boardZoom: 'fit', boardCursor: null, boardFocus: false
 };
 
 // ---------- tiny DOM helper ----------
@@ -58,6 +61,7 @@ async function boot() {
     Object.assign(APP.settings, (await store.load('settings')) || {});
     APP.replaySeen = (await store.load('replaySeen')) || [];
     APP.unmatched = (await store.load('unmatched')) || [];
+    APP.aiCreds = { ...APP.aiCreds, ...((await store.load('secret:ai')) || {}) };
     const tray = await store.load('tray'); if (tray) APP.tray = { ...APP.tray, ...tray, history: [] };
     applyTheme();
     await rebuildCatalog();
@@ -90,11 +94,15 @@ function go(screen) { APP.screen = screen; APP.overlay = null; render(); window.
 function render() {
   const s = APP.screen;
   const screens = { home: homeScreen, setup: setupScreen, roster: rosterScreen, editor: editorScreen, settings: settingsScreen, about: aboutScreen, game: gameScreen };
+  const idea = document.getElementById('idea'); const keep = idea ? { value: idea.value, focus: document.activeElement === idea } : null;
+  APP.boardFocus = !!document.activeElement?.classList?.contains('board-wrap');
   const main = h('main', { id: 'main' }, (screens[s] || homeScreen)());
   const nodes = [main];
   if (APP.overlay) nodes.push(APP.overlay());
   $app.replaceChildren(...nodes);
   $app.classList.toggle('wide', s === 'game');
+  const idea2 = document.getElementById('idea'); if (idea2 && keep) { idea2.value = keep.value; if (keep.focus) idea2.focus(); }
+  if (APP.boardFocus) document.querySelector('.board-wrap[tabindex]')?.focus({ preventScroll: true });
   if (s === 'game') afterGameRender();
   else clearTimeout(APP.timer);
 }
@@ -111,7 +119,7 @@ function homeScreen() {
       btn('🎲  Dice tray', () => openTray()),
       btn('⚙  Settings', () => go('settings')),
       btn('ℹ  About and credits', () => go('about'))),
-    h('p', { class: 'small muted center', style: 'margin-top:24px' }, 'Everything stays on this device. No accounts, no tracking.')
+    h('p', { class: 'small muted center', style: 'margin-top:24px' }, APP.settings.ai ? 'Smarter DM is on: the actions you type are sent to an AI to read. No accounts, no tracking.' : 'Everything stays on this device. No accounts, no tracking.')
   ];
 }
 store.loadGame('auto').then((g) => { APP.hasAuto = !!g; if (APP.screen === 'home' && APP.base) render(); }).catch(() => {});
@@ -448,6 +456,7 @@ function partyStrip(v) {
 
 function afterGameRender() {
   scheduleComputer();
+  maybeFlavor();
   if (APP.scrollTop && !APP.overlay) { APP.scrollTop = false; window.scrollTo({ top: 0, behavior: 'auto' }); }
 }
 
@@ -478,7 +487,7 @@ function actionPanel(v) {
       v.combat ? boardView(v, false) : null);
   }
   switch (p.kind) {
-    case 'choice': case 'vote': return choicePanel(v, p);
+    case 'choice': case 'vote': return APP.aiBusy?.seat === v.you ? thinkingPanel() : choicePanel(v, p);
     case 'actor': return h('div', {}, h('h3', {}, 'Who tries it?'), h('p', { class: 'small muted' }, p.label), p.candidates.map((c, i) => btn([h('b', {}, c.name, i === 0 ? h('span', { class: 'badge', style: 'margin-left:6px' }, 'best') : ''), h('span', { class: 'meta' }, `${fmt(c.mod)}${p.check && !p.check.hidden ? ` vs DC ${p.check.dc} · about ${Math.max(5, Math.min(95, (21 - (p.check.dc - c.mod)) * 5))}%` : ''}`)], () => dispatch({ t: 'actor', seat: v.you, char: c.id }), 'opt')));
     case 'roll': return h('div', {}, h('h3', {}, `${shortName(v.party.find((c) => c.id === p.charId)?.name)} tries: ${p.label}`),
       h('div', { class: 'explain' }, p.explain, ' ', whatsThis('d20test'), p.mode ? whatsThis(p.mode === 'adv' ? 'advantage' : 'disadvantage') : null),
@@ -497,7 +506,7 @@ function actionPanel(v) {
 
 function choicePanel(v, p) {
   const isVote = p.kind === 'vote';
-  const creative = h('form', { class: 'creative', onsubmit: (e) => { e.preventDefault(); const t = e.target.elements.idea.value.trim(); if (t) dispatch({ t: 'freeText', seat: v.you, text: t }); } },
+  const creative = h('form', { class: 'creative', onsubmit: (e) => { e.preventDefault(); const t = e.target.elements.idea.value.trim(); if (t) submitFreeText(v, t); } },
     h('label', { for: 'idea', class: 'small' }, 'Or say what you do, in your own words'),
     h('div', { class: 'row', style: 'flex-wrap:nowrap' }, h('input', { id: 'idea', name: 'idea', class: 'grow', style: 'width:auto', placeholder: 'e.g. I follow him quietly', maxlength: 200, autocomplete: 'off' }), h('button', { type: 'submit' }, 'Try it')));
   return h('div', {},
@@ -514,6 +523,67 @@ function choicePanel(v, p) {
     creative);
 }
 
+// ---------- Smarter DM (optional AI) ----------
+// Off by default. When on, the AI's reading is checked here, put into the command, and
+// checked again by the engine; saves replay from the command log without calling the AI.
+const interpreter = () => pickInterpreter(APP.settings, APP.aiCreds);
+async function saveCreds() { await store.save('secret:ai', 'aiCreds', APP.aiCreds); }
+
+async function submitFreeText(v, text) {
+  const it = interpreter();
+  if (it.kind === 'offline') return dispatch({ t: 'freeText', seat: v.you, text });
+  const token = {};
+  APP.aiBusy = { seat: v.you, text, token };
+  render();
+  const raw = await it.interpretFreeText(buildAiContext(v, v.you, { task: 'interpret', said: text }));
+  if (APP.aiBusy?.token !== token) return; // the player chose the quick reading meanwhile
+  APP.aiBusy = null;
+  const pre = raw ? validateAiAnswer(raw, allowedFromView(v, APP.base.common, APP.base.srd)) : null;
+  if (raw && !pre.ok && APP.settings.debug) toast(`Smarter DM answer not used (${pre.why}).`);
+  if (!raw && !pre) toast('The Smarter DM couldn\'t answer just now, so the DM used the quick reading.', 3000);
+  dispatch({ t: 'freeText', seat: v.you, text, ...(pre?.ok ? { aiInterp: pre.value } : {}) });
+}
+function thinkingPanel() {
+  const b = APP.aiBusy;
+  return h('div', { role: 'status' },
+    h('p', { class: 'entry player' }, `“${b.text}”`),
+    h('p', { class: 'waiting' }, h('span', { class: 'dots' }, 'The DM is thinking about that')),
+    btn('Use the quick reading instead', () => { APP.aiBusy = null; dispatch({ t: 'freeText', seat: b.seat, text: b.text }); }, 'ghost block'));
+}
+// One line of scene color when the party arrives somewhere new (optional).
+function maybeFlavor() {
+  const S = APP.S;
+  if (!S || !APP.settings.ai || !APP.settings.aiFlavor || S.combat || S.handoff || !humanSeats().length) return;
+  const key = `${S.chapterIdx}:${S.sceneId}:${S.visited[S.sceneId] || 0}`;
+  if (APP.flavorAsked === S.seed + key || S.flavored?.[key]) return;
+  const it = interpreter(); if (it.kind === 'offline') return;
+  APP.flavorAsked = S.seed + key;
+  const seat = activeSeat(); const v = APP.game.view(S, seat);
+  it.sceneFlavor(buildAiContext(v, seat, { task: 'flavor' })).then((raw) => {
+    if (!raw || !APP.S || APP.S.sceneId !== S.sceneId || APP.screen !== 'game') return;
+    const f = validateFlavor(raw, allowedFromView(v, APP.base.common, APP.base.srd).names);
+    if (f.ok) dispatch({ t: 'aiFlavor', sceneId: S.sceneId, text: f.value });
+  });
+}
+function aiSettings(st) {
+  const c = APP.aiCreds;
+  const field = (k, label, attrs = {}) => [h('label', { for: 'ai-' + k }, label), h('input', { id: 'ai-' + k, value: c[k] || '', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', ...attrs, onchange: async (e) => { c[k] = e.target.value.trim(); await saveCreds(); } })];
+  return [
+    h('h2', {}, 'Smarter DM (uses AI)'),
+    h('p', { class: 'small muted' }, 'Off by default; the game plays fully without it. When it\'s on, the words you type, the current scene text, the options on screen, and your character\'s skill bonuses are sent to an AI so it can work out what you meant. Character names are swapped for their class ("the fighter"). Nothing else is sent, and the DM still asks "Did you mean…" before anything happens.'),
+    h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!st.ai, onchange: async (e) => { st.ai = e.target.checked; await saveSettings(); render(); } }), 'Smarter DM (uses AI)'),
+    st.ai ? h('div', { class: 'card' },
+      seg(c.mode, [['remote', 'Game proxy (access code)'], ['direct', 'My own Anthropic key']], async (m) => { c.mode = m; await saveCreds(); render(); }, 'How to connect'),
+      c.mode === 'direct'
+        ? [field('apiKey', 'Your Anthropic API key', { type: 'password', placeholder: 'sk-ant-…' }), h('p', { class: 'small muted' }, 'Your key is stored only in this browser and sent only to api.anthropic.com. Use is billed to your own Anthropic account, so give the key a spending limit in the Anthropic Console. Anyone using this device could find it; use "Forget" below on shared devices.')]
+        : [field('url', 'Proxy address', { type: 'url', placeholder: 'https://….workers.dev', inputmode: 'url' }), field('secret', 'Access code', { type: 'password' }), h('p', { class: 'small muted' }, 'The access code is stored only in this browser. It is never put in saves or exports.')],
+      h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!st.aiFlavor, onchange: async (e) => { st.aiFlavor = e.target.checked; await saveSettings(); } }), 'Scene color when you arrive somewhere', h('span', { class: 'small muted' }, ' (one extra AI call per new scene)')),
+      h('div', { class: 'row', style: 'margin-top:8px' },
+        btn('Test connection', async (e) => { e.currentTarget.disabled = true; const r = await interpreter().test(); toast(r.note, 6000); render(); }, 'primary'),
+        btn('Forget AI settings on this device', async () => { APP.aiCreds = { mode: 'remote', url: '', secret: '', apiKey: '' }; await store.remove('secret:ai'); st.ai = false; await saveSettings(); render(); }, 'danger'))) : null
+  ];
+}
+
 function confirmPanel(v, p) {
   const approaches = Object.entries(APP.base.common.approaches).filter(([k, a]) => a.skill);
   const list = p.candidates || (p.interp ? [p.interp] : []);
@@ -522,7 +592,7 @@ function confirmPanel(v, p) {
   return h('div', {},
     h('p', { class: 'entry player' }, `“${p.text}”`),
     h('h3', {}, list.length ? 'Did you mean…' : 'The DM isn\'t sure what you mean.'),
-    list.map((c, i) => btn([h('span', {}, c.label), h('span', { class: 'meta' }, `because ${c.why}`)], () => dispatch({ t: 'confirm', seat: v.you, pick: i }), 'opt' + (i === 0 ? ' spot' : ''))),
+    list.map((c, i) => btn([h('span', {}, c.ai ? [h('span', { class: 'badge ai', title: 'Read by the Smarter DM (AI)' }, 'Smarter DM'), ' '] : null, c.label), h('span', { class: 'meta' }, `because ${c.why}`)], () => dispatch({ t: 'confirm', seat: v.you, pick: i }), 'opt' + (i === 0 ? ' spot' : ''))),
     other,
     btn('Never mind', () => dispatch({ t: 'confirm', seat: v.you, ok: false }), 'ghost block'));
 }
@@ -626,7 +696,9 @@ function boardView(v, interactive, me) {
   const C = v.combat; if (!C) return null;
   // fit the whole board on screen so every token is visible (no sideways scrolling)
   const avail = (window.innerWidth || 375) >= 960 ? 400 - 26 - 26 : Math.min(window.innerWidth || 375, 760) - 32 - 26;
-  const cell = Math.max(24, Math.min(44, Math.floor(avail / C.map.w))), W = C.map.w * cell, H = C.map.h * cell;
+  const fitCell = Math.max(24, Math.min(44, Math.floor(avail / C.map.w)));
+  const big = APP.boardZoom === 'big' && fitCell < 44;
+  const cell = big ? 44 : fitCell, W = C.map.w * cell, H = C.map.h * cell;
   const reach = interactive && me ? reachable({ map: C.map, units: Object.fromEntries(C.units.map((u) => [u.id, { ...u, out: u.out, escaped: u.escaped }])) }, { ...me }) : [];
   const rset = new Set(reach.map((p) => p.x + ',' + p.y));
   const parts = [];
@@ -647,18 +719,53 @@ function boardView(v, interactive, me) {
       `<rect x="${cx - r}" y="${cy + r - 2}" width="${2 * r}" height="4" fill="#000a"/><rect x="${cx - r}" y="${cy + r - 2}" width="${(2 * r * Math.max(0, u.hp)) / u.maxHp}" height="4" fill="${u.team === 'foe' ? 'var(--bad)' : 'var(--good)'}"/>` +
       (u.conds.length ? `<text x="${cx + r - 2}" y="${cy - r + 8}" font-size="10" fill="#fff" stroke="#000" stroke-width="0.6" pointer-events="none">${esc(u.conds.map((c) => c[0].toUpperCase()).join(''))}</text>` : '') + '</g>');
   }
-  const wrap = h('div', { class: 'board-wrap' });
+  // keyboard cursor (arrow keys move it, Enter acts on the square under it)
+  const shown = (u) => !(u.escaped || u.fled || (u.hp <= 0 && u.team === 'foe'));
+  const unitAt = (x, y) => C.units.find((u) => shown(u) && u.x === x && u.y === y);
+  let cur = APP.boardCursor;
+  if (interactive && me && (!cur || cur.unit !== me.id || cur.x >= C.map.w || cur.y >= C.map.h)) cur = APP.boardCursor = { x: me.x, y: me.y, unit: me.id, keys: false };
+  if (interactive && cur?.keys) parts.push(`<rect class="cursor" x="${cur.x * cell + 1}" y="${cur.y * cell + 1}" width="${cell - 2}" height="${cell - 2}" rx="5" fill="none" stroke="var(--ink)" stroke-width="3" stroke-dasharray="5 3" pointer-events="none"/>`);
+  const describe = () => {
+    if (!cur) return '';
+    const u = unitAt(cur.x, cur.y); const where = `Column ${cur.x + 1}, row ${cur.y + 1}`;
+    if (u && me && u.id === me.id) return `${where}: you (${u.name}), ${Math.max(0, u.hp)} of ${u.maxHp} HP.`;
+    if (u) return `${where}: ${u.name}${u.team === 'foe' ? ' (enemy)' : ''}, ${Math.max(0, u.hp)} of ${u.maxHp} HP${me && u.id !== me.id ? `, ${cheb(me, u) * 5} ft away` : ''}. Enter to ${APP.combatUI.target === u.id ? 'clear the target' : 'target'}.`;
+    return `${where}: ${tileType(C.map, cur.x, cur.y)}${rset.has(cur.x + ',' + cur.y) ? '. Enter to move here.' : ', out of reach.'}`;
+  };
+  const wrap = h('div', { class: 'board-wrap' + (big ? ' big' : ''), ...(interactive ? { tabindex: '0', role: 'group', 'aria-label': 'Tactical board. Arrow keys move the cursor; Enter moves there or targets the token under it; Escape clears the target.', 'aria-describedby': 'board-status' } : {}) });
   const svg = h('div', { html: `<svg class="board" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Tactical board">${parts.join('')}</svg>` });
   wrap.append(svg);
-  if (interactive) svg.addEventListener('click', (e) => {
-    const tok = e.target.closest('[data-unit]');
-    if (tok) { APP.combatUI.target = APP.combatUI.target === tok.dataset.unit ? null : tok.dataset.unit; render(); return; }
-    const c = e.target.closest('[data-x]');
-    if (c && rset.has(c.dataset.x + ',' + c.dataset.y)) dispatch({ t: 'move', seat: v.you, x: +c.dataset.x, y: +c.dataset.y });
-  });
+  if (interactive) {
+    svg.addEventListener('click', (e) => {
+      const tok = e.target.closest('[data-unit]');
+      if (tok) { APP.combatUI.target = APP.combatUI.target === tok.dataset.unit ? null : tok.dataset.unit; render(); return; }
+      const c = e.target.closest('[data-x]');
+      if (c && rset.has(c.dataset.x + ',' + c.dataset.y)) dispatch({ t: 'move', seat: v.you, x: +c.dataset.x, y: +c.dataset.y });
+    });
+    wrap.addEventListener('keydown', (e) => {
+      const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+      if (d) {
+        e.preventDefault();
+        APP.boardCursor = { ...cur, x: Math.max(0, Math.min(C.map.w - 1, cur.x + d[0])), y: Math.max(0, Math.min(C.map.h - 1, cur.y + d[1])), keys: true };
+        render(); document.querySelector('.board .cursor')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); return;
+      }
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        const u = unitAt(cur.x, cur.y);
+        if (u && u.id === me.id) return;
+        if (u) { APP.combatUI.target = APP.combatUI.target === u.id ? null : u.id; APP.boardCursor = { ...cur, keys: true }; render(); return; }
+        if (rset.has(cur.x + ',' + cur.y)) { APP.boardCursor = { ...cur, keys: true }; dispatch({ t: 'move', seat: v.you, x: cur.x, y: cur.y }); return; }
+        toast('You can\'t move there this turn.');
+        return;
+      }
+      if (e.key === 'Escape' && APP.combatUI.target) { APP.combatUI.target = null; render(); }
+    });
+  }
   const order = h('div', { class: 'order', 'aria-label': 'Turn order' }, C.order.map((o) => h('span', { class: o.id === C.current ? 'cur' : '' }, o.name)));
+  const zoom = fitCell < 44 ? btn(big ? '🔍 Fit the whole board' : '🔍 Bigger squares', () => { APP.boardZoom = big ? 'fit' : 'big'; render(); }, 'ghost small', { 'aria-pressed': String(big) }) : null;
+  const status = interactive ? h('p', { id: 'board-status', class: 'small muted', 'aria-live': 'polite' }, cur?.keys ? describe() : 'Keyboard: focus the board, then use the arrow keys and Enter.') : null;
   const legend = h('details', { class: 'small muted' }, h('summary', { style: 'min-height:36px;display:flex;align-items:center' }, 'Map key'), h('p', {}, 'Blue: your party · Red: enemies · Green: companion · Yellow: ally to protect. Glowing squares: where you can move. Brown blocks give cover; blue and pale squares are slow to cross. Letters on a token are conditions (P = prone, F = frozen, C = charmed…). X = exit, G = goal. ', whatsThis('cover'), ' ', whatsThis('difficult')));
-  return h('div', {}, order, wrap, legend);
+  return h('div', {}, h('div', { class: 'row', style: 'justify-content:space-between;align-items:center' }, order, zoom), wrap, status, legend);
 }
 
 // ---------- overlays ----------
@@ -846,6 +953,7 @@ function settingsScreen() {
     h('label', {}, 'Volume'), h('input', { type: 'range', min: 0, max: 1, step: 0.05, value: st.volume, oninput: async (e) => { st.volume = +e.target.value; ambientVolume(st.volume); await saveSettings(); } }),
     h('label', {}, 'Theme'), seg(st.theme, [['auto', 'Auto'], ['dark', 'Dark'], ['light', 'Light']], async (v) => { st.theme = v; await saveSettings(); render(); }, 'Theme'),
     toggle('debug', 'Debug mode', '(shows hidden rolls and story slots)'),
+    aiSettings(st),
     h('h2', {}, 'Packs'),
     h('form', { class: 'card', autocomplete: 'off', onsubmit: unlockPack },
       h('label', { for: 'pk' }, 'Unlock a pack'), h('input', { id: 'pk', name: 'pk', type: 'password', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' }),
@@ -898,7 +1006,7 @@ function aboutScreen() {
     backBar('About and credits'),
     h('div', { class: 'card' }, h('h2', {}, 'Credits'), h('p', {}, SRD_CREDIT), h('p', {}, h('a', { href: 'https://creativecommons.org/licenses/by/4.0/', rel: 'noopener noreferrer' }, 'Creative Commons Attribution 4.0 (CC BY 4.0)'))),
     h('div', { class: 'card' }, h('h2', {}, 'Original content'), h('p', {}, 'Campaigns, characters, and story text are original. Rules entries not found in the SRD 5.2 are original homebrew with their own names and wording, marked "homebrew" in the game:'), h('ul', {}, [...hb, 'Frozen (condition)', 'No-death house rule: three failed death saves take a character out of the fight; they wake afterward with 1 HP', 'Quirky trinkets', 'Flask of winter water (item)'].map((x) => h('li', {}, x)))),
-    h('div', { class: 'card' }, h('h2', {}, 'Privacy'), h('p', {}, 'No accounts, no sign-in, no analytics, and no network calls except loading this game\'s own files. Characters, saves, and settings stay in this browser unless you export them.')),
+    h('div', { class: 'card' }, h('h2', {}, 'Privacy'), h('p', {}, 'No accounts, no sign-in, no analytics, and no network calls except loading this game\'s own files. Characters, saves, and settings stay in this browser unless you export them. The optional Smarter DM (off unless you turn it on in Settings) sends the words you type, the current scene, and the options on screen to an AI, with character names swapped for their class; nothing else.')),
     h('div', { class: 'card' }, h('h2', {}, 'Rating'), h('p', {}, 'PG-13: comedy, grit, and suspense. No gore.'))
   ];
 }

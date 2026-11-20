@@ -11,6 +11,7 @@ import { pickSlots, slotVariant, drawEvent, rollLoot, makeNpc } from './variety.
 import { startCombat, currentUnit, moveTo, doAction, endTurn, checkEnd, beginTurn } from './combat.js';
 import { aiCombatTurn, approachScore, RUN_QUIRKS } from './ai.js';
 import { interpret, rankOptions, approachHints } from './lexicon.js';
+import { validateAiAnswer, validateFlavor, namesFromText } from './interp.js';
 import { scaleCompanion } from './characters.js';
 
 export const STATE_VERSION = 3;
@@ -807,10 +808,39 @@ export function createGame(data) {
   }
 
   // ---------------- free text ----------------
-  function handleFreeText(S, r, seat, text) {
+  // What an AI answer may refer to, built from this state alone (so replays agree).
+  function aiAllowed(S, options) {
+    const sc = sceneOf(S);
+    const ids = ctx.partyIds(S);
+    const npcs = Object.fromEntries(sceneNpcIds(S).map((id) => [id, S.npcs[id].name]));
+    const names = namesFromText([
+      ...S.log.filter((e) => e.ch === S.chapterIdx && e.vis === 'all').map((e) => e.text), campaignTitle(S), chapterTitle(S), sc.title,
+      ...Object.values(S.npcs).map((n) => n.name), ...ids.map((id) => S.chars[id].sheet.name), ...Object.values(S.companions).map((c) => c.name),
+      ...[...S.items, ...ids.flatMap((id) => S.chars[id].items)].map((i) => common.items[i]?.name), ...Object.values(campaignOf(S).factions || {}).map((f) => f.name),
+      ...(options || []).map((o) => o.label)
+    ]);
+    return { options: (options || []).map((o) => ({ id: o.id, locked: !!o.locked || o.id === '__onward' })), npcs, skills: srd.skillNames, approaches: common.approaches, improvDC: sc.improvDC || 13, names };
+  }
+  function sceneNpcIds(S) { return [].concat(sceneOf(S)?.talk || []).filter((id) => S.npcs[id]); }
+
+  // An optional AI reading (already in the command, so replays never call the AI) goes
+  // first in "Did you mean…", if it passes the same checks it passed in the browser.
+  function aiCandidate(S, seat, ai) {
+    if (!ai) return null;
+    const res = validateAiAnswer(ai, aiAllowed(S, S.pending.options));
+    if (!res.ok) { if (S.settings.debug) narrate(S, `(Smarter DM answer not used: ${res.why})`, { kind: 'sys', vis: seat }); return null; }
+    const a = res.value;
+    const base = { ai: true, flavor: a.flavor, why: a.why || 'the DM (AI) read it that way' };
+    if (a.kind === 'option') { const o = S.pending.options.find((x) => x.id === a.optionId); return { ...base, choice: o.id, label: o.label }; }
+    if (a.kind === 'talk') return { ...base, talk: true, npc: a.npcId, line: a.line, label: `Talk to ${S.npcs[a.npcId].name}` };
+    return { ...base, improv: true, approach: a.approach, skill: a.skill, dc: a.dc, tiers: a.tiers, said: a.label, label: `${a.label} (${srd.skillNames[a.skill]} check)` };
+  }
+
+  function handleFreeText(S, r, seat, text, ai) {
     const sc = sceneOf(S);
     const ids = ctx.partyIds(S);
     const actor = seatCharId(S, seat);
+    const aiPick = aiCandidate(S, seat, ai);
     const interp = interpret(text, { common, srd, party: ids.map((id) => ({ id, d: ctx.derived(S, id) })), items: [...S.items, ...ids.flatMap((id) => S.chars[id].items)], custom: sc.custom || [] });
     // Up to three readings, best first: a scene handler, the closest written options,
     // a spell or item, and "do it your way" as an improvised check.
@@ -821,6 +851,7 @@ export function createGame(data) {
     const hints = approachHints(text, common);
     const appr = (interp && !interp.custom && !interp.spell && !interp.item && interp.approach) || Object.entries(hints).sort((a, b) => b[1] - a[1])[0]?.[0];
     if (appr && common.approaches[appr]?.skill) cands.push({ improv: true, approach: appr, skill: common.approaches[appr].skill, label: `Do it your way (${srd.skillNames[common.approaches[appr].skill]} check)`, why: interp?.why || `it sounds like ${common.approaches[appr].label.toLowerCase()}`, score: 1 + (hints[appr] || 0) });
+    if (aiPick) cands.push({ ...aiPick, score: 50 });
     cands.sort((a, b) => (b.custom ? 99 : b.score ?? 5) - (a.custom ? 99 : a.score ?? 5));
     const seen = new Set();
     const list = cands.filter((c) => { const k = c.choice || c.label; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 3).map((c) => ({ ...c, actor }));
@@ -832,6 +863,7 @@ export function createGame(data) {
   function resolveCreative(S, r, seat, interp, said = '') {
     const back = S.pending.back;
     S.pending = back;
+    if (interp.ai && interp.flavor) narrate(S, interp.flavor, { kind: 'flavor' });
     if (interp.choice) return resolveChoice(S, r, interp.choice, interp.actor);
     const sc = sceneOf(S);
     if (interp.custom) {
@@ -853,6 +885,18 @@ export function createGame(data) {
     // improvised check
     const skill = interp.skill || common.approaches[interp.approach]?.skill || 'investigation';
     const q = String(said || interp.label || 'your idea').replace(/[{}"“”]/g, '').trim().slice(0, 110);
+    if (interp.ai && interp.tiers) {
+      // The AI wrote the outcomes; the engine still sets the effects and rolls the dice.
+      const t = interp.tiers; const lead = (s) => `{actor} goes for it: “${q}”. ${s}`;
+      const choice = { id: `improv:${S.step}`, label: `“${q}”`, approach: interp.approach, check: { skill, dc: interp.dc, tiers: {
+        critSuccess: { text: [lead(t.critSuccess)], effects: [{ edge: 'your bold move left them off balance' }, { tension: -2 }] },
+        success: { text: [lead(t.success)], effects: [{ edge: 'your improvised plan pays off' }, { tension: -1 }] },
+        fail: { text: [lead(t.fail)], effects: [{ tension: 1 }] },
+        critFail: { text: [lead(t.critFail)], effects: [{ tension: 2 }] } } }, once: true };
+      S.extraChoices = [...(S.extraChoices || []), choice];
+      S.pending.options.push({ id: choice.id, label: choice.label, approach: choice.approach, check: { skill, dc: choice.check.dc } });
+      return resolveChoice(S, r, choice.id, interp.actor);
+    }
     const choice = { id: `improv:${S.step}`, label: `“${q}”`, approach: interp.approach, check: { skill, dc: sc.improvDC || 13, tiers: {
       critSuccess: { text: [`{actor} goes for it: “${q}”. It works better than anyone hoped. You have the upper hand now, and everyone knows it.`], effects: [{ edge: 'your bold move left them off balance' }, { tension: -2 }] },
       success: { text: [`{actor} goes for it: “${q}”. It works. Whatever comes next, you're a step ahead.`], effects: [{ edge: 'your improvised plan pays off' }, { tension: -1 }] },
@@ -861,6 +905,19 @@ export function createGame(data) {
     S.extraChoices = [...(S.extraChoices || []), choice];
     S.pending.options.push({ id: choice.id, label: choice.label, approach: choice.approach, check: { skill, dc: choice.check.dc } });
     return resolveChoice(S, r, choice.id, interp.actor);
+  }
+
+  // A line of AI scene color, recorded as a command so replays don't call the AI.
+  // Ignored (no error) if the party has moved on or the text fails the checks.
+  function aiFlavor(S, cmd) {
+    S.flavored ||= {};
+    const key = `${S.chapterIdx}:${S.sceneId}:${S.visited[S.sceneId] || 0}`;
+    if (cmd.sceneId !== S.sceneId || S.flavored[key] || S.combat) return S;
+    const res = validateFlavor(cmd.text, aiAllowed(S, S.pending?.options).names);
+    if (!res.ok) return S;
+    S.flavored[key] = 1;
+    narrate(S, res.value, { kind: 'flavor' });
+    return S;
   }
 
   function err(S, msg) { S.error = msg; return S; }
@@ -912,6 +969,7 @@ export function createGame(data) {
     const p = S.pending;
     try {
       if (ALWAYS.has(cmd.t)) return always(S, r, cmd);
+      if (cmd.t === 'aiFlavor') return aiFlavor(S, cmd);
       if (S.handoff) {
         if (cmd.t === 'ack' && cmd.seat === S.handoff.to) { S.lastHuman = S.handoff.to; S.handoff = null; return S; }
         return err(S, `Waiting for the hand-off to ${S.handoff.to}.`);
@@ -941,13 +999,20 @@ export function createGame(data) {
         }
         case 'roll': if (p.kind !== 'roll') return err(S, 'No roll pending.'); return doRoll(S, r, p.charId);
         case 'reroll': if (p.kind !== 'reroll') return err(S, 'No reroll pending.'); if (cmd.use === 'none' || !cmd.use) return finishCheck(S, r, p.charId, tierOf(S.pendingChoice.roll, S.pendingChoice.dc)); return applyReroll(S, r, p.charId, cmd.use);
-        case 'freeText': if (!['choice', 'vote'].includes(p.kind)) return err(S, 'Not now.'); return handleFreeText(S, r, cmd.seat || p.seat, String(cmd.text || ''));
+        case 'freeText': if (!['choice', 'vote'].includes(p.kind)) return err(S, 'Not now.'); return handleFreeText(S, r, cmd.seat || p.seat, String(cmd.text || '').slice(0, 200), cmd.aiInterp);
         case 'confirm': {
           if (p.kind !== 'confirm') return err(S, 'Nothing to confirm.');
           if (!cmd.ok && !cmd.approach && cmd.pick == null) { S.pending = p.back; return S; }
           const interp = cmd.pick != null ? (p.candidates || [])[cmd.pick] : cmd.ok ? p.interp : { improv: true, approach: cmd.approach, label: common.approaches[cmd.approach]?.label, actor: seatCharId(S, p.seat) };
           if (!interp) { S.pending = p.back; return S; }
           narrate(S, `"${String(p.text).slice(0, 140)}"`, { kind: 'player', who: seatCharId(S, p.seat) });
+          if (interp.talk) {
+            // An NPC answers in character. Talk only: no effects, no roll, same decision still open.
+            if (interp.flavor) narrate(S, interp.flavor, { kind: 'flavor' });
+            narrate(S, `${S.npcs[interp.npc].name}: “${interp.line}”`, { kind: 'npc' });
+            S.npcs[interp.npc].met = true;
+            S.pending = p.back; return S;
+          }
           if (p.back.kind === 'vote') { p.back.kind = 'choice'; p.back.seat = p.seat; }
           return resolveCreative(S, r, p.seat, interp, p.text);
         }
@@ -1054,9 +1119,9 @@ export function createGame(data) {
     }
     const v = {
       v: S.v, step: S.step, seed: S.seed, you: seatId, status: S.status,
-      campaign: { id: S.campaignId, title: campaignTitle(S), chapters: campaignOf(S).chapters.map((c, i) => ({ id: c.id, title: i <= S.chapterIdx ? (i === S.chapterIdx ? chapterTitle(S) : c.title) : (i === S.chapterIdx + 1 ? c.title : '???'), n: i + 1, state: i < S.chapterIdx ? 'done' : i === S.chapterIdx ? 'now' : 'later' })) },
+      campaign: { id: S.campaignId, title: campaignTitle(S), tone: campaignOf(S).tone || "", chapters: campaignOf(S).chapters.map((c, i) => ({ id: c.id, title: i <= S.chapterIdx ? (i === S.chapterIdx ? chapterTitle(S) : c.title) : (i === S.chapterIdx + 1 ? c.title : '???'), n: i + 1, state: i < S.chapterIdx ? 'done' : i === S.chapterIdx ? 'now' : 'later' })) },
       chapter: { id: ch.id, n: S.chapterIdx + 1, title: chapterTitle(S) },
-      scene: sc ? { id: S.sceneId, title: sc.title, art: sc.art || {}, tight: !!sc.tightSpace, outdoor: !!sc.outdoor } : null,
+      scene: sc ? { id: S.sceneId, title: sc.title, art: sc.art || {}, tight: !!sc.tightSpace, outdoor: !!sc.outdoor, improvDC: sc.improvDC || 13, npcs: sceneNpcIds(S).map((id) => ({ id, name: S.npcs[id].name, attitude: S.npcs[id].attitude })) } : null,
       party, seats: S.seats.map((s) => ({ ...s })),
       companions: Object.values(S.companions).map((c) => ({ id: c.id, name: c.name, owner: c.owner, hp: c.hp, hpMax: c.hpMax, ac: c.ac, size: c.size, mood: companionMood(c), hunger: c.hunger, loyalty: c.loyalty, waiting: c.waiting })),
       flags: Object.fromEntries(Object.entries(S.flags).filter(([k]) => !k.startsWith('_'))),

@@ -1,7 +1,7 @@
 // Run every test file and print a summary.   node tests/run-all.mjs [filter]
 import { results, runQueued } from './t.mjs';
 
-const files = ['core.test.mjs', 'play.test.mjs', 'repo.test.mjs'];
+const files = ['core.test.mjs', 'play.test.mjs', 'ai.test.mjs', 'repo.test.mjs'];
 const filter = process.argv[2] || '';
 const t0 = Date.now();
 for (const f of files) { await import('./' + f); await runQueued(f); }

@@ -35,12 +35,20 @@ test('Hidden page: not linked, not in sitemap or robots, noindex on every page',
   return { filesCheckedOutsideGame: outside.length };
 });
 
-test('No network, no accounts: game code only fetches its own relative files', () => {
+test('No network, no accounts: only the optional AI client calls out, and only to the proxy or Anthropic', () => {
   const files = ['app.js', ...fs.readdirSync(path.join(ROOT, 'core')).map((f) => 'core/' + f), ...fs.readdirSync(path.join(ROOT, 'ui')).map((f) => 'ui/' + f), 'index.html'];
   for (const f of files) {
     const t = fs.readFileSync(path.join(ROOT, f), 'utf8');
-    assert(!/fetch\(\s*['"`]https?:/.test(t) && !/XMLHttpRequest|sendBeacon|WebSocket\(|firebase|wc\.js|platform\//i.test(t), `${f} must not make outside network calls or use the classroom platform`);
+    assert(!/XMLHttpRequest|sendBeacon|WebSocket\(|firebase|wc\.js|platform\//i.test(t), `${f} must not use other network channels or the classroom platform`);
     assert(!/<script[^>]+src="https?:/.test(t), `${f} loads an outside script`);
+    if (f === 'ui/ai-client.js') {
+      const hosts = [...t.matchAll(/https:\/\/([a-z0-9.-]+)/gi)].map((m) => m[1]);
+      assert(hosts.every((h) => h === 'api.anthropic.com'), 'the AI client may only name api.anthropic.com (the proxy address comes from settings)');
+      continue;
+    }
+    assert(!/fetch\(\s*['"`]https?:/.test(t) && !/fetch\([^)]*anthropic/.test(t) && !/['"`]https:\/\/api\.anthropic/.test(t), `${f} must not make outside network calls`);
+    if (f.startsWith('core/')) assert(!/\bfetch\(/.test(t) && !/ai-client/.test(t), `${f}: the engine must never touch the network`);
+    if (f !== 'app.js') assert(!/ai-client/.test(t), `${f} must not import the AI client`);
   }
 });
 

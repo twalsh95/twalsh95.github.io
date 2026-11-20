@@ -1,6 +1,6 @@
 # The Table
 
-A browser tabletop adventure with a scripted Dungeon Master, 1-4 seats (human or computer), character sheets, a dice tray, generated maps, and a tactical board. Mobile first. Everything runs in the browser; nothing is sent anywhere.
+A browser tabletop adventure with a scripted Dungeon Master, 1-4 seats (human or computer), character sheets, a dice tray, generated maps, and a tactical board. Mobile first. Everything runs in the browser; nothing is sent anywhere unless a player turns on the optional "Smarter DM (uses AI)" setting (off by default; see [docs/AI.md](docs/AI.md)).
 
 ## Credits
 This work includes material from the System Reference Document 5.2 ("SRD 5.2") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2 is licensed under CC BY 4.0.
@@ -27,4 +27,4 @@ node tools/pack-decrypt.mjs     recover pack sources into the private folder
 ```
 The pack tools read the passkey from `PACK_PASSKEY` or prompt for it. They never print or store it.
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/SCHEMAS.md](docs/SCHEMAS.md).
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/SCHEMAS.md](docs/SCHEMAS.md), and [docs/AI.md](docs/AI.md). The optional AI proxy lives in `proxy/` with its own deploy notes.

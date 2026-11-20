@@ -91,7 +91,8 @@ export class Store {
   async exportAll({ includePacks = false } = {}) {
     const ks = await this.a.keys('');
     const items = {};
-    for (const k of ks) { if (!includePacks && k.startsWith('pack:')) continue; items[k] = await this.a.get(k); }
+    for (const k of ks) { if (k.startsWith('secret:')) continue; // AI access codes and keys never leave the device in an export
+      if (!includePacks && k.startsWith('pack:')) continue; items[k] = await this.a.get(k); }
     return { format: 'tabletop-save-export', v: DATA_VERSION, exportedAt: new Date().toISOString(), items };
   }
   async importAll(blob) {

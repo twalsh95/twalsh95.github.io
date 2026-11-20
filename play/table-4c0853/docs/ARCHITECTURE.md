@@ -1,6 +1,6 @@
 # Architecture
 
-Static HTML/CSS/JS. No build step, no backend, no accounts, no network calls beyond the game's own files. Works on GitHub Pages and offline once loaded.
+Static HTML/CSS/JS. No build step, no accounts, no network calls beyond the game's own files, unless a player turns on the optional Smarter DM (see [AI.md](AI.md)). Works on GitHub Pages and offline once loaded.
 
 ```
 index.html, style.css, app.js     UI shell (the only code that touches the DOM)
@@ -12,7 +12,10 @@ core/combat.js                    grid combat (pure)
 core/ai.js                        computer characters (personality + role logic)
 core/text.js                      conditions, templating, anti-repeat narration
 core/variety.js                   story slots, event decks, loot, quirk items, NPCs, encounter budgets
-core/lexicon.js                   free-text interpretation for "Try something creative"
+core/lexicon.js                   free-text interpretation for "Try something creative" (the offline matcher)
+core/interp.js                    optional AI: request shape, prompt, and answer validators (pure, no network)
+ui/ai-client.js                   optional AI: Offline / Remote (proxy) / Direct (own key) interpreters; the only code that calls out
+proxy/                            the game's own Cloudflare Worker for the AI (deployed by hand)
 core/characters.js                sheets, validation, party building, companion scaling
 core/validate.js                  campaign + pack validators and the consistency checker
 core/rng.js                       seeded ChaCha20 random streams, rejection-sampled dice
@@ -27,6 +30,9 @@ tests/                            node tests/run-all.mjs
 
 ## The state machine
 `newState = game.reduce(state, command)`. Commands are plain JSON (`{ t: 'choose', seat, choice }`, `{ t: 'roll', seat }`, `{ t: 'move', seat, x, y }` …). `reduce` clones the state, applies the command, and returns the new state; it never touches the DOM. A game can be saved as (initial options + seed + command log) and replayed exactly. The autosave also keeps a snapshot for fast loading.
+
+## Optional AI
+The UI picks an interpreter by setting (offline by default). An AI answer is validated in the browser, put into the command (`freeText` gets `aiInterp`; scene color is its own `aiFlavor` command), and validated again by `reduce`. The engine never imports network code, and replays never call the AI. Details: [AI.md](AI.md).
 
 ## Randomness
 All in-game randomness comes from seeded ChaCha20 streams stored in state (`dice`, `world`, `flavor`), so drawing flavor text never shifts a die roll. Dice use rejection sampling (no modulo bias). The free-roll dice tray uses `crypto.getRandomValues` directly. The seed is shown, so a run can be reproduced; a daily seed is available.
