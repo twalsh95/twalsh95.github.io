@@ -199,3 +199,31 @@ test('Companions: auto-join with owner, absent without, never take a seat, respe
   assert(sawCombatToken, 'companion should fight alongside the party at least once');
   return { companionInCombat: sawCombatToken };
 });
+
+test('Free text: everyday phrasing finds the matching written option', () => {
+  let S = game.init({ campaignId: 'hollowtooth', seed: 'FREETEXT', seats: seatsFor(data, CREW, ['human']) });
+  const top = (S, t) => { const R = game.reduce(S, { t: 'freeText', seat: 's1', text: t }); return R.pending.candidates?.[0]?.choice || R.pending.candidates?.[0]?.label; };
+  const expect = { 'I chase after the guy with the lantern': 'followLantern', 'ask the locals if anyone is hiring': 'askWork', 'grab a drink at the tavern and eavesdrop': 'listenInn', 'look for work': 'askWork' };
+  for (const [t, id] of Object.entries(expect)) eq(top(S, t), id, t);
+  S = game.reduce(S, { t: 'choose', seat: 's1', choice: 'askWork' });
+  if (S.pending.kind === 'actor') S = game.reduce(S, { t: 'actor', seat: 's1', char: 'grushka' });
+  if (S.pending.kind === 'roll') S = game.reduce(S, { t: 'roll', seat: 's1' });
+  if (S.pending.kind === 'reroll') S = game.reduce(S, { t: 'reroll', seat: 's1', use: 'none' });
+  eq(S.sceneId, 'c1_pell');
+  for (const [t, id] of Object.entries({ 'tell him we already know what is in the chest': 'bluffKnow', 'demand more money': 'haggle', 'fine we take the job': 'accept' })) eq(top(S, t), id, t);
+  // an idea that matches nothing written becomes a check in the player's own words
+  const R = game.reduce(S, { t: 'freeText', seat: 's1', text: 'threaten pell' });
+  const pick = R.pending.candidates.findIndex((c) => c.improv);
+  const R2 = game.reduce(R, { t: 'confirm', seat: 's1', pick });
+  assert(R2.log.some((e) => /threaten pell/.test(e.text)), 'improvised outcome echoes the player\'s words');
+});
+test('Who tries it: asked for unnamed options, skipped when the option names someone', () => {
+  let S = game.init({ campaignId: 'hollowtooth', seed: 'ACTOR', seats: seatsFor(data, CREW, ['human']) });
+  const R = game.reduce(S, { t: 'choose', seat: 's1', choice: 'askWork' });
+  eq(R.pending.kind, 'actor', 'unnamed option asks who tries');
+  const d2 = dataWithDummy(); const g2 = makeGame(d2);
+  let T = g2.init({ campaignId: 'hollowtooth', seed: 'ACTOR2', seats: seatsFor(d2, ['hilda', 'testbard', 'bran'], ['human']), packHooks: [{ campaign: 'hollowtooth', scenes: { c1_arrive: { choices: [{ id: 'named', label: 'Testbard sings', actor: 'testbard', approach: 'perform', check: { skill: 'performance', dc: 10, tiers: { success: { text: ['ok'] }, fail: { text: ['no'], effects: [{ tension: 1 }] } } } }] } } }] });
+  const o = T.pending.options.find((x) => x.id === 'named'); assert(o.actorFixed, 'named option is marked');
+  T = g2.reduce(T, { t: 'choose', seat: 's1', choice: 'named' });
+  assert(T.pending.kind !== 'actor', 'named option skips the question');
+});

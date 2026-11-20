@@ -10,7 +10,7 @@ import { when, fill, pickVariant, compose, pron, shortName } from './text.js';
 import { pickSlots, slotVariant, drawEvent, rollLoot, makeNpc } from './variety.js';
 import { startCombat, currentUnit, moveTo, doAction, endTurn, checkEnd, beginTurn } from './combat.js';
 import { aiCombatTurn, approachScore, RUN_QUIRKS } from './ai.js';
-import { interpret } from './lexicon.js';
+import { interpret, rankOptions, approachHints } from './lexicon.js';
 import { scaleCompanion } from './characters.js';
 
 export const STATE_VERSION = 3;
@@ -67,7 +67,7 @@ export function createGame(data) {
       if (S.lines[filled]) return; // never repeat a line within a playthrough
       S.lines[filled] = 1;
     }
-    S.log.push({ k, text: filled, vis: opts.vis || 'all', step: S.step, who: opts.who });
+    S.log.push({ k, text: filled, vis: opts.vis || 'all', step: S.step, who: opts.who, sc: S.sceneId, ch: S.chapterIdx });
   }
   const rngs = (S) => { const r = R(S); ctx._rng = r.flavor; return r; };
 
@@ -411,7 +411,7 @@ export function createGame(data) {
       if (!o.check || o.check.group || !src?.check) continue;
       o.actor = suggestedActor(S, src, o.spotlight);
       o.actorMod = modFor(S, o.actor, src.check);
-      o.actorFixed = !!src.actor;
+      o.actorFixed = !!(src.actor && o.actor === src.actor) || (!!o.spotlight && o.actor === o.spotlight);
     }
     const decider = leaderSeat(S);
     const p = { kind: 'choice', seat: decider, options: opts, spotlight, advice: [] };
@@ -473,7 +473,7 @@ export function createGame(data) {
     if (!opt || opt.locked) return err(S, 'That option is not available.');
     const choice = sceneChoices(S).find((c) => c.id === choiceId) || opt;
     S.used[`${chapterOf(S).id}:${S.sceneId}:${choiceId}`] = 1;
-    S.log.push({ k: 'choice', text: opt.label, vis: 'all', step: S.step });
+    S.log.push({ k: 'choice', text: opt.label, vis: 'all', step: S.step, sc: S.sceneId, ch: S.chapterIdx });
     advanceTime(S, r, sc.choiceTime ?? 0.2);
     if (S.next) return enterScene(S, r, S.next);
     if (choiceId === 'breather') {
@@ -513,17 +513,18 @@ export function createGame(data) {
     }
     if (choice.check?.group) return groupCheck(S, r, choice);
     S.pendingChoice = { id: choiceId, sceneId: S.sceneId };
-    // who attempts it? The option already names someone (fixed actor, spotlight, or best
-    // at it). The player can ask to pick someone else with { pickActor: true }.
+    // Who attempts it? If the option itself names a character (a fixed actor, or a
+    // spotlight idea), that character goes. Otherwise a human decider picks.
     const decider = S.pending.seat;
     const live = ctx.partyIds(S).filter((id) => S.chars[id].hp > 0);
     const deciderSeat = S.seats.find((s) => s.id === decider);
     if (actorId && live.includes(actorId)) return startRoll(S, r, choice, actorId);
-    if (S.pickActor && live.length > 1 && deciderSeat?.controller === 'human' && !choice.actor) {
-      S.pickActor = false;
+    const named = choice.actor && live.includes(choice.actor) ? choice.actor : opt.spotlight && live.includes(opt.spotlight) ? opt.spotlight : null;
+    if (named) return startRoll(S, r, choice, named);
+    if (live.length > 1 && deciderSeat?.controller === 'human') {
       return setPending(S, { kind: 'actor', seat: decider, choice: choiceId, label: opt.label, candidates: live.map((id) => ({ id, name: name(S, id), mod: modFor(S, id, choice.check) })).sort((a, b) => b.mod - a.mod), check: opt.check });
     }
-    return startRoll(S, r, choice, opt.actor && live.includes(opt.actor) ? opt.actor : bestFor(S, choice.check.skill || 'perception'));
+    return startRoll(S, r, choice, bestFor(S, choice.check.skill || 'perception'));
   }
 
   // Who would attempt this option if nobody says otherwise.
@@ -811,17 +812,24 @@ export function createGame(data) {
     const ids = ctx.partyIds(S);
     const actor = seatCharId(S, seat);
     const interp = interpret(text, { common, srd, party: ids.map((id) => ({ id, d: ctx.derived(S, id) })), items: [...S.items, ...ids.flatMap((id) => S.chars[id].items)], custom: sc.custom || [] });
-    if (!interp) { S.unmatched.push(text.slice(0, 120)); return setPending(S, { kind: 'confirm', seat, text, interp: null, back: S.pending }); }
-    // map to an existing option with the same approach where possible
-    const match = S.pending.options?.find((o) => !o.locked && (o.approach === interp.approach || (interp.spell && o.id.includes(interp.spell))));
-    interp.choice = match ? match.id : null;
-    interp.label = match ? match.label : interp.label;
-    interp.actor = actor;
-    return setPending(S, { kind: 'confirm', seat, text, interp, back: S.pending });
+    // Up to three readings, best first: a scene handler, the closest written options,
+    // a spell or item, and "do it your way" as an improvised check.
+    const cands = [];
+    if (interp?.custom) cands.push(interp);
+    for (const m of rankOptions(text, S.pending.options || [], sceneChoices(S), { common, srd }).slice(0, 2)) if (m.score >= 3) cands.push({ choice: m.id, label: m.label, why: m.why, score: m.score });
+    if (interp?.spell || interp?.item) cands.push(interp);
+    const hints = approachHints(text, common);
+    const appr = (interp && !interp.custom && !interp.spell && !interp.item && interp.approach) || Object.entries(hints).sort((a, b) => b[1] - a[1])[0]?.[0];
+    if (appr && common.approaches[appr]?.skill) cands.push({ improv: true, approach: appr, skill: common.approaches[appr].skill, label: `Do it your way (${srd.skillNames[common.approaches[appr].skill]} check)`, why: interp?.why || `it sounds like ${common.approaches[appr].label.toLowerCase()}`, score: 1 + (hints[appr] || 0) });
+    cands.sort((a, b) => (b.custom ? 99 : b.score ?? 5) - (a.custom ? 99 : a.score ?? 5));
+    const seen = new Set();
+    const list = cands.filter((c) => { const k = c.choice || c.label; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 3).map((c) => ({ ...c, actor }));
+    if (!list.length) S.unmatched.push(text.slice(0, 120));
+    return setPending(S, { kind: 'confirm', seat, text, candidates: list, interp: list[0] || null, back: S.pending });
   }
   function seatCharId(S, seatId) { return S.seats.find((s) => s.id === seatId)?.charId; }
 
-  function resolveCreative(S, r, seat, interp) {
+  function resolveCreative(S, r, seat, interp, said = '') {
     const back = S.pending.back;
     S.pending = back;
     if (interp.choice) return resolveChoice(S, r, interp.choice, interp.actor);
@@ -843,10 +851,13 @@ export function createGame(data) {
       return buildChoices(S, r);
     }
     // improvised check
-    const skill = common.approaches[interp.approach]?.skill || 'investigation';
-    const choice = { id: `improv:${S.step}`, label: interp.label || 'Your idea', approach: interp.approach, check: { skill, dc: sc.improvDC || 13, tiers: {
-      success: { effects: [{ edge: 'your improvised plan pays off' }, { tension: -1 }] },
-      fail: { effects: [{ tension: 1 }] } } }, once: true };
+    const skill = interp.skill || common.approaches[interp.approach]?.skill || 'investigation';
+    const q = String(said || interp.label || 'your idea').replace(/[{}"“”]/g, '').trim().slice(0, 110);
+    const choice = { id: `improv:${S.step}`, label: `“${q}”`, approach: interp.approach, check: { skill, dc: sc.improvDC || 13, tiers: {
+      critSuccess: { text: [`{actor} goes for it: “${q}”. It works better than anyone hoped. You have the upper hand now, and everyone knows it.`], effects: [{ edge: 'your bold move left them off balance' }, { tension: -2 }] },
+      success: { text: [`{actor} goes for it: “${q}”. It works. Whatever comes next, you're a step ahead.`], effects: [{ edge: 'your improvised plan pays off' }, { tension: -1 }] },
+      fail: { text: [`{actor} tries it: “${q}”. It doesn't quite land, and now people are watching you more closely.`], effects: [{ tension: 1 }] },
+      critFail: { text: [`{actor} tries it: “${q}”. It goes badly wrong, loudly, in front of everyone.`], effects: [{ tension: 2 }] } } }, once: true };
     S.extraChoices = [...(S.extraChoices || []), choice];
     S.pending.options.push({ id: choice.id, label: choice.label, approach: choice.approach, check: { skill, dc: choice.check.dc } });
     return resolveChoice(S, r, choice.id, interp.actor);
@@ -918,7 +929,7 @@ export function createGame(data) {
   function dispatch(S, r, cmd, p, isVote) {
       switch (cmd.t) {
         case 'choose':
-          S.pickActor = !!cmd.pickActor;
+
           if (p.kind === 'choice') return resolveChoice(S, r, cmd.choice, cmd.actor);
           if (isVote) return castVote(S, r, cmd.seat, cmd.choice);
           return err(S, 'Not choosing now.');
@@ -933,12 +944,12 @@ export function createGame(data) {
         case 'freeText': if (!['choice', 'vote'].includes(p.kind)) return err(S, 'Not now.'); return handleFreeText(S, r, cmd.seat || p.seat, String(cmd.text || ''));
         case 'confirm': {
           if (p.kind !== 'confirm') return err(S, 'Nothing to confirm.');
-          if (!cmd.ok && !cmd.approach) { S.pending = p.back; return S; }
-          const interp = cmd.ok ? p.interp : { approach: cmd.approach, label: common.approaches[cmd.approach]?.label, actor: seatCharId(S, p.seat) };
+          if (!cmd.ok && !cmd.approach && cmd.pick == null) { S.pending = p.back; return S; }
+          const interp = cmd.pick != null ? (p.candidates || [])[cmd.pick] : cmd.ok ? p.interp : { improv: true, approach: cmd.approach, label: common.approaches[cmd.approach]?.label, actor: seatCharId(S, p.seat) };
           if (!interp) { S.pending = p.back; return S; }
           narrate(S, `"${String(p.text).slice(0, 140)}"`, { kind: 'player', who: seatCharId(S, p.seat) });
           if (p.back.kind === 'vote') { p.back.kind = 'choice'; p.back.seat = p.seat; }
-          return resolveCreative(S, r, p.seat, interp);
+          return resolveCreative(S, r, p.seat, interp, p.text);
         }
         case 'next': if (p.kind !== 'chapterEnd') return err(S, 'Not at a chapter break.'); S.chapterIdx++; S.status = 'play'; return (startChapter(S, r), S);
         case 'continue': if (p.kind !== 'combatEnd') return err(S, 'Nothing to continue.'); return (continueAfterCombat(S, r), S);
@@ -1030,7 +1041,7 @@ export function createGame(data) {
     const party = S.seats.map((s) => {
       const rt = S.chars[s.charId]; const d = ctx.derived(S, s.charId);
       const base = { seat: s.id, controller: s.controller, id: s.charId, name: rt.sheet.name, pronouns: rt.sheet.pronouns, species: d.speciesName, className: d.className, subclass: d.subclassName, level: rt.level, hp: rt.hp, hpMax: d.hpMax, tempHp: rt.tempHp, ac: rt.mageArmor ? Math.max(d.ac, d.mageArmorAC) : d.ac, conditions: rt.conditions, role: d.role, skillMods: d.skillMods, saveMods: d.saveMods, personality: S.pers[s.charId] };
-      if (s.id === seatId || !seat) Object.assign(base, { sheet: rt.sheet, derived: { ...d, has: undefined }, slotsUsed: rt.slotsUsed, res: rt.res, items: rt.items, concentration: rt.concentration, lattice: rt.lattice, quirks: S.quirks.filter((q) => q.holder === s.charId), runQuirk: S.runQuirk[s.charId] });
+      if (s.id === seatId || !seat || s.controller === 'computer') Object.assign(base, { sheet: rt.sheet, derived: { ...d, has: undefined }, slotsUsed: rt.slotsUsed, res: rt.res, items: rt.items, concentration: rt.concentration, lattice: rt.lattice, quirks: S.quirks.filter((q) => q.holder === s.charId), runQuirk: S.runQuirk[s.charId] });
       return base;
     });
     const canSee = (e) => e.vis === 'all' || e.vis === seatId;
@@ -1053,8 +1064,8 @@ export function createGame(data) {
       npcs: Object.fromEntries(Object.entries(S.npcs).filter(([id]) => S.npcs[id].met || Object.values(S.visited).length).map(([id, n]) => [id, { name: n.name, look: n.look, attitude: n.attitude, memory: n.memory.slice(-4) }])),
       clocks: Object.values(S.clocks).filter((c) => !c.hidden).map((c) => ({ id: c.id, name: c.name, value: c.value, max: c.max, done: c.done })),
       tension: S.tension, time: { ...S.time, of: ctx.timeOfDay(S) }, weather: S.weather, gold: S.gold, items: S.items.map((i) => ({ id: i, ...(common.items[i] || { name: i }) })),
-      log: S.log.filter(canSee).map((e) => ({ k: e.k, text: e.text, who: e.who, step: e.step })),
-      pending, handoff: S.handoff, saveTick: S.saveTick, error: S.error, settings: { ...S.settings },
+      log: S.log.filter(canSee).map((e) => ({ k: e.k, text: e.text, who: e.who, step: e.step, sc: e.sc, ch: e.ch })),
+      visited: Object.keys(S.visited), pending, handoff: S.handoff, saveTick: S.saveTick, error: S.error, settings: { ...S.settings },
       combat: S.combat ? viewCombat(S) : null
     };
     if (S.settings.debug) v.debug = { hidden: S.hidden, slots: S.slots, rng: S.rng.pos };

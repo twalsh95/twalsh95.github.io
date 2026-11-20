@@ -21,7 +21,7 @@ const APP = {
   screen: 'home', S: null, initOpts: null, cmdLog: [], lastSaveTick: -1, overlay: null, renderedLog: 0, logLimit: 80,
   setup: null, roster: { cls: '', role: '', level: 1 }, combatUI: { target: null, menu: null }, timer: null, holdComputer: false,
   tray: { sides: 20, count: 1, mod: 0, mode: null, history: [], last: null, tracker: { hp: 10, hpMax: 10, luck: 2, luckMax: 2, insp: 3, inspMax: 3, slots: [0, 0, 0], slotsMax: [2, 0, 0] } },
-  replaySeen: [], unmatched: [], turnMarks: {}, pickWho: false, scrollTop: false
+  replaySeen: [], unmatched: [], turnMarks: {}, deferMark: {}, hudChar: null, scrollTop: false
 };
 
 // ---------- tiny DOM helper ----------
@@ -94,6 +94,7 @@ function render() {
   const nodes = [main];
   if (APP.overlay) nodes.push(APP.overlay());
   $app.replaceChildren(...nodes);
+  $app.classList.toggle('wide', s === 'game');
   if (s === 'game') afterGameRender();
   else clearTimeout(APP.timer);
 }
@@ -211,11 +212,15 @@ async function dispatch(cmd) {
   let next;
   try { next = APP.game.reduce(APP.S, cmd); } catch (e) { console.error(e); toast('The DM fumbled: ' + e.message, 5000); return; }
   if (next.error) { toast(next.error); return; }
-  if (['choose', 'vote', 'freeText', 'next', 'continue', 'endTurn', 'autoTurn', 'actor'].includes(cmd.t) && cmd.seat) {
-    if (cmd.t !== 'actor') APP.turnMarks[cmd.seat] = APP.S.log.length;
-    if (!['endTurn', 'autoTurn'].includes(cmd.t)) APP.scrollTop = true;
-  }
+  // The story card restarts after each finished decision. While a decision is still in
+  // progress (who tries it, the roll, a confirmation), keep the scene text on screen.
+  if (['choose', 'vote', 'freeText', 'next', 'continue', 'endTurn', 'autoTurn'].includes(cmd.t) && cmd.seat && APP.deferMark[cmd.seat] == null) APP.deferMark[cmd.seat] = APP.S.log.length;
   APP.S = next; APP.cmdLog.push(cmd);
+  if (cmd.seat && APP.deferMark[cmd.seat] != null) {
+    const np = next.pending;
+    const midStep = np && np.seat === cmd.seat && ['actor', 'roll', 'reroll', 'confirm'].includes(np.kind);
+    if (!midStep) { if (next.log.length > APP.deferMark[cmd.seat]) APP.turnMarks[cmd.seat] = APP.deferMark[cmd.seat]; delete APP.deferMark[cmd.seat]; if (!['endTurn', 'autoTurn'].includes(cmd.t)) APP.scrollTop = true; }
+  }
   if (APP.S.unmatched.length) { APP.unmatched.push(...APP.S.unmatched.filter((u) => !APP.unmatched.includes(u))); store.save('unmatched', 'unmatched', APP.unmatched.slice(-300)); }
   if (APP.S.saveTick !== APP.lastSaveTick) { APP.lastSaveTick = APP.S.saveTick; autosave(); }
   if (APP.S.status === 'done' || APP.S.pending?.kind === 'chapterEnd') rememberSeen();
@@ -268,28 +273,86 @@ function gameScreen() {
       h('div', { class: 'topbar' },
         btn('☰', () => openMenu(), 'ghost', { 'aria-label': 'Menu' }),
         h('div', { class: 'grow' }, h('div', { class: 'title' }, v.campaign.title), h('div', { class: 'small muted' }, `Chapter ${v.chapter.n}: ${v.chapter.title}`)),
-        btn('📖', () => openJournal(), 'ghost', { 'aria-label': 'Story so far' }),
+        btn(['📖', h('span', { class: 'wideonly' }, ' Journal')], () => openJournal(), 'ghost', { 'aria-label': 'Journal: the story so far' }),
         btn('🎲', () => openTray(), 'ghost', { 'aria-label': 'Dice tray' })),
       partyStrip(v)),
-    sceneCard(v),
-    turnCard(v),
-    v.debug ? h('details', { class: 'card small' }, h('summary', {}, 'Debug: hidden rolls and story slots'), h('pre', { style: 'white-space:pre-wrap' }, JSON.stringify(v.debug, null, 1))) : null,
-    h('section', { class: 'actions', id: 'actions', 'aria-label': 'What you can do' }, h('div', { class: 'inner' }, actionPanel(v)))
+    h('div', { class: 'gamegrid' },
+      h('div', { class: 'main' }, turnCard(v),
+        v.debug ? h('details', { class: 'card small' }, h('summary', {}, 'Debug: hidden rolls and story slots'), h('pre', { style: 'white-space:pre-wrap' }, JSON.stringify(v.debug, null, 1))) : null),
+      h('aside', { class: 'side' },
+        h('section', { class: 'actions', id: 'actions', 'aria-label': 'What you can do' }, h('div', { class: 'inner' }, actionPanel(v))),
+        hudCard(v),
+        mapCard(v)))
   ];
 }
 const fmtHour = (h) => { const hh = Math.floor(h) % 24, mm = Math.round((h % 1) * 60); return `${((hh + 11) % 12) + 1}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'am' : 'pm'}`; };
 
-function sceneCard(v) {
-  if (!v.scene) return null;
-  const S = APP.S;
-  return h('div', { class: 'scene' },
-    h('div', { html: sceneSVG({ theme: v.scene.art.theme || (v.scene.outdoor ? 'town' : 'office'), time: v.scene.art.time || v.time.of, weather: v.scene.outdoor ? v.weather : 'clear', seed: S.seed + v.scene.id, title: v.scene.title }) }),
-    h('div', { class: 'cap' },
-      h('b', {}, v.scene.title),
-      h('span', {}, `Day ${v.time.day}, ${fmtHour(v.time.hour)} · ${v.weather}`)),
-    h('div', { class: 'cap' },
+// ---- HUD for the selected character ----
+function hudCard(v) {
+  const mine = v.party.find((c) => c.seat === v.you) || v.party[0];
+  let c = v.party.find((x) => x.id === APP.hudChar) || mine;
+  const srd = APP.catalog.srd;
+  const pips = (n, used) => Array.from({ length: n }, (_, k) => h('span', { class: 'pip ' + (k < n - used ? 'free' : 'used'), 'aria-hidden': 'true' }));
+  const body = [];
+  body.push(h('div', { class: 'row' }, h('b', { class: 'grow' }, c.name), h('span', { class: 'small muted' }, `${c.species} ${c.className} ${c.level}`)));
+  body.push(h('div', { class: 'hp big' + (c.hp < c.hpMax / 3 ? ' low' : '') }, h('i', { style: `width:${Math.max(0, (100 * c.hp) / c.hpMax)}%` })));
+  body.push(h('div', { class: 'row small' }, h('span', {}, `❤ ${c.hp}/${c.hpMax}${c.tempHp ? ' +' + c.tempHp : ''}`), whatsThis('hp'), h('span', {}, `🛡 AC ${c.ac}`), whatsThis('ac'), c.conditions.length ? h('span', { class: 'pill' }, c.conditions.join(', ')) : null));
+  if (c.derived) {
+    const d = c.derived;
+    const best = Object.entries(d.skillMods).sort((a, b) => b[1] - a[1]).slice(0, 4);
+    body.push(h('div', { class: 'small' }, h('span', { class: 'muted' }, 'Best at: '), best.map(([k, m]) => h('span', { class: 'pill' }, `${skillName(k)} ${fmt(m)}`))));
+    body.push(h('div', { class: 'small' }, h('span', { class: 'muted' }, 'Attacks: '), d.attacks.slice(0, 2).map((a) => h('span', { class: 'pill' }, `${a.name} ${fmt(a.toHit)}`))));
+    if (d.slots.length) body.push(h('div', { class: 'row small' }, h('span', { class: 'muted' }, 'Spell slots'), d.slots.map((n, i) => h('span', { class: 'row', style: 'gap:3px' }, `L${i + 1}`, pips(n, c.slotsUsed?.[i] || 0)))));
+    const res = Object.entries(d.resources || {});
+    if (res.length) body.push(h('div', { class: 'small' }, res.map(([k, r]) => h('span', { class: 'pill' }, `${resName(k)} ${r.max - (c.res?.[k] || 0)}/${r.max}`))));
+    if (c.concentration) body.push(h('p', { class: 'small' }, `Concentrating on ${srd.spells[c.concentration]?.name || c.concentration}`, whatsThis('concentration')));
+  } else body.push(h('p', { class: 'small muted' }, 'Only the player in this seat sees the full sheet.'));
+  return h('section', { class: 'card tight hud', 'aria-label': 'Character' },
+    h('div', { class: 'row' }, h('span', { class: 'small muted grow' }, c.id === mine.id ? 'Your character' : 'Viewing'), btn('Full sheet', () => openSheet(c.id), 'ghost small'), c.id !== mine.id ? btn('Back to mine', () => { APP.hudChar = null; render(); }, 'ghost small') : null),
+    body);
+}
+
+// ---- mini-map of the current chapter: places you've been and the ways out of them ----
+function chapterGraph(ch) {
+  const edges = {};
+  const add = (a, b) => { if (b && b !== '__end' && ch.scenes[b]) (edges[a] ||= new Set()).add(b); };
+  const walk = (sid, o) => { if (!o || typeof o !== 'object') return; if (Array.isArray(o)) return o.forEach((x) => walk(sid, x)); if (typeof o.next === 'string') add(sid, o.next); if (typeof o.goto === 'string') add(sid, o.goto); for (const [k, x] of Object.entries(o)) if (k !== 'text') walk(sid, x); };
+  for (const [sid, sc] of Object.entries(ch.scenes)) walk(sid, [sc.choices, sc.enter, sc.custom]);
+  return edges;
+}
+function mapCard(v) {
+  const camp = APP.base.campaigns[v.campaign.id];
+  const ch = camp.chapters[v.chapter.n - 1];
+  const edges = chapterGraph(ch);
+  const visited = new Set(v.visited || []);
+  const show = new Set([...visited].filter((s) => ch.scenes[s]));
+  if (v.scene) show.add(v.scene.id);
+  const frontier = new Set();
+  for (const s of show) for (const n of edges[s] || []) if (!show.has(n)) frontier.add(n);
+  // depth by breadth-first search from the chapter start
+  const depth = { [ch.start]: 0 }; const q = [ch.start];
+  while (q.length) { const s = q.shift(); for (const n of edges[s] || []) if (depth[n] == null) { depth[n] = depth[s] + 1; q.push(n); } }
+  const nodes = [...show, ...frontier].filter((s) => depth[s] != null);
+  const rows = {};
+  for (const s of nodes) (rows[depth[s]] ||= []).push(s);
+  const W = 300, rowH = 54, maxD = Math.max(0, ...nodes.map((s) => depth[s]));
+  const pos = {};
+  for (const [d, list] of Object.entries(rows)) list.forEach((s, i) => { pos[s] = [((i + 1) * W) / (list.length + 1), 24 + d * rowH]; });
+  const H = 24 + maxD * rowH + 28;
+  const lines = [], dots = [];
+  for (const s of nodes) for (const n of edges[s] || []) if (pos[n] && show.has(s)) lines.push(`<line x1="${pos[s][0]}" y1="${pos[s][1]}" x2="${pos[n][0]}" y2="${pos[n][1]}" stroke="var(--line)" stroke-width="2" ${frontier.has(n) ? 'stroke-dasharray="4 4"' : ''}/>`);
+  for (const s of nodes) {
+    const [x, y] = pos[s]; const cur = v.scene?.id === s; const known = show.has(s);
+    const title = known ? ch.scenes[s].title : '?';
+    dots.push(`<g><circle cx="${x}" cy="${y}" r="${cur ? 9 : 7}" fill="${cur ? 'var(--accent)' : known ? 'var(--good)' : 'var(--panel2)'}" stroke="var(--line)"/><text x="${x}" y="${y + 21}" text-anchor="middle" font-size="11" fill="${known ? 'var(--ink)' : 'var(--muted)'}">${esc(title.length > 22 ? title.slice(0, 21) + '…' : title)}</text></g>`);
+  }
+  return h('section', { class: 'card tight minimap', 'aria-label': 'Map of this chapter' },
+    h('div', { class: 'row small' }, h('b', { class: 'grow' }, v.scene?.title || ''), h('span', { class: 'muted' }, `Day ${v.time.day}, ${fmtHour(v.time.hour)} · ${v.weather}`)),
+    h('div', { html: `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Places in this chapter: you are at ${esc(v.scene?.title || '')}">${lines.join('')}${dots.join('')}</svg>` }),
+    h('div', { class: 'row small' },
       h('div', { class: 'meter', title: 'Tension' }, 'Tension', h('div', { class: 'bar', role: 'meter', 'aria-valuemin': 0, 'aria-valuemax': 10, 'aria-valuenow': v.tension, 'aria-label': 'Tension' }, h('i', { style: `width:${v.tension * 10}%` })), whatsThis('tension')),
-      v.clocks.length ? h('span', { class: 'clocks' }, v.clocks.map((c) => h('span', { class: 'clock' }, `⏳ ${c.name}: ${c.done ? 'now!' : c.value + '/' + c.max}`)), whatsThis('clock')) : null));
+      v.clocks.map((c) => h('span', { class: 'clock' }, `⏳ ${c.name}: ${c.done ? 'now!' : c.value + '/' + c.max}`)), v.clocks.length ? whatsThis('clock') : null),
+    h('p', { class: 'small muted', style: 'margin:4px 0 0' }, 'Orange: you are here · Green: places you have been · ?: places you could go next'));
 }
 
 // The story card shows only what happened since this player's last decision.
@@ -298,7 +361,8 @@ function turnMark(v) {
   return m == null || m > v.log.length ? Math.max(0, v.log.length - 12) : m;
 }
 function entryNode(e, isNew) {
-  const label = e.k === 'hidden' ? [e.text, ' ', whatsThis('hidden')] : e.k === 'choice' ? ['▶ ', e.text] : e.text;
+  let label = e.k === 'hidden' ? [e.text, ' ', whatsThis('hidden')] : e.k === 'choice' ? ['▶ ', e.text] : e.text;
+  if (e.k === 'banter' && e.who) { const nm = APP.S?.chars[e.who] ? shortName(APP.S.chars[e.who].sheet.name) : APP.S?.companions[e.who]?.name; if (nm && !e.text.includes(nm)) label = [h('b', {}, nm + ': '), e.text]; }
   return h('p', { class: `entry ${e.k}${isNew ? ' new' : ''}` }, label);
 }
 function turnCard(v) {
@@ -306,13 +370,13 @@ function turnCard(v) {
   const entries = v.log.slice(start);
   const fresh = APP.renderedLog;
   const box = h('section', { class: 'turn card', 'aria-label': 'What just happened', 'aria-live': 'polite' });
-  box.append(h('div', { class: 'row turnhead' }, h('span', { class: 'grow small muted' }, start > 0 ? 'Since your last move' : 'The story begins'), btn('Story so far', () => openJournal(), 'ghost small')));
+  box.append(h('div', { class: 'row turnhead' }, h('span', { class: 'grow small muted' }, start > 0 ? 'Since your last move' : 'The story begins'), btn('Journal', () => openJournal(), 'ghost small')));
   let combat = [];
   let dividerDone = false;
   const flushCombat = () => {
     if (!combat.length) return;
     const shown = combat.slice(-8);
-    box.append(h('div', { class: 'combatlog' }, combat.length > shown.length ? h('p', { class: 'small muted' }, `…${combat.length - shown.length} earlier moves in the Story`) : null, shown.map(([e, i]) => entryNode(e, i >= fresh))));
+    box.append(h('div', { class: 'combatlog' }, combat.length > shown.length ? h('p', { class: 'small muted' }, `…${combat.length - shown.length} earlier moves in the Journal`) : null, shown.map(([e, i]) => entryNode(e, i >= fresh))));
     combat = [];
   };
   entries.forEach((e, k) => {
@@ -328,10 +392,34 @@ function turnCard(v) {
   APP.renderedLog = v.log.length;
   return box;
 }
+
+// Journal: the whole story, one card per turn, with a chapter heading when it changes.
+function journalTurns(v) {
+  const camp = APP.base.campaigns[v.campaign.id];
+  const turns = []; let cur = null;
+  for (const e of v.log) {
+    if (e.k === 'title' && /^Chapter \d+:/.test(e.text)) { turns.push({ chapter: e.text, entries: [] }); cur = null; continue; }
+    if (!cur || e.k === 'choice') { cur = { entries: [], sc: e.sc, ch: e.ch }; turns.push(cur); }
+    if (cur.sc == null && e.sc) { cur.sc = e.sc; cur.ch = e.ch; }
+    cur.entries.push(e);
+  }
+  let n = 0;
+  return turns.map((t) => {
+    if (t.chapter) return h('h3', { class: 'jchapter' }, t.chapter);
+    if (!t.entries.length) return null;
+    n++;
+    const place = t.ch != null && t.sc ? camp.chapters[t.ch]?.scenes[t.sc]?.title : '';
+    const combat = t.entries.filter((e) => e.k === 'combat');
+    const rest = t.entries.filter((e) => e.k !== 'combat');
+    return h('article', { class: 'jturn' }, h("div", { class: "jhead" }, place ? `Turn ${n} · ${place}` : "Prologue"),
+      rest.map((e) => entryNode(e, false)),
+      combat.length ? h('details', { class: 'combatlog' }, h('summary', {}, `Fight details (${combat.length})`), combat.map((e) => entryNode(e, false))) : null);
+  });
+}
 function openJournal() {
   APP.overlay = overlay(() => {
     const v = APP.game.view(APP.S, activeSeat());
-    return h('div', { class: 'log' }, h('h2', {}, 'The story so far'), v.log.map((e) => entryNode(e, false)));
+    return h('div', { class: 'log' }, h('h2', {}, 'Journal'), journalTurns(v));
   });
   render();
   setTimeout(() => { const s = document.querySelector('.overlay .sheet'); if (s) s.scrollTop = s.scrollHeight; }, 0);
@@ -344,13 +432,14 @@ function handoffScreen() {
   return h('div', { class: 'handoff', role: 'dialog', 'aria-label': 'Hand-off' },
     h('span', { html: d20SVG() }), h('h2', {}, `Pass the device to ${name}`),
     h('p', { class: 'muted' }, 'The last player\'s private information is hidden. Tap when you have the device.'),
-    btn(`I'm ${name}. Show my turn`, () => dispatch({ t: 'ack', seat: to }), 'primary'));
+    btn(`I'm ${name}. Show my turn`, () => { APP.hudChar = null; dispatch({ t: 'ack', seat: to }); }, 'primary'));
 }
 
 function partyStrip(v) {
   const cur = v.combat ? v.combat.units.find((u) => u.id === v.combat.current) : null;
-  return h('div', { class: 'party', role: 'list', 'aria-label': 'Party (tap for a character sheet)' },
-    v.party.map((c) => h('button', { class: 'chip' + (c.seat === v.you ? ' active' : '') + (cur?.ref === c.id ? ' acting' : ''), role: 'listitem', type: 'button', onclick: () => openSheet(c.id), 'aria-label': `${c.name}, ${c.className} ${c.level}, ${c.hp} of ${c.hpMax} hit points. Open sheet.` },
+  const sel = APP.hudChar || v.party.find((c) => c.seat === v.you)?.id;
+  return h('div', { class: 'party', role: 'list', 'aria-label': 'Party (tap to show in the character panel)' },
+    v.party.map((c) => h('button', { class: 'chip' + (c.id === sel ? ' active' : '') + (cur?.ref === c.id ? ' acting' : ''), role: 'listitem', type: 'button', 'aria-pressed': String(c.id === sel), onclick: () => { APP.hudChar = c.id; render(); if (innerWidth < 960) document.querySelector('.hud')?.scrollIntoView({ block: 'nearest' }); }, 'aria-label': `${c.name}, ${c.className} ${c.level}, ${c.hp} of ${c.hpMax} hit points. Show details.` },
       h('span', { class: 'nm' }, shortName(c.name), c.controller === 'computer' ? h('span', { class: 'tag' }, 'CPU') : h('span', { class: 'tag you' }, c.seat === v.you ? 'YOU' : 'P')),
       h('div', { class: 'hp' + (c.hp < c.hpMax / 3 ? ' low' : '') }, h('i', { style: `width:${Math.max(0, (100 * c.hp) / c.hpMax)}%` })),
       h('span', { class: 'small' }, `${c.hp}/${c.hpMax} HP${c.conditions.length ? ' · ' + c.conditions.join(', ') : ''}`))),
@@ -364,13 +453,14 @@ function afterGameRender() {
 
 function checkMeta(chk, v, o) {
   if (!chk) return '';
-  if (chk.hidden) return `${o?.actor ? shortName(v.party.find((c) => c.id === o.actor)?.name) + ' tries · ' : ''}the DM rolls this one secretly`;
+  const who = o?.actor ? v.party.find((c) => c.id === o.actor) : null;
+  if (chk.hidden) return `${who && o.actorFixed ? shortName(who.name) + ' tries · ' : ''}the DM rolls this one secretly`;
   const what = chk.skill ? skillName(chk.skill) : chk.save ? APP.base.srd.abilityNames[chk.save] + ' save' : APP.base.srd.abilityNames[chk.ability];
   if (chk.group) return `Everyone rolls ${what} vs DC ${chk.dc}`;
-  const who = o?.actor ? v.party.find((c) => c.id === o.actor) : null;
   const m = who ? o.actorMod : Math.max(...v.party.filter((c) => c.hp > 0).map((c) => (chk.skill ? c.skillMods[chk.skill] : chk.save ? c.saveMods[chk.save] : 0)));
   const pct = Math.max(5, Math.min(95, (21 - (chk.dc - m)) * 5));
-  return `${who ? shortName(who.name) + ' tries · ' : ''}${what} ${fmt(m)} vs DC ${chk.dc} · about ${pct}%`;
+  const lead = who ? (o.actorFixed ? `${shortName(who.name)} tries · ` : `Best: ${shortName(who.name)} · `) : '';
+  return `${lead}${what} ${fmt(m)} vs DC ${chk.dc} · about ${pct}%`;
 }
 
 function actionPanel(v) {
@@ -389,7 +479,7 @@ function actionPanel(v) {
   }
   switch (p.kind) {
     case 'choice': case 'vote': return choicePanel(v, p);
-    case 'actor': return h('div', {}, h('h3', {}, 'Who tries it?'), h('p', { class: 'small muted' }, p.label), p.candidates.map((c) => btn([h('b', {}, c.name), h('span', { class: 'meta' }, `${fmt(c.mod)}`)], () => dispatch({ t: 'actor', seat: v.you, char: c.id }), 'opt')));
+    case 'actor': return h('div', {}, h('h3', {}, 'Who tries it?'), h('p', { class: 'small muted' }, p.label), p.candidates.map((c, i) => btn([h('b', {}, c.name, i === 0 ? h('span', { class: 'badge', style: 'margin-left:6px' }, 'best') : ''), h('span', { class: 'meta' }, `${fmt(c.mod)}${p.check && !p.check.hidden ? ` vs DC ${p.check.dc} · about ${Math.max(5, Math.min(95, (21 - (p.check.dc - c.mod)) * 5))}%` : ''}`)], () => dispatch({ t: 'actor', seat: v.you, char: c.id }), 'opt')));
     case 'roll': return h('div', {}, h('h3', {}, `${shortName(v.party.find((c) => c.id === p.charId)?.name)} tries: ${p.label}`),
       h('div', { class: 'explain' }, p.explain, ' ', whatsThis('d20test'), p.mode ? whatsThis(p.mode === 'adv' ? 'advantage' : 'disadvantage') : null),
       btn('🎲 Roll the d20', (e) => rollAnim(e.currentTarget, () => dispatch({ t: 'roll', seat: v.you })), 'primary bigroll'));
@@ -407,9 +497,9 @@ function actionPanel(v) {
 
 function choicePanel(v, p) {
   const isVote = p.kind === 'vote';
-  const creative = h('form', { class: 'row', style: 'margin-top:10px', onsubmit: (e) => { e.preventDefault(); const t = e.target.elements.idea.value.trim(); if (t) dispatch({ t: 'freeText', seat: v.you, text: t }); } },
-    h('input', { name: 'idea', class: 'grow', style: 'width:auto', placeholder: 'Or type your own idea…', 'aria-label': 'Try something creative', maxlength: 200, autocomplete: 'off' }), h('button', { type: 'submit' }, 'Try it'));
-  const live = v.party.filter((c) => c.hp > 0).length;
+  const creative = h('form', { class: 'creative', onsubmit: (e) => { e.preventDefault(); const t = e.target.elements.idea.value.trim(); if (t) dispatch({ t: 'freeText', seat: v.you, text: t }); } },
+    h('label', { for: 'idea', class: 'small' }, 'Or say what you do, in your own words'),
+    h('div', { class: 'row', style: 'flex-wrap:nowrap' }, h('input', { id: 'idea', name: 'idea', class: 'grow', style: 'width:auto', placeholder: 'e.g. I follow him quietly', maxlength: 200, autocomplete: 'off' }), h('button', { type: 'submit' }, 'Try it')));
   return h('div', {},
     h('h3', {}, isVote ? `Your vote, ${seatName(v.you)}` : 'What do you do?'),
     isVote && p.votes?.length ? h('p', { class: 'small muted' }, `${p.votes.length} vote(s) in.`) : null,
@@ -418,21 +508,22 @@ function choicePanel(v, p) {
       const sp = o.spotlight ? v.party.find((c) => c.id === o.spotlight) : null;
       return h('div', { class: 'row', style: 'flex-wrap:nowrap' },
         btn([h('span', {}, o.label, sp ? [' ', h('span', { class: 'badge' }, `${shortName(sp.name)}'s idea`)] : ''), o.check ? h('span', { class: 'meta' }, checkMeta(o.check, v, o)) : null],
-          () => dispatch({ t: isVote ? 'vote' : 'choose', seat: v.you, choice: o.id, ...(APP.pickWho && !isVote && o.actor && !o.actorFixed ? { pickActor: true } : {}) }), 'opt grow' + (sp ? ' spot' : '')),
+          () => dispatch({ t: isVote ? 'vote' : 'choose', seat: v.you, choice: o.id }), 'opt grow' + (sp ? ' spot' : '')),
         o.check && !o.check.hidden ? whatsThis('dc', `This one is DC ${o.check.dc}.`) : null);
     }),
-    !isVote && live > 1 ? h('label', { class: 'chk small' }, h('input', { type: 'checkbox', checked: !!APP.pickWho, onchange: (e) => { APP.pickWho = e.target.checked; } }), 'Let me pick who tries') : null,
     creative);
 }
 
 function confirmPanel(v, p) {
   const approaches = Object.entries(APP.base.common.approaches).filter(([k, a]) => a.skill);
-  if (!p.interp) return h('div', {}, h('h3', {}, 'The DM isn\'t sure what you mean.'), h('p', { class: 'small muted' }, `"${p.text}"`), h('p', {}, 'Pick the closest approach:'), h('div', { class: 'list2' }, approaches.map(([k, a]) => btn(a.label, () => dispatch({ t: 'confirm', seat: v.you, ok: false, approach: k })))), btn('Never mind', () => dispatch({ t: 'confirm', seat: v.you, ok: false }), 'ghost block'));
-  const it = p.interp;
-  const sk = it.skill || APP.base.common.approaches[it.approach]?.skill;
-  return h('div', {}, h('h3', {}, `I read that as ${it.label}${sk ? ' (' + skillName(sk) + ')' : ''}. OK?`), h('p', { class: 'small muted' }, `Because ${it.why}.`),
-    btn('Yes, do it', () => dispatch({ t: 'confirm', seat: v.you, ok: true }), 'primary block'),
-    h('details', {}, h('summary', { style: 'min-height:44px;display:flex;align-items:center' }, 'No, I meant…'), h('div', { class: 'list2' }, approaches.map(([k, a]) => btn(a.label, () => dispatch({ t: 'confirm', seat: v.you, ok: false, approach: k }))))),
+  const list = p.candidates || (p.interp ? [p.interp] : []);
+  const other = h('details', {}, h('summary', { style: 'min-height:44px;display:flex;align-items:center' }, list.length ? 'None of these. Pick the kind of move:' : 'Pick the closest kind of move:'), h('div', { class: 'list2' }, approaches.map(([k, a]) => btn(a.label, () => dispatch({ t: 'confirm', seat: v.you, ok: false, approach: k })))));
+  if (list.length === 0) other.open = true;
+  return h('div', {},
+    h('p', { class: 'entry player' }, `“${p.text}”`),
+    h('h3', {}, list.length ? 'Did you mean…' : 'The DM isn\'t sure what you mean.'),
+    list.map((c, i) => btn([h('span', {}, c.label), h('span', { class: 'meta' }, `because ${c.why}`)], () => dispatch({ t: 'confirm', seat: v.you, pick: i }), 'opt' + (i === 0 ? ' spot' : ''))),
+    other,
     btn('Never mind', () => dispatch({ t: 'confirm', seat: v.you, ok: false }), 'ghost block'));
 }
 
@@ -534,7 +625,7 @@ const TILE_FILL = { floor: 'var(--panel2)', wall: '#2a2622', water: '#2e5d86', i
 function boardView(v, interactive, me) {
   const C = v.combat; if (!C) return null;
   // fit the whole board on screen so every token is visible (no sideways scrolling)
-  const avail = Math.min(window.innerWidth || 375, 760) - 32 - 26;
+  const avail = (window.innerWidth || 375) >= 960 ? 400 - 26 - 26 : Math.min(window.innerWidth || 375, 760) - 32 - 26;
   const cell = Math.max(24, Math.min(44, Math.floor(avail / C.map.w))), W = C.map.w * cell, H = C.map.h * cell;
   const reach = interactive && me ? reachable({ map: C.map, units: Object.fromEntries(C.units.map((u) => [u.id, { ...u, out: u.out, escaped: u.escaped }])) }, { ...me }) : [];
   const rset = new Set(reach.map((p) => p.x + ',' + p.y));

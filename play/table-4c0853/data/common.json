@@ -1268,5 +1268,137 @@
         }
       ]
     }
-  ]
+  ],
+  "synonyms": {
+    "fee": [
+      "money",
+      "gold",
+      "coin",
+      "coins",
+      "pay",
+      "payment",
+      "paid",
+      "reward",
+      "price",
+      "silver",
+      "cash",
+      "wage",
+      "wages",
+      "cut"
+    ],
+    "haggle": [
+      "demand",
+      "negotiate",
+      "bargain",
+      "raise",
+      "barter",
+      "more"
+    ],
+    "inn": [
+      "tavern",
+      "pub",
+      "bar",
+      "alehouse",
+      "drink",
+      "drinks"
+    ],
+    "man": [
+      "guy",
+      "fellow",
+      "bloke",
+      "stranger",
+      "dude",
+      "gent"
+    ],
+    "work": [
+      "job",
+      "jobs",
+      "gig",
+      "task",
+      "hire",
+      "hiring",
+      "employment"
+    ],
+    "follow": [
+      "chase",
+      "tail",
+      "shadow",
+      "pursue",
+      "track",
+      "trail",
+      "after"
+    ],
+    "listen": [
+      "eavesdrop",
+      "overhear",
+      "hear",
+      "spy"
+    ],
+    "door": [
+      "gate",
+      "entrance",
+      "doorway"
+    ],
+    "chest": [
+      "box",
+      "strongbox",
+      "trunk",
+      "crate"
+    ],
+    "ledger": [
+      "book",
+      "books",
+      "records",
+      "accounts",
+      "papers",
+      "pages"
+    ],
+    "lie": [
+      "bluff",
+      "fib",
+      "pretend",
+      "trick",
+      "con"
+    ],
+    "steal": [
+      "grab",
+      "swipe",
+      "pinch",
+      "nick"
+    ],
+    "sneak": [
+      "creep",
+      "tiptoe",
+      "slip",
+      "quietly",
+      "quiet"
+    ],
+    "fight": [
+      "attack",
+      "punch",
+      "hit",
+      "stab",
+      "charge",
+      "storm"
+    ],
+    "read": [
+      "study",
+      "watch",
+      "gauge",
+      "face"
+    ],
+    "talk": [
+      "speak",
+      "chat",
+      "parley",
+      "reason",
+      "convince"
+    ],
+    "run": [
+      "flee",
+      "escape",
+      "leave",
+      "bolt"
+    ]
+  }
 }

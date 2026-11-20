@@ -190,3 +190,25 @@ label { display: block; font-weight: 600; margin: 8px 0 4px; }
 .target { background: var(--panel2); border-radius: 10px; padding: 8px 10px; margin: 6px 0; font-size: 0.92rem; }
 .acts2 { grid-template-columns: 1fr !important; margin-bottom: 6px; }
 .acts button.primary { justify-content: center; }
+
+/* ---- v3: two columns on wide screens, HUD + mini-map, turn-by-turn journal ---- */
+#app.wide { max-width: 1240px; }
+.gamegrid { display: block; }
+.side > * { margin-top: 10px; }
+@media (min-width: 960px) {
+  .gamegrid { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 18px; align-items: start; }
+  .gamegrid .main .turn { margin-top: 10px; }
+  .side { position: sticky; top: 112px; max-height: calc(100dvh - 124px); overflow-y: auto; padding-right: 4px; }
+  .actions { padding-top: 0; }
+}
+.hud .hp.big { height: 10px; margin: 6px 0; }
+.hud .row { gap: 6px; }
+.minimap svg { display: block; width: 100%; height: auto; max-height: 260px; }
+.creative { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+.creative label { margin: 0 0 6px; }
+.jturn { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin: 10px 0; background: var(--panel); }
+.jhead { font-size: 0.78rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; border-bottom: 1px solid var(--line); padding-bottom: 4px; margin-bottom: 4px; }
+.jchapter { color: var(--accent); margin-top: 22px; }
+.jturn .entry.choice { margin-top: 4px; }
+.wideonly { display: none; }
+@media (min-width: 600px) { .wideonly { display: inline; } }

@@ -138,7 +138,7 @@ export function startCombat(S, enc, ctx, rng) {
   return C;
 }
 
-function say(S, text, vis = 'all') { S.combat.log.push(text); S.log.push({ k: 'combat', text, vis, step: S.step }); }
+function say(S, text, vis = 'all') { S.combat.log.push(text); S.log.push({ k: 'combat', text, vis, step: S.step, sc: S.sceneId, ch: S.chapterIdx }); }
 
 export function currentUnit(S) { const C = S.combat; return C ? C.units[C.order[C.turn]] : null; }
 
