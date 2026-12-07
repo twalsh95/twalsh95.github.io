@@ -1,0 +1,100 @@
+# Cocktail Lab: dev notes
+
+The app lives in `family/cocktail-lab/`. This folder (`family/_dev/cocktail-lab/`) holds the notes and tests.
+The site deploys the whole repo (there is a `.nojekyll`), so this folder is technically reachable by URL,
+but nothing links to it and it holds nothing personal. The repo is public either way.
+
+## Files
+
+```
+cocktail-lab/
+  index.html                 Page shell (from family/template), gift card, tabs
+  app.css                    App styles on top of ../shared/family.css
+  sw.js                      Offline service worker, scoped to /family/cocktail-lab/
+  data/inventory.seed.json   Starter ingredient library (edit this for the real bar)
+  data/classics.json         Example recipes + calibration set for the balance bands
+  js/engine.js               Math: units, dilution, ABV, sugar, acid, flavor (no DOM)
+  js/balance.js              Drink family, target bands, flags, fixes (no DOM)
+  js/app.js, js/*.js         UI
+_dev/cocktail-lab/
+  engine.test.mjs            Node tests for engine + balance + calibration
+```
+
+## Run the tests
+
+From the repo root (Node 18 or newer; no install step):
+
+```
+node --test family/_dev/cocktail-lab/engine.test.mjs
+```
+
+## Preview locally
+
+ES modules and `fetch()` need a web server; opening `index.html` from disk will not work.
+
+```
+py -m http.server 8000
+```
+
+Then open http://localhost:8000/family/cocktail-lab/. The service worker only registers on
+`https://` or `localhost`. After changing files, bump `VERSION` in `sw.js` (or use DevTools >
+Application > "Update on reload") so the cached copy refreshes.
+
+## Ingredient schema
+
+Each entry in `data/inventory.seed.json` under `ingredients`:
+
+| field | type | meaning |
+|---|---|---|
+| `id` | string | Unique, lowercase, `a-z0-9_`. Recipes refer to this. Never reuse an id for a different product. |
+| `name` | string | What shows in the app ("Blanco tequila"). |
+| `brand` | string | Optional brand/bottling ("Cimarron"). |
+| `category` | string | One of `spirit`, `liqueur`, `cordial`, `vermouth_fortified`, `bitters`, `syrup`, `juice`, `mixer`, `dairy_egg`, `na_spirit`, `other`. |
+| `abv` | number | % alcohol by volume (label value). |
+| `sugarGPer100ml` | number | Grams of sugar per 100 ml. Nutrition labels give per serving; scale it. 1:1 simple by weight is about 61.5; 2:1 rich is about 88. |
+| `acidPct` | number | Citric-acid-equivalent, grams per 100 ml. Fresh lime and lemon are about 6. |
+| `flavor` | object | 0-5 for each of `sweet sour bitter boozy herbal fruity citrus spice smoky floral rich`. A palate call, not a measurement. |
+| `inStock` | boolean | Only in-stock items are suggested as fixes. |
+| `estimated` | boolean | `true` if the numbers are typical values rather than from this bottle. |
+| `verified` | boolean | `true` once checked against the actual bottle/label. |
+| `notes` | string | Free text. |
+| `intensity` | number, optional | Flavor weight multiplier (default 1). Bitters use 15 so a dash shows up in the profile; absinthe 4. |
+| `tags` | array, optional | `"carbonated"` (counts as a top/mixer and adds structure to zero-proof drinks), `"salt"` (saline; suggested for bitterness and flat drinks). |
+
+Do **not** put prices, costs, supplier names or anything personal in this file. Pour cost is entered
+in the app and stays in the browser's localStorage.
+
+### Adding the real bar list
+
+1. Copy an existing entry, give it a new `id`, and fill in the label values.
+2. Set `estimated` to `false` only if the numbers came from that bottle; leave `verified` for her to tick in the app.
+3. Bump `seedVersion` (any new string). In the app, Inventory > "Add new seed items" merges new ids into her
+   saved inventory without touching her edits. "Reset to seed" replaces everything.
+4. Run the tests; the `seed schema` test checks every entry.
+
+## Balance rules (summary)
+
+All rules are in `js/balance.js` with comments. In short:
+
+- **Family**: zero-proof (final ABV < 0.5%), highball (carbonated/mixer >= 40% of volume),
+  sour (acid >= 0.35% before dilution, plus sugar), spirit-forward (spirits/liqueurs/vermouth/bitters >= 80%), other.
+- **Bands** per family for ABV, sugar g/100 ml, acid %, sweet:sour ratio (sours), bitter score, and for
+  zero-proof: a structure score (bitter + spice + ½ smoky + 1.5 × carbonated share + acid, capped)
+  and flavor concentration instead of ABV.
+- **Fixes**: for each flag, try cutting the biggest contributor or adding an in-stock ingredient, step through
+  practical amounts (⅛ oz, 1 dash, 1 drop), and keep the smallest that clears the flag without causing a new
+  one or worsening another. Up to 3 per flag.
+- Bands were tuned so every recipe in `classics.json` is "balanced" with the default dilution. If you change the
+  default dilution, rerun the tests: the calibration test will tell you which classics moved.
+
+## Dilution
+
+Defaults (editable in the app under Assumptions): shake 25%, dry shake then shake 27%, stir 22%,
+build over ice 12%, blend 45%, throw 20%, no ice 0%. Ice multiplies these: large cube ×0.8, standard ×1,
+crushed ×1.3. Measured dilution (e.g. Liquid Intelligence) often runs higher, roughly 40-60% for a hard
+shake, so treat ABV as an upper-end estimate.
+
+## Storage keys
+
+All under `localStorage` with the prefix `family:cocktail-lab:` (see `js/store.js`). Every access is wrapped in
+try/catch. Export/import in the app writes and reads a single JSON file with all of it.

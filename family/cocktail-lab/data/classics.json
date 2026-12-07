@@ -1,0 +1,33 @@
+{
+ "note": "Example recipes and the calibration set for the balance bands. Common modern specs; amounts in oz unless noted.",
+ "recipes": [
+  {"id": "classic-daiquiri", "name": "Daiquiri", "method": "shake", "ice": "standard", "serve": "up", "glass": "Coupe", "garnish": "Lime wheel",
+   "lines": [{"ingredientId": "rum_white", "amount": 2, "unit": "oz"}, {"ingredientId": "lime_juice", "amount": 1, "unit": "oz"}, {"ingredientId": "simple_syrup", "amount": 0.75, "unit": "oz"}]},
+  {"id": "classic-margarita", "name": "Margarita", "method": "shake", "ice": "standard", "serve": "rocks", "glass": "Rocks, half salt rim", "garnish": "Lime wheel",
+   "lines": [{"ingredientId": "tequila_blanco", "amount": 2, "unit": "oz"}, {"ingredientId": "lime_juice", "amount": 1, "unit": "oz"}, {"ingredientId": "triple_sec", "amount": 0.75, "unit": "oz"}, {"ingredientId": "agave_syrup", "amount": 0.25, "unit": "oz"}]},
+  {"id": "classic-whiskey-sour", "name": "Whiskey Sour", "method": "dry_shake", "ice": "standard", "serve": "rocks", "glass": "Rocks", "garnish": "Angostura drops on the foam",
+   "lines": [{"ingredientId": "bourbon", "amount": 2, "unit": "oz"}, {"ingredientId": "lemon_juice", "amount": 0.75, "unit": "oz"}, {"ingredientId": "simple_syrup", "amount": 0.75, "unit": "oz"}, {"ingredientId": "egg_white", "amount": 0.75, "unit": "oz"}]},
+  {"id": "classic-gimlet", "name": "Gimlet", "method": "shake", "ice": "standard", "serve": "up", "glass": "Coupe", "garnish": "Lime wheel",
+   "lines": [{"ingredientId": "gin_london_dry", "amount": 2, "unit": "oz"}, {"ingredientId": "lime_juice", "amount": 0.75, "unit": "oz"}, {"ingredientId": "simple_syrup", "amount": 0.75, "unit": "oz"}]},
+  {"id": "classic-last-word", "name": "Last Word", "method": "shake", "ice": "standard", "serve": "up", "glass": "Coupe", "garnish": "Brandied cherry",
+   "lines": [{"ingredientId": "gin_london_dry", "amount": 0.75, "unit": "oz"}, {"ingredientId": "green_chartreuse", "amount": 0.75, "unit": "oz"}, {"ingredientId": "maraschino", "amount": 0.75, "unit": "oz"}, {"ingredientId": "lime_juice", "amount": 0.75, "unit": "oz"}]},
+  {"id": "classic-old-fashioned", "name": "Old Fashioned", "method": "stir", "ice": "large", "serve": "rocks", "glass": "Double rocks", "garnish": "Orange twist",
+   "lines": [{"ingredientId": "bourbon", "amount": 2, "unit": "oz"}, {"ingredientId": "demerara_syrup", "amount": 0.25, "unit": "oz"}, {"ingredientId": "bitters_aromatic", "amount": 2, "unit": "dash"}, {"ingredientId": "bitters_orange", "amount": 1, "unit": "dash"}]},
+  {"id": "classic-manhattan", "name": "Manhattan", "method": "stir", "ice": "standard", "serve": "up", "glass": "Coupe or Nick & Nora", "garnish": "Brandied cherry",
+   "lines": [{"ingredientId": "rye", "amount": 2, "unit": "oz"}, {"ingredientId": "sweet_vermouth", "amount": 1, "unit": "oz"}, {"ingredientId": "bitters_aromatic", "amount": 2, "unit": "dash"}]},
+  {"id": "classic-negroni", "name": "Negroni", "method": "stir", "ice": "large", "serve": "rocks", "glass": "Rocks", "garnish": "Orange half-wheel",
+   "lines": [{"ingredientId": "gin_london_dry", "amount": 1, "unit": "oz"}, {"ingredientId": "campari", "amount": 1, "unit": "oz"}, {"ingredientId": "sweet_vermouth", "amount": 1, "unit": "oz"}]},
+  {"id": "classic-martini", "name": "Martini", "method": "stir", "ice": "standard", "serve": "up", "glass": "Martini or Nick & Nora", "garnish": "Lemon twist or olive",
+   "lines": [{"ingredientId": "gin_london_dry", "amount": 2.5, "unit": "oz"}, {"ingredientId": "dry_vermouth", "amount": 0.5, "unit": "oz"}, {"ingredientId": "bitters_orange", "amount": 1, "unit": "dash"}]},
+  {"id": "classic-paper-plane", "name": "Paper Plane", "method": "shake", "ice": "standard", "serve": "up", "glass": "Coupe", "garnish": "None (or a paper plane)",
+   "lines": [{"ingredientId": "bourbon", "amount": 0.75, "unit": "oz"}, {"ingredientId": "aperol", "amount": 0.75, "unit": "oz"}, {"ingredientId": "amaro_nonino", "amount": 0.75, "unit": "oz"}, {"ingredientId": "lemon_juice", "amount": 0.75, "unit": "oz"}]},
+  {"id": "classic-moscow-mule", "name": "Moscow Mule", "method": "build", "ice": "standard", "serve": "tall", "glass": "Mule mug or highball", "garnish": "Lime wedge",
+   "lines": [{"ingredientId": "vodka", "amount": 2, "unit": "oz"}, {"ingredientId": "lime_juice", "amount": 0.5, "unit": "oz"}, {"ingredientId": "ginger_beer", "amount": 4, "unit": "top"}]},
+  {"id": "zero-nojito", "name": "Virgin Mojito", "zeroProof": true, "method": "build", "ice": "crushed", "serve": "tall", "glass": "Highball", "garnish": "Big mint sprig, lime wheel", "notes": "Gently muddle 8-10 mint leaves in the glass first.",
+   "lines": [{"ingredientId": "lime_juice", "amount": 1, "unit": "oz"}, {"ingredientId": "mint_syrup", "amount": 0.75, "unit": "oz"}, {"ingredientId": "soda_water", "amount": 3, "unit": "top"}]},
+  {"id": "zero-shrub-spritz", "name": "Ginger-Lime Shrub Spritz", "zeroProof": true, "method": "build", "ice": "standard", "serve": "tall", "glass": "Highball", "garnish": "Lime wheel, candied ginger",
+   "lines": [{"ingredientId": "shrub_ginger_lime", "amount": 1, "unit": "oz"}, {"ingredientId": "lime_juice", "amount": 0.25, "unit": "oz"}, {"ingredientId": "soda_water", "amount": 4, "unit": "top"}]},
+  {"id": "zero-old-fashioned", "name": "Zero-Proof Old Fashioned", "zeroProof": true, "method": "stir", "ice": "large", "serve": "rocks", "glass": "Double rocks", "garnish": "Orange twist",
+   "lines": [{"ingredientId": "na_whiskey_style", "amount": 2, "unit": "oz"}, {"ingredientId": "demerara_syrup", "amount": 0.25, "unit": "oz"}, {"ingredientId": "bitters_na_aromatic", "amount": 3, "unit": "dash"}, {"ingredientId": "black_tea", "amount": 0.5, "unit": "oz"}]}
+ ]
+}

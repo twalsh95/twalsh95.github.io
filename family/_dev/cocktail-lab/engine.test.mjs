@@ -1,0 +1,234 @@
+// Cocktail Lab engine + balance tests. Run from the repo root:
+//   node --test family/_dev/cocktail-lab/
+// No dependencies; uses Node's built-in test runner (Node 18+).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const app = join(here, '..', '..', 'cocktail-lab');
+const E = await import(new URL('file:///' + join(app, 'js', 'engine.js').replace(/\\/g, '/')).href);
+const B = await import(new URL('file:///' + join(app, 'js', 'balance.js').replace(/\\/g, '/')).href);
+const seed = JSON.parse(readFileSync(join(app, 'data', 'inventory.seed.json'), 'utf8'));
+const classics = JSON.parse(readFileSync(join(app, 'data', 'classics.json'), 'utf8')).recipes;
+const inv = seed.ingredients;
+
+const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg || ''} expected ${b} ± ${tol}, got ${a}`);
+const byName = (n) => JSON.parse(JSON.stringify(classics.find((r) => r.name === n)));
+
+test('unit conversions', () => {
+  near(E.toMl(1, 'oz'), 29.5735, 1e-9);
+  near(E.toMl(2, 'dash'), 1.2, 1e-9);
+  near(E.toMl(1, 'barspoon'), 5, 1e-9);
+  near(E.toMl(10, 'drop'), 0.5, 1e-9);
+  near(E.toMl(4, 'top'), 4 * 29.5735, 1e-9);
+  near(E.fromMl(29.5735, 'oz'), 1, 1e-9);
+  assert.equal(E.toMl(-1, 'oz'), 0);
+  assert.equal(E.toMl('abc', 'oz'), 0);
+  assert.equal(E.toMl(1, 'gallon'), 0);
+});
+
+test('amount formatting uses bar fractions', () => {
+  assert.equal(E.formatAmount(0.75, 'oz'), '¾ oz');
+  assert.equal(E.formatAmount(1.5, 'oz'), '1½ oz');
+  assert.equal(E.formatAmount(2, 'oz'), '2 oz');
+  assert.equal(E.formatAmount(0.125, 'oz'), '⅛ oz');
+  assert.equal(E.formatAmount(2, 'dash'), '2 dashes');
+  assert.equal(E.formatAmount(1, 'dash'), '1 dash');
+  assert.equal(E.formatAmount(30, 'ml'), '30 ml');
+});
+
+test('dilution by method and ice', () => {
+  near(E.dilutionFor('shake', 'standard'), 0.25, 1e-9);
+  near(E.dilutionFor('stir', 'large'), 0.22 * 0.8, 1e-9);
+  near(E.dilutionFor('build', 'crushed'), 0.12 * 1.3, 1e-9);
+  assert.equal(E.dilutionFor('none', 'crushed'), 0);
+  assert.ok(E.dilutionFor('blend', 'standard') > E.dilutionFor('shake', 'standard'));
+  assert.ok(E.dilutionFor('build', 'standard') < E.dilutionFor('stir', 'standard'));
+  // Editable assumptions override defaults.
+  near(E.dilutionFor('shake', 'standard', { dilution: { shake: 0.5 } }), 0.5, 1e-9);
+});
+
+test('ABV, standard drinks and calories: 2 oz of 40% spirit, no ice', () => {
+  const vodka = { id: 'v', abv: 40, sugarGPer100ml: 0, acidPct: 0, flavor: {} };
+  const d = E.computeDrink({ lines: [{ ingredientId: 'v', amount: 2, unit: 'oz' }], method: 'none' }, [vodka]);
+  near(d.finalVolumeMl, 59.147, 0.001);
+  near(d.abvPct, 40, 1e-9);
+  near(d.ethanolMl, 23.6588, 0.001);
+  // 23.6588 ml * 0.789 g/ml = 18.667 g; / 14 g = 1.333 US standard drinks
+  near(d.stdDrinks, 1.3333, 0.001);
+  near(d.kcal, 18.667 * 7, 0.01);
+});
+
+test('dilution lowers ABV and raises volume proportionally', () => {
+  const vodka = { id: 'v', abv: 40, sugarGPer100ml: 0, acidPct: 0, flavor: {} };
+  const d = E.computeDrink({ lines: [{ ingredientId: 'v', amount: 2, unit: 'oz' }], method: 'shake', ice: 'standard' }, [vodka]);
+  near(d.waterMl, 59.147 * 0.25, 0.001);
+  near(d.abvPct, 40 / 1.25, 1e-9);
+  near(d.stdDrinks, 1.3333, 0.001); // water doesn't change the alcohol
+});
+
+test('sugar and acid per 100 ml', () => {
+  const d = E.computeDrink(byName('Daiquiri'), inv);
+  // 0.75 oz simple (61.5 g/100ml) + 1 oz lime (1.7 g/100ml)
+  const sugar = 0.75 * 29.5735 * 0.615 + 29.5735 * 0.017;
+  near(d.sugarG, sugar, 1e-6);
+  near(d.acidG, 29.5735 * 0.06, 1e-6);
+  near(d.sugarPer100, (sugar / d.finalVolumeMl) * 100, 1e-9);
+});
+
+test('flavor profile is a 0-5 volume-weighted blend', () => {
+  const d = E.computeDrink(byName('Negroni'), inv);
+  for (const k of E.FLAVOR_KEYS) assert.ok(d.flavor[k] >= 0 && d.flavor[k] <= 5, k);
+  assert.ok(d.flavor.bitter > 2, 'Negroni should read bitter');
+  const m = E.computeDrink(byName('Martini'), inv);
+  assert.ok(m.flavor.boozy > m.flavor.sweet);
+});
+
+test('zero-proof detection', () => {
+  for (const r of classics) {
+    const d = E.computeDrink(r, inv);
+    assert.equal(d.zeroProof, !!r.zeroProof, r.name);
+  }
+  // A few dashes of 45% bitters in a long soft drink stays under 0.5%.
+  const d = E.computeDrink({ method: 'build', ice: 'standard', lines: [
+    { ingredientId: 'ginger_beer', amount: 5, unit: 'top' }, { ingredientId: 'lime_juice', amount: 0.5, unit: 'oz' },
+    { ingredientId: 'bitters_aromatic', amount: 3, unit: 'dash' }] }, inv);
+  assert.ok(d.zeroProof && d.traceAlcohol);
+  assert.ok(d.abvPct > 0 && d.abvPct < 0.5);
+});
+
+test('batch scaling and pour cost', () => {
+  const r = byName('Negroni');
+  const b = E.batch(r, 10, inv);
+  near(b.lines[0].ml, 10 * 29.5735, 1e-6);
+  near(b.waterMl, E.computeDrink(r, inv).waterMl * 10, 1e-6);
+  assert.equal(b.shaken, false);
+  const cost = E.pourCost(r, { gin_london_dry: { bottleMl: 750, price: 30 } });
+  near(cost.total, 29.5735 / 750 * 30, 1e-9);
+  assert.equal(cost.known, 1);
+  assert.equal(cost.unknown, 2);
+});
+
+test('family detection', () => {
+  const fam = (n) => B.analyze(byName(n), inv).family;
+  for (const n of ['Daiquiri', 'Margarita', 'Whiskey Sour', 'Gimlet', 'Last Word', 'Paper Plane']) assert.equal(fam(n), 'sour', n);
+  for (const n of ['Old Fashioned', 'Manhattan', 'Negroni', 'Martini']) assert.equal(fam(n), 'spirit_forward', n);
+  assert.equal(fam('Moscow Mule'), 'highball');
+  assert.equal(fam('Virgin Mojito'), 'zero_proof');
+});
+
+test('calibration: every classic lands in "balanced"', () => {
+  for (const r of classics) {
+    const a = B.analyze(r, inv);
+    assert.deepEqual(a.flags.map((f) => f.id), [], `${r.name} flagged`);
+    assert.ok(a.balanced, r.name);
+  }
+});
+
+function flagsOf(recipe, opts) { return B.analyze(recipe, inv, undefined, opts).flags; }
+function fixedBy(recipe, flag, opts) {
+  // Every suggested fix that has a computed patch should clear its flag.
+  for (const fx of flag.fixes) {
+    if (fx.patch.unit === 'drop') continue; // saline: perceptual, not modelled
+    const after = B.applyFix(recipe, fx.patch);
+    const ids = flagsOf(after, opts).map((f) => f.id);
+    assert.ok(!ids.includes(flag.id), `"${fx.text}" did not clear ${flag.id} (${ids})`);
+  }
+}
+
+test('too sweet daiquiri gets computed fixes that work', () => {
+  const r = byName('Daiquiri'); r.lines[2].amount = 1.25;
+  const f = flagsOf(r).find((x) => x.id === 'too_sweet');
+  assert.ok(f, 'should flag too_sweet');
+  assert.ok(f.fixes.length >= 2 && f.fixes.length <= 3);
+  assert.match(f.fixes[0].text, /^Cut Simple syrup/);
+  assert.ok(f.fixes.every((x) => x.why && x.why.length > 10));
+  fixedBy(r, f);
+});
+
+test('too sour daiquiri', () => {
+  const r = byName('Daiquiri'); r.lines[1].amount = 1.75;
+  const f = flagsOf(r).find((x) => x.id === 'too_sour');
+  assert.ok(f);
+  assert.ok(f.fixes.some((x) => /Lime juice/.test(x.text)));
+  fixedBy(r, f);
+});
+
+test('too bitter negroni', () => {
+  const r = byName('Negroni'); r.lines[1].amount = 2.5;
+  const f = flagsOf(r).find((x) => x.id === 'too_bitter');
+  assert.ok(f);
+  assert.match(f.fixes[0].text, /Cut Bitter red aperitivo/);
+  fixedBy(r, f);
+});
+
+test('too boozy and too watery', () => {
+  const r = byName('Last Word'); r.lines[0].amount = 1.5; r.lines[1].amount = 1.5;
+  const f = flagsOf(r).find((x) => x.id === 'too_boozy');
+  assert.ok(f); fixedBy(r, f);
+  const m = byName('Moscow Mule'); m.lines[0].amount = 0.75; m.lines[2].amount = 6;
+  const w = flagsOf(m).find((x) => x.id === 'too_watery');
+  assert.ok(w); fixedBy(m, w);
+});
+
+test('zero-proof: no boozy flags, flat and thin detection', () => {
+  const sugarWater = { method: 'build', ice: 'standard', lines: [
+    { ingredientId: 'simple_syrup', amount: 0.75, unit: 'oz' }, { ingredientId: 'water', amount: 4, unit: 'oz' }] };
+  const ids = flagsOf(sugarWater).map((f) => f.id);
+  assert.ok(ids.includes('flat'), ids);
+  assert.ok(ids.includes('thin'), ids);
+  assert.ok(!ids.includes('too_boozy') && !ids.includes('too_watery'));
+  const flat = flagsOf(sugarWater).find((f) => f.id === 'flat');
+  assert.ok(flat.fixes.length > 0);
+  assert.ok(flat.fixes.some((x) => /Verjus|Tonic|bitters/i.test(x.text)));
+});
+
+test('zero-proof: cloying', () => {
+  const r = { method: 'build', ice: 'standard', lines: [
+    { ingredientId: 'grenadine', amount: 1.5, unit: 'oz' }, { ingredientId: 'orange_juice', amount: 3, unit: 'oz' }] };
+  const f = flagsOf(r).find((x) => x.id === 'cloying');
+  assert.ok(f); fixedBy(r, f);
+});
+
+test('strictly 0.0% excludes alcohol-bearing bitters', () => {
+  const r = { method: 'build', ice: 'standard', lines: [
+    { ingredientId: 'simple_syrup', amount: 0.5, unit: 'oz' }, { ingredientId: 'water', amount: 3, unit: 'oz' }] };
+  const strictFlat = flagsOf(r, { strictZero: true }).find((f) => f.id === 'flat');
+  for (const fx of strictFlat.fixes) {
+    const ing = inv.find((i) => i.id === fx.patch.ingredientId);
+    assert.equal(Number(ing.abv), 0, `strict mode suggested ${ing.name}`);
+  }
+  const withAng = byName('Virgin Mojito');
+  withAng.lines.push({ ingredientId: 'bitters_aromatic', amount: 2, unit: 'dash' });
+  const relaxed = B.analyze(withAng, inv);
+  assert.ok(relaxed.zeroProof && relaxed.notes.length === 1);
+  const strict = B.analyze(withAng, inv, undefined, { strictZero: true });
+  const ca = strict.flags.find((f) => f.id === 'contains_alcohol');
+  assert.ok(ca); assert.match(ca.fixes[0].text, /non-alcoholic/);
+});
+
+test('fixes only use in-stock ingredients', () => {
+  const stock = inv.map((i) => ({ ...i, inStock: i.id !== 'lemon_juice' && i.id !== 'lime_juice' }));
+  const r = byName('Daiquiri'); r.lines[2].amount = 1.25;
+  const f = B.analyze(r, stock).flags.find((x) => x.id === 'too_sweet');
+  for (const fx of f.fixes) if (fx.patch.type === 'add') assert.ok(stock.find((i) => i.id === fx.patch.ingredientId).inStock, fx.text);
+});
+
+test('seed schema', () => {
+  const cats = Object.keys(E.CATEGORIES);
+  const ids = new Set();
+  assert.ok(inv.length >= 60);
+  for (const i of inv) {
+    assert.ok(!ids.has(i.id), 'duplicate ' + i.id); ids.add(i.id);
+    assert.ok(cats.includes(i.category), i.id);
+    for (const k of ['abv', 'sugarGPer100ml', 'acidPct']) assert.equal(typeof i[k], 'number', i.id + k);
+    for (const k of E.FLAVOR_KEYS) assert.ok(i.flavor[k] >= 0 && i.flavor[k] <= 5, i.id + k);
+    assert.equal(i.estimated, true, i.id);
+    assert.equal(typeof i.inStock, 'boolean');
+    assert.ok(!('price' in i) && !('cost' in i), 'no prices in the seed');
+  }
+  for (const r of classics) for (const l of r.lines) assert.ok(ids.has(l.ingredientId), `${r.name}: ${l.ingredientId}`);
+});

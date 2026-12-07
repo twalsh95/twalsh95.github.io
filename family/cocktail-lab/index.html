@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- viewport-fit=cover lets the page run under the notch; family.css pads with the safe-area insets -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+
+  <!-- CHANGE: the app's name (tab title and home-screen name). Also change it in manifest.json. -->
+  <title>Cocktail Lab</title>
+  <meta name="apple-mobile-web-app-title" content="Cocktail Lab">
+  <meta name="application-name" content="Cocktail Lab">
+
+  <!-- Home-screen app -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#fbf6ee" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1b1614" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+
+  <link rel="stylesheet" href="../shared/family.css">
+  <style>
+    /* App-specific styles go here (or in app.css next to this file). */
+    .app { padding-top: var(--fam-space-5); }
+  </style>
+</head>
+<body>
+  <header class="fam-header">
+    <a class="fam-btn fam-btn--quiet" href="../" aria-label="Back to all gifts">
+      <span aria-hidden="true">&larr;</span> All gifts
+    </a>
+    <!-- CHANGE: the app's name -->
+    <h1 class="fam-header__title">Cocktail Lab</h1>
+    <button class="fam-btn fam-btn--quiet" type="button" data-gift-open aria-label="Read the note again">
+      <span aria-hidden="true">&#9993;</span>
+    </button>
+  </header>
+
+  <!-- Gift card intro: shows on the first visit, and again from the envelope button. -->
+  <dialog class="fam-gift" aria-labelledby="gift-heading">
+    <div class="fam-gift__ribbon" aria-hidden="true"></div>
+    <div class="fam-gift__body">
+      <!-- CHANGE: the greeting, message and sign-off -->
+      <h2 id="gift-heading">Merry Christmas!</h2>
+      <!-- Line breaks inside this paragraph are kept, so you can write it like a card. -->
+      <p class="fam-gift__message">[Your message goes here.]
+
+[A second line, if you like.]</p>
+      <p class="fam-gift__sign">[Love, me]</p>
+      <button class="fam-btn" type="button" data-gift-close autofocus>Open my gift</button>
+    </div>
+  </dialog>
+
+  <main class="fam-wrap app" id="app">
+    <!-- ============ APP CODE GOES HERE ============ -->
+    <section class="fam-card">
+      <h2>Your app starts here</h2>
+      <p>Replace this card with the app. Use the shared classes (<code>fam-card</code>, <code>fam-btn</code>, <code>fam-badge</code>) and the <code>--fam-*</code> tokens from <code>../shared/family.css</code>.</p>
+      <button class="fam-btn" type="button">A 44px button</button>
+    </section>
+    <!-- ============ END APP CODE ============ -->
+  </main>
+
+  <script src="../shared/family.js"></script>
+  <script>
+    Family.ready(function () {
+      Family.giftCard();   // remembered per page; pass { always: true } to show it every visit
+
+      // ===== App script goes here (or in app.js next to this file) =====
+      // Save things with Family.store.set('my-key', value) / Family.store.get('my-key', fallback).
+    });
+  </script>
+</body>
+</html>
