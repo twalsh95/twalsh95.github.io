@@ -278,3 +278,12 @@ test('share link round-trip keeps the numbers and drops nothing personal', () =>
   assert.equal(evil.lines.length, 1);
   assert.equal(evil.lines[0].unit, 'oz');
 });
+
+test('service worker precaches every app file that exists', async () => {
+  const { readdirSync, existsSync } = await import('node:fs');
+  const sw = readFileSync(join(app, 'sw.js'), 'utf8');
+  const shell = [...sw.match(/const SHELL = \[([\s\S]*?)\];/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  for (const f of shell) if (f !== './') assert.ok(existsSync(join(app, f)), 'sw.js lists a missing file: ' + f);
+  for (const f of readdirSync(join(app, 'js'))) assert.ok(shell.includes('js/' + f), 'sw.js does not cache js/' + f);
+  for (const f of readdirSync(join(app, 'data'))) assert.ok(shell.includes('data/' + f), 'sw.js does not cache data/' + f);
+});

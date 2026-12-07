@@ -192,6 +192,17 @@ async function boot() {
 
   window.addEventListener('hashchange', route);
   route();
+  registerOffline();
+}
+
+/* Offline support: sw.js caches the app once it has loaded (https or localhost only). */
+function registerOffline() {
+  if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').catch(() => { /* offline mode is a bonus; ignore */ });
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController) toast('Cocktail Lab was updated. Reload to use the new version.');
+  });
 }
 
 export default app;

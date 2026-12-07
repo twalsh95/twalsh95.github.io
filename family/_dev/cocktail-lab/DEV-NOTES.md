@@ -13,9 +13,17 @@ cocktail-lab/
   sw.js                      Offline service worker, scoped to /family/cocktail-lab/
   data/inventory.seed.json   Starter ingredient library (edit this for the real bar)
   data/classics.json         Example recipes + calibration set for the balance bands
-  js/engine.js               Math: units, dilution, ABV, sugar, acid, flavor (no DOM)
+  js/engine.js               Math: units, dilution, ABV, sugar, acid, flavor, batch, pour cost (no DOM)
   js/balance.js              Drink family, target bands, flags, fixes (no DOM)
-  js/app.js, js/*.js         UI
+  js/data.js                 Ingredient validation, import merge (no DOM)
+  js/share.js                Share links (#r=...) and recipe JSON (no DOM)
+  js/store.js                localStorage wrapper (guarded), full backup/restore
+  js/app.js                  Controller: loads data, state, routing, service worker
+  js/builder.js, results.js  Build tab and live results / balance / batch
+  js/recipes.js, print.js    Recipes tab: saved, compare, menus; printing
+  js/inventory.js            Inventory tab and editor
+  js/settings.js             Settings tab: assumptions, display, backup, how tips work
+  js/picker.js, radar.js, ui.js   Ingredient picker, SVG radar chart, DOM helpers
 _dev/cocktail-lab/
   engine.test.mjs            Node tests for engine + balance + calibration
 ```
@@ -37,8 +45,17 @@ py -m http.server 8000
 ```
 
 Then open http://localhost:8000/family/cocktail-lab/. The service worker only registers on
-`https://` or `localhost`. After changing files, bump `VERSION` in `sw.js` (or use DevTools >
-Application > "Update on reload") so the cached copy refreshes.
+`https://` or `localhost`.
+
+## Offline and updates (important)
+
+`sw.js` serves every app file cache-first from a versioned cache, so the app opens instantly behind
+the bar and works with no signal once it has been opened once. The flip side: **after changing any
+file in `cocktail-lab/`, bump `VERSION` in `sw.js`**, or phones keep the old copy. When the new
+version installs, an open page shows "Cocktail Lab was updated. Reload to use the new version."
+If you add a file, add it to `SHELL` in `sw.js`; the tests fail if a file in `js/` or `data/` is missing
+from the list. In desktop Chrome, DevTools > Application > Service workers > "Update on reload" is handy
+while editing.
 
 ## Ingredient schema
 
@@ -98,3 +115,22 @@ shake, so treat ABV as an upper-end estimate.
 
 All under `localStorage` with the prefix `family:cocktail-lab:` (see `js/store.js`). Every access is wrapped in
 try/catch. Export/import in the app writes and reads a single JSON file with all of it.
+
+## Calibration results (default dilution)
+
+| Drink | Family | ABV | Sugar g/100 ml | Acid % | Result |
+|---|---|---|---|---|---|
+| Daiquiri | sour | 17.1 | 10.2 | 1.28 | balanced |
+| Margarita | sour | 22.0 | 6.5 | 1.20 | balanced (ratio 5.4, the tart end) |
+| Whiskey Sour | sour | 16.7 | 8.9 | 0.83 | balanced |
+| Gimlet | sour | 20.6 | 10.8 | 1.03 | balanced |
+| Last Word | sour | 26.4 | 12.3 | 1.20 | balanced (near the ABV and sugar ceilings) |
+| Old Fashioned | spirit-forward | 34.1 | 8.2 | 0.00 | balanced (near the ABV ceiling) |
+| Manhattan | spirit-forward | 29.2 | 4.1 | 0.13 | balanced |
+| Negroni | spirit-forward | 24.2 | 11.1 | 0.14 | balanced (bitter 2.7 of 3.3) |
+| Martini | spirit-forward | 33.2 | 0.4 | 0.07 | balanced |
+| Paper Plane | sour | 18.2 | 8.3 | 1.20 | balanced |
+| Moscow Mule | highball | 11.0 | 5.6 | 0.58 | balanced |
+| Virgin Mojito | zero-proof | 0 | 8.2 | 1.09 | balanced (structure 2.3) |
+| Ginger-Lime Shrub Spritz | zero-proof | 0 | 6.9 | 0.85 | balanced (structure 2.8) |
+| Zero-Proof Old Fashioned | zero-proof | 0 | 7.4 | 0.01 | balanced (structure 5.7) |
