@@ -1,0 +1,39 @@
+{
+  "apps": [
+    {
+      "label": "For Mom",
+      "title": "Something's on its way",
+      "slug": "",
+      "status": "coming-soon",
+      "description": "Wrapping is still in progress."
+    },
+    {
+      "label": "For Dad",
+      "title": "Something's on its way",
+      "slug": "",
+      "status": "coming-soon",
+      "description": "Wrapping is still in progress."
+    },
+    {
+      "label": "For my fiancée",
+      "title": "Something's on its way",
+      "slug": "",
+      "status": "coming-soon",
+      "description": "Wrapping is still in progress."
+    },
+    {
+      "label": "For my brother",
+      "title": "Something's on its way",
+      "slug": "",
+      "status": "coming-soon",
+      "description": "Wrapping is still in progress."
+    },
+    {
+      "label": "For my sister",
+      "title": "Something's on its way",
+      "slug": "",
+      "status": "coming-soon",
+      "description": "Wrapping is still in progress."
+    }
+  ]
+}
