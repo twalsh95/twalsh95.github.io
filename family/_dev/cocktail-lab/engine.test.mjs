@@ -253,3 +253,28 @@ test('inventory import: normalise, clamp, merge by id', () => {
   assert.equal(D.newSeedItems(inv.slice(0, 5), inv).length, inv.length - 5);
   assert.equal(D.makeId('Lime juice', new Set(['lime_juice'])), 'lime_juice_2');
 });
+
+const S = await import(pathToFileURL(join(app, 'js', 'share.js')).href);
+
+test('share link round-trip keeps the numbers and drops nothing personal', () => {
+  const r = byName('Paper Plane');
+  r.notes = 'Équipe test ✓';
+  const hash = S.encodeHash(r, inv);
+  assert.match(hash, /^r=[A-Za-z0-9_-]+$/);
+  const back = S.decodeHash('#' + hash);
+  assert.equal(back.name, 'Paper Plane');
+  assert.equal(back.notes, 'Équipe test ✓');
+  assert.equal(back.lines.length, 4);
+  // Someone with an empty inventory still gets the same numbers from the snapshots.
+  const here = E.computeDrink(r, inv), there = E.computeDrink(back, []);
+  near(there.abvPct, here.abvPct, 1e-9);
+  near(there.sugarPer100, here.sugarPer100, 1e-9);
+  const json = JSON.stringify(S.packRecipe(r, inv));
+  assert.ok(!/price|cost|bottle/i.test(json));
+  assert.throws(() => S.decodeHash('#r=@@@'));
+  assert.throws(() => S.unpackRecipe({ app: 'other' }));
+  const evil = S.unpackRecipe({ app: 'cocktail-lab', kind: 'recipe', recipe: { name: 'x', method: 'explode', lines: [{ ingredientId: '../x', amount: 1 }, { ingredientId: 'vodka', amount: -1 }, { ingredientId: 'vodka', amount: 2, unit: 'gallon' }] } });
+  assert.equal(evil.method, 'shake');
+  assert.equal(evil.lines.length, 1);
+  assert.equal(evil.lines[0].unit, 'oz');
+});

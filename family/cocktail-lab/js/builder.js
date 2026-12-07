@@ -3,6 +3,8 @@ import { h, clear, parseAmount, field, select, toast } from './ui.js';
 import { UNITS, METHODS, ICE, SERVES, ML_PER_OZ, round, hasTag } from './engine.js';
 import { pickIngredient } from './picker.js';
 import { renderResults, renderStrip } from './results.js';
+import { shareRecipe, exportRecipe } from './recipes.js';
+import { printSpecCards } from './print.js';
 
 const STEPS = { oz: 0.25, ml: 5, dash: 1, barspoon: 1, drop: 1, top: 0.5 };
 
@@ -178,14 +180,28 @@ export function mountBuilder(root, app) {
     syncIce();
   }
 
+  function renderActions() {
+    clear(els.actions);
+    const d = app.state.draft;
+    const saved = d.id && app.state.recipes.some((r) => r.id === d.id);
+    const has = d.lines.length > 0;
+    els.actions.append(
+      h('button', { type: 'button', class: 'fam-btn', disabled: !has, onclick: () => app.saveDraft(false) }, saved ? 'Save changes' : 'Save'),
+      saved ? h('button', { type: 'button', class: 'fam-btn fam-btn--outline', onclick: () => app.saveDraft(true) }, 'Save as variation') : null,
+      h('button', { type: 'button', class: 'fam-btn fam-btn--outline', disabled: !has, onclick: () => shareRecipe(d, app) }, 'Share'),
+      h('button', { type: 'button', class: 'fam-btn fam-btn--outline', disabled: !has, onclick: () => printSpecCards([d], app) }, 'Print card'),
+      h('button', { type: 'button', class: 'fam-btn fam-btn--quiet', disabled: !has, onclick: () => exportRecipe(d, app) }, 'Export JSON'));
+  }
+
   function update() {
     const a = app.analyze(app.state.draft);
     renderStrip(els.strip, a, app);
     renderResults(els.results, a, app);
   }
 
-  app.on('draft:replace', () => { renderFields(); renderLines(); update(); });
-  app.on('draft:change', update);
+  app.on('draft:replace', () => { renderFields(); renderLines(); update(); renderActions(); });
+  app.on('recipes', renderActions);
+  app.on('draft:change', () => { update(); renderActions(); });
   app.on('inventory', () => { renderLines(); update(); fillExamples(); });
   app.on('settings', () => { renderLines(); update(); });
 
@@ -193,5 +209,6 @@ export function mountBuilder(root, app) {
   renderFields();
   renderLines();
   update();
+  renderActions();
   return { els, renderLines };
 }

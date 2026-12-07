@@ -1,6 +1,6 @@
 /* Results: the sticky summary strip and the full results panel (balance, numbers, flavor). */
 import { h, clear, fmt, toast } from './ui.js';
-import { formatVolume, METHODS, ICE } from './engine.js';
+import { formatVolume, formatAmount, METHODS, ICE, batch, pourCost, fromMl, round } from './engine.js';
 import { applyFix } from './balance.js';
 import { radar, topNotes } from './radar.js';
 
@@ -89,6 +89,9 @@ export function renderResults(el, a, app) {
     h('a', { href: '#settings' }, 'Edit assumptions'), '.'));
   el.append(card);
 
+  if (s.showCost) el.append(costCard(a, app));
+  el.append(batchCard(a, app));
+
   // Flavor
   const notes = topNotes(d.flavor);
   el.append(h('section', { class: 'fam-card cl-card', 'aria-labelledby': 'flv-h' },
@@ -144,6 +147,44 @@ function balanceCard(a, app) {
     h('a', { href: '#settings' }, 'How this works'), '.'));
   return card;
 }
+
+function costCard(a, app) {
+  const c = pourCost(app.state.draft, app.state.costs);
+  const sym = (app.state.settings.currency || '$').slice(0, 3);
+  return h('section', { class: 'fam-card cl-card', 'aria-labelledby': 'cost-h' },
+    h('h2', { id: 'cost-h', class: 'cl-h2' }, 'Pour cost'),
+    c.known
+      ? h('p', null, h('b', { class: 'cl-big' }, sym + c.total.toFixed(2)), c.unknown ? ` for ${c.known} priced ingredient${c.known === 1 ? '' : 's'}; ${c.unknown} not priced yet.` : ' per drink.')
+      : h('p', { class: 'cl-muted' }, 'No prices yet. Add bottle size and price to an ingredient in Inventory.'),
+    h('p', { class: 'cl-hint' }, 'Prices stay in this browser only.'));
+}
+
+/* Batch: N servings, amounts in the user's unit (dashes and drops stay as they are), plus water. */
+function batchCard(a, app) {
+  const s = app.state.settings;
+  const pref = s.unitPref;
+  const n = Math.max(1, Math.min(500, Math.floor(Number(s.batchN) || 8)));
+  const b = batch(app.state.draft, n, app.invIndex, s.assumptions);
+  const input = h('input', { class: 'cl-input cl-num', type: 'number', inputmode: 'numeric', min: 1, max: 500, step: 1, value: String(n), id: 'batch-n' });
+  input.addEventListener('change', () => { s.batchN = Math.max(1, Math.floor(Number(input.value) || 1)); app.saveSettings(); });
+  const show = (ml, unit) => {
+    if (unit === 'dash' || unit === 'drop' || unit === 'barspoon') return `${formatAmount(round(fromMl(ml, unit), 1), unit)} (${round(ml, 0)} ml)`;
+    return pref === 'ml' ? `${round(ml, 0)} ml` : `${round(fromMl(ml, 'oz'), 2)} oz (${round(ml, 0)} ml)`;
+  };
+  const rows = b.lines.map((l) => h('tr', null, h('td', null, l.name), h('td', { class: 'cl-r' }, show(l.ml, l.unit))));
+  rows.push(h('tr', { class: 'cl-batch__water' }, h('td', null, b.shaken ? 'Water (only if not shaking to order)' : 'Water (dilution)'), h('td', { class: 'cl-r' }, show(b.waterMl, 'oz'))));
+  const det = h('details', { class: 'fam-card cl-card cl-details', open: batchOpen },
+    h('summary', null, h('span', { class: 'cl-h2' }, 'Batch')),
+    h('div', { class: 'cl-row' }, h('label', { for: 'batch-n', class: 'cl-label' }, 'Servings'), input),
+    h('table', { class: 'cl-table' }, h('tbody', null, rows)),
+    h('p', null, h('b', null, 'Yield: '), `${formatVolume(b.totalMl, pref)} with water, ${formatVolume(b.preVolumeMl, pref)} without.`),
+    h('p', { class: 'cl-hint' }, b.shaken
+      ? 'Shaken drinks: batch without water and shake each serving to order. Keep citrus out of a batch you hold for more than a shift.'
+      : 'Stirred and built drinks: add the water to the bottle and chill, then pour straight into the glass.'));
+  det.addEventListener('toggle', () => { batchOpen = det.open; });
+  return det;
+}
+let batchOpen = false;
 
 function familyHint(a) {
   const b = a.bands;

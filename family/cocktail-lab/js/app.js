@@ -5,7 +5,9 @@ import { analyze } from './balance.js';
 import { mountBuilder, blankRecipe } from './builder.js';
 import { mountSettings } from './settings.js';
 import { mountInventory } from './inventory.js';
-import { h } from './ui.js';
+import { mountRecipes } from './recipes.js';
+import { decodeHash } from './share.js';
+import { h, uid, toast } from './ui.js';
 
 const VIEWS = ['build', 'recipes', 'inventory', 'settings'];
 
@@ -13,11 +15,10 @@ const listeners = {};
 const app = {
   state: {
     inventory: [], seed: null, classics: [], recipes: [], menus: [], costs: {},
-    settings: { unitPref: 'oz', showKcal: false, strictZero: false, assumptions: {} },
+    settings: { unitPref: 'oz', showKcal: false, strictZero: false, showCost: false, currency: '$', batchN: 8, assumptions: {} },
     draft: blankRecipe()
   },
   invIndex: new Map(),
-  settingsSections: [],
 
   on(evt, fn) { (listeners[evt] = listeners[evt] || []).push(fn); },
   emit(evt, data) { (listeners[evt] || []).forEach((fn) => fn(data)); },
@@ -41,6 +42,35 @@ const app = {
     app.emit('draft:replace');
     app.go('build');
     window.scrollTo(0, 0);
+  },
+
+  /* Store a recipe (a copy) and return it. */
+  addRecipe(recipe) {
+    const now = Date.now();
+    const r = Object.assign(blankRecipe(), JSON.parse(JSON.stringify(recipe)), { id: uid('r'), createdAt: now, updatedAt: now });
+    app.state.recipes.push(r);
+    app.saveRecipes();
+    return r;
+  },
+
+  /* Save the draft: update its saved recipe if it has one, else create one.
+   * asVariation: always a new recipe, linked to the one it came from. */
+  saveDraft(asVariation) {
+    const d = app.state.draft;
+    const existing = d.id && app.state.recipes.find((r) => r.id === d.id);
+    if (existing && !asVariation) {
+      Object.assign(existing, JSON.parse(JSON.stringify(d)), { updatedAt: Date.now() });
+      app.saveRecipes();
+      toast('Saved');
+    } else {
+      const copy = JSON.parse(JSON.stringify(d));
+      if (asVariation) { copy.parentId = existing ? existing.id : undefined; copy.name = (d.name || 'Untitled') + ' (variation)'; }
+      const r = app.addRecipe(copy);
+      app.state.draft = JSON.parse(JSON.stringify(r));
+      app.draftChanged();
+      app.emit('draft:replace');
+      toast(asVariation ? 'Saved as a variation' : 'Saved to Recipes');
+    }
   },
 
   saveRecipes() { store.save('recipes', app.state.recipes); store.save('menus', app.state.menus); app.emit('recipes'); },
@@ -76,8 +106,35 @@ function showView(view) {
   });
 }
 
+/* A shared recipe link (#r=...): offer to open or save it. */
+function handleShared(hash) {
+  let r;
+  try { r = decodeHash(hash); }
+  catch (e) { toast(e.message); history.replaceState(null, '', '#build'); return; }
+  history.replaceState(null, '', '#build');
+  const missing = r.lines.filter((l) => !app.ingredient(l.ingredientId) && l.snapshot);
+  const dlg = h('dialog', { class: 'fam-gift cl-shared', 'aria-labelledby': 'sh-h' });
+  const close = () => { dlg.close(); dlg.remove(); };
+  dlg.append(h('div', { class: 'fam-gift__body' },
+    h('h2', { id: 'sh-h' }, 'Shared recipe'),
+    h('p', { class: 'cl-label' }, r.name || 'Untitled'),
+    h('p', { class: 'cl-muted' }, r.lines.length + ' ingredients' + (missing.length ? `, ${missing.length} not in your inventory (their values came with the link)` : '') + '.'),
+    h('button', { type: 'button', class: 'fam-btn', onclick: () => { close(); app.replaceDraft(r); } }, 'Open in builder'),
+    h('button', { type: 'button', class: 'fam-btn fam-btn--outline', onclick: () => { close(); const s = app.addRecipe(r); app.replaceDraft(s); toast('Saved to Recipes'); } }, 'Save to my recipes'),
+    missing.length ? h('button', { type: 'button', class: 'fam-btn fam-btn--quiet', onclick: () => {
+      const add = missing.map((l) => Object.assign({ inStock: false, estimated: true, verified: false, notes: 'Added from a shared recipe.' }, l.snapshot));
+      const seen = new Set(app.state.inventory.map((i) => i.id));
+      app.setInventory(app.state.inventory.concat(add.filter((i) => !seen.has(i.id) && seen.add(i.id))));
+      toast(`Added ${add.length} to inventory (out of stock)`);
+    } }, 'Add missing ingredients to inventory') : null,
+    h('button', { type: 'button', class: 'fam-btn fam-btn--quiet', onclick: close }, 'Not now')));
+  document.body.append(dlg);
+  if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
+}
+
 function route() {
   const hash = location.hash.slice(1);
+  if (hash.startsWith('r=')) { handleShared(hash); showView('build'); return; }
   if (hash === 'results') return; // in-page jump to the results panel
   showView(VIEWS.includes(hash) ? hash : 'build');
   app.emit('route', hash);
@@ -129,6 +186,7 @@ async function boot() {
   }
 
   mountBuilder(document.getElementById('view-build'), app);
+  mountRecipes(document.getElementById('view-recipes'), app);
   mountInventory(document.getElementById('view-inventory'), app);
   mountSettings(document.getElementById('view-settings'), app);
 

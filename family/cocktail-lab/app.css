@@ -230,3 +230,54 @@ select.cl-input { padding-right: 0.25rem; }
 .cl-slider__row label { font-weight: 600; font-size: 0.9375rem; }
 .cl-slider { width: 100%; height: var(--fam-tap); accent-color: var(--fam-accent); margin: 0; }
 .cl-slider__val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+
+/* ---------- Recipes, menus, compare ---------- */
+.cl-stack { display: grid; gap: var(--fam-space-2); }
+.cl-stack .fam-btn { width: 100%; }
+.cl-sheet--short { height: auto; max-height: 100dvh; margin-top: auto; margin-bottom: 0; border-radius: var(--fam-radius) var(--fam-radius) 0 0; }
+@media (min-width: 36rem) { .cl-sheet--short { margin: auto; border-radius: var(--fam-radius); } }
+.cl-details > summary { display: flex; align-items: center; gap: var(--fam-space-2); min-height: var(--fam-tap); cursor: pointer; list-style: none; }
+.cl-details > summary::-webkit-details-marker { display: none; }
+.cl-details > summary::before { content: "▸"; color: var(--fam-ink-soft); transition: transform .15s; }
+.cl-details[open] > summary::before { transform: rotate(90deg); }
+.cl-details > summary .cl-h2 { margin: 0; }
+.cl-card .cl-details { border-top: 1px solid var(--fam-line); padding-top: var(--fam-space-2); margin-top: var(--fam-space-2); }
+.cl-menu { list-style: none; margin: var(--fam-space-2) 0; padding: 0; display: grid; gap: var(--fam-space-2); counter-reset: menu; }
+.cl-menu__item { display: flex; align-items: center; gap: 4px; padding: var(--fam-space-1) 0 var(--fam-space-1) var(--fam-space-2); border: 1px solid var(--fam-line); border-radius: var(--fam-radius-sm); counter-increment: menu; }
+.cl-menu__item::before { content: counter(menu); font-weight: 700; color: var(--fam-ink-soft); min-width: 1.25rem; }
+.cl-menu__name { flex: 1; min-width: 0; font-weight: 600; }
+.cl-menu__name .cl-inv__meta { font-weight: 400; }
+.cl-step:disabled { opacity: 0.35; cursor: default; }
+.cl-actions--top { margin-top: var(--fam-space-3); }
+.cl-compare td, .cl-compare th { font-size: 0.9375rem; }
+.cl-compare tr.is-diff td { font-weight: 700; }
+.cl-r { text-align: right; font-variant-numeric: tabular-nums; }
+.cl-big { font-size: var(--fam-size-3); font-family: var(--fam-font-display); }
+.cl-batch__water td { font-style: italic; }
+.cl-shared .fam-btn { width: 100%; margin-top: var(--fam-space-2); }
+
+/* ---------- Print ---------- */
+.cl-print { display: none; }
+@media print {
+  @page { margin: 0.6in; }
+  body { padding: 0 !important; background: #fff !important; color: #000 !important; }
+  body > *:not(#cl-print) { display: none !important; }
+  .cl-print { display: block; color: #000; }
+  .cl-print__title { font-size: 14pt; margin: 0 0 0.2in; }
+  .cl-spec-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.25in; }
+  .cl-spec { border: 1px solid #000; border-radius: 6px; padding: 0.18in; break-inside: avoid; font-size: 10.5pt; }
+  .cl-spec__name { font-size: 15pt; margin: 0 0 2pt; }
+  .cl-spec__meta { margin: 0 0 6pt; font-style: italic; }
+  .cl-spec__lines { border-collapse: collapse; margin-bottom: 6pt; }
+  .cl-spec__lines td { padding: 1pt 8pt 1pt 0; vertical-align: top; }
+  .cl-spec__amt { white-space: nowrap; font-weight: 700; }
+  .cl-spec p { margin: 0 0 4pt; }
+  .cl-spec__nums { font-size: 8.5pt; color: #333; border-top: 1px solid #999; padding-top: 3pt; }
+  .cl-menu-print { text-align: center; max-width: 5.5in; margin: 0 auto; }
+  .cl-menu-print__title { font-size: 26pt; letter-spacing: 0.04em; margin: 0 0 0.3in; }
+  .cl-menu-print__item { break-inside: avoid; margin-bottom: 0.22in; }
+  .cl-menu-print__item h2 { font-size: 15pt; margin: 0 0 2pt; letter-spacing: 0.03em; }
+  .cl-menu-print__item p { margin: 0; font-size: 11pt; }
+  .cl-menu-print__garnish { font-style: italic; color: #444; }
+  .cl-menu-print__zero { font-size: 9pt; font-weight: 400; font-style: italic; letter-spacing: 0; }
+}

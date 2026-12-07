@@ -47,6 +47,10 @@ export function mountSettings(root, app) {
 
     const kcal = h('input', { type: 'checkbox', checked: !!s.showKcal, id: 'set-kcal' });
     kcal.addEventListener('change', () => { s.showKcal = kcal.checked; app.saveSettings(); });
+    const costBox = h('input', { type: 'checkbox', checked: !!s.showCost, id: 'set-cost' });
+    costBox.addEventListener('change', () => { s.showCost = costBox.checked; app.saveSettings(); });
+    const cur = h('input', { class: 'cl-input cl-num', type: 'text', id: 'set-cur', maxlength: 3, value: s.currency || '$', autocomplete: 'off' });
+    cur.addEventListener('change', () => { s.currency = cur.value.trim().slice(0, 3) || '$'; app.saveSettings(); });
     const strict = h('input', { type: 'checkbox', checked: !!s.strictZero, id: 'set-strict' });
     strict.addEventListener('change', () => { s.strictZero = strict.checked; app.saveSettings(); });
 
@@ -62,7 +66,10 @@ export function mountSettings(root, app) {
       h('section', { class: 'fam-card cl-card', 'aria-labelledby': 'disp-h' },
         h('h2', { id: 'disp-h', class: 'cl-h2' }, 'Display'),
         h('label', { class: 'cl-check', for: 'set-kcal' }, kcal, ' Show calories (alcohol 7 kcal/g, sugar 4 kcal/g)'),
-        h('label', { class: 'cl-check', for: 'set-strict' }, strict, ' Zero-proof: strictly 0.0% (never suggest bitters or kombucha that contain alcohol)')),
+        h('label', { class: 'cl-check', for: 'set-strict' }, strict, ' Zero-proof: strictly 0.0% (never suggest bitters or kombucha that contain alcohol)'),
+        h('label', { class: 'cl-check', for: 'set-cost' }, costBox, ' Pour cost (enter bottle size and price per ingredient in Inventory)'),
+        s.showCost ? h('div', { class: 'cl-row' }, h('label', { for: 'set-cur', class: 'cl-label' }, 'Currency symbol'), cur) : null,
+        h('p', { class: 'cl-hint' }, 'Prices are stored only in this browser and are never part of share links or the inventory file.')),
       howItWorks(),
       backup(),
       ...(app.settingsSections || []).map((fn) => fn()));

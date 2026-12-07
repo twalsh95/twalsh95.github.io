@@ -174,6 +174,7 @@ export function mountInventory(root, app) {
       const clean = normalizeIngredient(ing, ids);
       if (!clean) { toast('Give it a name first'); return; }
       const list = isNew ? app.state.inventory.concat(clean) : app.state.inventory.map((i) => (i.id === clean.id ? clean : i));
+      saveCost(clean.id);
       app.setInventory(list);
       toast(isNew ? `Added ${clean.name}` : `Saved ${clean.name}`);
       close();
@@ -193,7 +194,24 @@ export function mountInventory(root, app) {
       close();
     } }, 'Delete');
 
-    const extra = (app.inventoryEditorExtras || []).map((fn) => fn(ing, isNew));
+    // Pour cost: stored separately in localStorage (never in the inventory file or exports of it).
+    const cost = Object.assign({ bottleMl: '', price: '' }, (!isNew && app.state.costs[ing.id]) || {});
+    const costInput = (k, label, props) => {
+      const el = h('input', Object.assign({ class: 'cl-input', type: 'number', inputmode: 'decimal', step: 'any', min: 0, value: cost[k] === '' ? '' : String(cost[k]) }, props));
+      el.addEventListener('input', () => { cost[k] = el.value; });
+      return field(label, el);
+    };
+    const extra = app.state.settings.showCost ? h('div', null,
+      h('h3', { class: 'cl-h3' }, 'Pour cost'),
+      h('div', { class: 'cl-grid2' }, costInput('bottleMl', 'Bottle size (ml)', { placeholder: '750' }), costInput('price', 'Bottle price', { placeholder: '0.00' })),
+      h('p', { class: 'cl-hint' }, 'Kept in this browser only. Not included in inventory exports or share links.')) : null;
+    const saveCost = (id) => {
+      if (!app.state.settings.showCost) return;
+      const ml = Number(cost.bottleMl), price = Number(cost.price);
+      if (cost.bottleMl !== '' && cost.price !== '' && ml > 0 && price >= 0) app.state.costs[id] = { bottleMl: ml, price };
+      else delete app.state.costs[id];
+      app.saveCosts();
+    };
 
     dlg.append(
       h('div', { class: 'cl-sheet__head' },
