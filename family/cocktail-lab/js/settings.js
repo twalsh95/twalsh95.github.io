@@ -1,6 +1,7 @@
 /* Settings view: dilution assumptions and display options. */
 import { h, clear, field, toast } from './ui.js';
 import { METHODS, ICE, DEFAULT_ASSUMPTIONS, mergeAssumptions, round } from './engine.js';
+import { BANDS, FAMILY_LABELS } from './balance.js';
 
 export function mountSettings(root, app) {
   const body = h('div');
@@ -45,6 +46,8 @@ export function mountSettings(root, app) {
 
     const kcal = h('input', { type: 'checkbox', checked: !!s.showKcal, id: 'set-kcal' });
     kcal.addEventListener('change', () => { s.showKcal = kcal.checked; app.saveSettings(); });
+    const strict = h('input', { type: 'checkbox', checked: !!s.strictZero, id: 'set-strict' });
+    strict.addEventListener('change', () => { s.strictZero = strict.checked; app.saveSettings(); });
 
     body.append(
       h('section', { class: 'fam-card cl-card', 'aria-labelledby': 'dil-h' },
@@ -57,8 +60,37 @@ export function mountSettings(root, app) {
         h('button', { type: 'button', class: 'fam-btn fam-btn--outline', onclick: () => { s.assumptions = {}; app.saveSettings(); render(); toast('Assumptions reset'); } }, 'Reset to defaults')),
       h('section', { class: 'fam-card cl-card', 'aria-labelledby': 'disp-h' },
         h('h2', { id: 'disp-h', class: 'cl-h2' }, 'Display'),
-        h('label', { class: 'cl-check', for: 'set-kcal' }, kcal, ' Show calories (alcohol 7 kcal/g, sugar 4 kcal/g)')),
+        h('label', { class: 'cl-check', for: 'set-kcal' }, kcal, ' Show calories (alcohol 7 kcal/g, sugar 4 kcal/g)'),
+        h('label', { class: 'cl-check', for: 'set-strict' }, strict, ' Zero-proof: strictly 0.0% (never suggest bitters or kombucha that contain alcohol)')),
+      howItWorks(),
       ...(app.settingsSections || []).map((fn) => fn()));
+  }
+
+  function howItWorks() {
+    const rng = (r, unit = '') => (r ? `${r[0]}-${r[1]}${unit}` : '–');
+    const rows = ['sour', 'spirit_forward', 'highball', 'other'].map((f) => {
+      const b = BANDS[f];
+      return h('tr', null, h('th', { scope: 'row' }, FAMILY_LABELS[f]),
+        h('td', null, rng(b.abv, '%')), h('td', null, rng(b.sugar)), h('td', null, `≤ ${b.acid[1]}%`), h('td', null, `≤ ${b.bitterMax}`));
+    });
+    const z = BANDS.zero_proof;
+    return h('section', { class: 'fam-card cl-card', 'aria-labelledby': 'how-h' },
+      h('h2', { id: 'how-h', class: 'cl-h2' }, 'How the tips work'),
+      h('p', null, 'Each drink is sorted into a family by what is in it: ',
+        h('b', null, 'zero-proof'), ' (under 0.5% ABV), ', h('b', null, 'highball'), ' (40%+ carbonated or mixer), ',
+        h('b', null, 'sour'), ' (real acid from juice or cordial, plus sugar), ', h('b', null, 'spirit-forward'),
+        ' (80%+ spirits, liqueurs, vermouth and bitters), or ', h('b', null, 'other'), '.'),
+      h('div', { class: 'cl-scroll' }, h('table', { class: 'cl-table' },
+        h('caption', { class: 'cl-muted' }, 'Target bands (after dilution)'),
+        h('thead', null, h('tr', null, ['Family', 'ABV', 'Sugar g/100 ml', 'Acid', 'Bitter'].map((t) => h('th', { scope: 'col' }, t)))),
+        h('tbody', null, rows))),
+      h('p', null, 'Sours also check the sweet:sour ratio (sugar g/100 ml ÷ acid %), ', `${BANDS.sour.ratio[0]}-${BANDS.sour.ratio[1]}`,
+        '. The tight Margarita sits near 5, the Whiskey Sour near 11.'),
+      h('p', null, h('b', null, 'Zero-proof'), ` drinks have no alcohol backbone, so they are checked differently: sugar ${z.sugar[0]}-${z.sugar[1]} g/100 ml, `,
+        `acid up to ${z.acid[1]}%, a structure score of at least ${z.structure} (bitterness + spice + half of smoke + bubbles + acidity), `,
+        `and a flavor concentration of at least ${z.concentration} instead of an ABV floor. Sweet with nothing to cut it reads as cloying.`),
+      h('p', null, 'For each flag the app tries cutting the biggest contributor, adding an in-stock ingredient, or changing the ice; it steps through practical amounts (⅛ oz, a dash, a drop) and keeps the smallest change that clears the flag without causing or worsening another. Bands were tuned so 11 classics and 3 zero-proof drinks land in "balanced".'),
+      h('p', { class: 'cl-hint' }, 'Many bitters are 35-45% alcohol, but a dash or two leaves a long drink well under 0.5%. Turn on "strictly 0.0%" above for guests who avoid all alcohol.'));
   }
 
   app.on('settings', render);
