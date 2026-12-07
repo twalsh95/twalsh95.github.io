@@ -24,10 +24,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 
   <link rel="stylesheet" href="../shared/family.css">
-  <style>
-    /* App-specific styles go here (or in app.css next to this file). */
-    .app { padding-top: var(--fam-space-5); }
-  </style>
+  <link rel="stylesheet" href="app.css">
 </head>
 <body>
   <header class="fam-header">
@@ -45,7 +42,8 @@
   <dialog class="fam-gift" aria-labelledby="gift-heading">
     <div class="fam-gift__ribbon" aria-hidden="true"></div>
     <div class="fam-gift__body">
-      <!-- CHANGE: the greeting, message and sign-off -->
+      <!-- CHANGE: the greeting, message and sign-off.
+           REMINDER: this repo is public, so anyone can read this message on GitHub. -->
       <h2 id="gift-heading">Merry Christmas!</h2>
       <!-- Line breaks inside this paragraph are kept, so you can write it like a card. -->
       <p class="fam-gift__message">[Your message goes here.]
@@ -58,22 +56,28 @@
 
   <main class="fam-wrap app" id="app">
     <!-- ============ APP CODE GOES HERE ============ -->
-    <section class="fam-card">
-      <h2>Your app starts here</h2>
-      <p>Replace this card with the app. Use the shared classes (<code>fam-card</code>, <code>fam-btn</code>, <code>fam-badge</code>) and the <code>--fam-*</code> tokens from <code>../shared/family.css</code>.</p>
-      <button class="fam-btn" type="button">A 44px button</button>
-    </section>
+    <noscript><p class="cl-warn">Cocktail Lab needs JavaScript.</p></noscript>
+    <section id="view-build" data-view="build" aria-label="Build"></section>
+    <section id="view-recipes" data-view="recipes" aria-label="Recipes and menus" hidden></section>
+    <section id="view-inventory" data-view="inventory" aria-label="Inventory" hidden></section>
+    <section id="view-settings" data-view="settings" aria-label="Settings" hidden></section>
     <!-- ============ END APP CODE ============ -->
   </main>
+
+  <nav class="cl-tabs" aria-label="Sections">
+    <a href="#build" data-tab="build"><span class="cl-tabs__icon" aria-hidden="true">&#127864;</span>Build</a>
+    <a href="#recipes" data-tab="recipes"><span class="cl-tabs__icon" aria-hidden="true">&#9776;</span>Recipes</a>
+    <a href="#inventory" data-tab="inventory"><span class="cl-tabs__icon" aria-hidden="true">&#9638;</span>Inventory</a>
+    <a href="#settings" data-tab="settings"><span class="cl-tabs__icon" aria-hidden="true">&#9881;</span>Settings</a>
+  </nav>
 
   <script src="../shared/family.js"></script>
   <script>
     Family.ready(function () {
       Family.giftCard();   // remembered per page; pass { always: true } to show it every visit
 
-      // ===== App script goes here (or in app.js next to this file) =====
-      // Save things with Family.store.set('my-key', value) / Family.store.get('my-key', fallback).
     });
   </script>
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>
