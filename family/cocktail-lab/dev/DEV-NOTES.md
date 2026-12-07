@@ -13,7 +13,7 @@ cocktail-lab/
   sw.js                      Offline service worker, scoped to /family/cocktail-lab/
   data/inventory.seed.json   Starter ingredient library (edit this for the real bar)
   data/classics.json         Example recipes + calibration set for the balance bands
-  js/engine.js               Math: units, dilution, ABV, sugar, acid, flavor, batch, pour cost (no DOM)
+  js/engine.js               Math: units, dilution, ABV, sugar, acid, flavor, batch plan, pour cost (no DOM)
   js/balance.js              Drink family, target bands, flags, fixes (no DOM)
   js/data.js                 Ingredient validation, import merge (no DOM)
   js/share.js                Share links (#r=...) and recipe JSON (no DOM)
@@ -110,6 +110,32 @@ Defaults (editable in the app under Assumptions): shake 25%, dry shake then shak
 build over ice 12%, blend 45%, throw 20%, no ice 0%. Ice multiplies these: large cube ×0.8, standard ×1,
 crushed ×1.3. Measured dilution (e.g. Liquid Intelligence) often runs higher, roughly 40-60% for a hard
 shake, so treat ABV as an upper-end estimate.
+
+## Batched drinks
+
+Most drinks on her menus are batched, not mixed to order. A recipe stays a single-drink spec; batching is a
+layer on top of it (`js/engine.js`, `batchPlan`):
+
+- `recipe.batch = { enabled, mode: 'volume' | 'servings', volumeMl, servings, preDilute }`. Missing or
+  disabled means made to order. `batchSettings()` cleans and clamps it.
+- Each line is **in the batch** or **at service**. `line.atService` is only stored when it differs from the
+  default (`defaultAtService`): juice, dairy/egg, mixers, carbonated items and `top` lines go at service.
+- `volume` mode scales the batched lines to fill the container exactly (1 L, quart, gallon, custom) and reports
+  whole drinks plus leftover. `servings` mode multiplies by a drink count.
+- `preDilute` is water in the bottle as a fraction of the batched ingredients (0 by default: no water, all
+  dilution at service). `computeDrink` adds it per serve and then applies the method's dilution to the whole
+  pour, so the stats and balance tips reflect a pre-diluted batch. With 0, a batched drink has exactly the same
+  numbers as made to order. A pre-diluted batch that is also shaken gets a "diluted twice" warning; for
+  "pour over ice" set the method to Build.
+- Warnings: fresh juice, dairy/egg or carbonation left in the batch.
+- `serviceSteps()` writes the per-drink spec ("Pour 3 oz batch", "Add 1 oz lime juice", "Shake with ice, strain
+  over fresh ice", "Top with ...", garnish). Batch amounts round to ¼ oz or 5 ml; the pour rounds to ⅛ oz.
+- Spec cards print the batch and the per-drink steps; a menu's "Print prep list" prints every batched drink's
+  batch, what to have at the well, and what's made to order. Share links carry the batch settings and any
+  at-service overrides.
+
+Unknowns at the time of writing (her answers change defaults only): whether some batches are pre-diluted, and
+whether she sizes batches by container or by servings. Both are one tap in the Batch plan card.
 
 ## Storage keys
 

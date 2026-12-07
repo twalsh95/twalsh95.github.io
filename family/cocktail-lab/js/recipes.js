@@ -3,7 +3,7 @@ import { h, clear, select, toast, uid, downloadJson, pickJsonFile, slug, fmt } f
 import { formatAmount, formatVolume, pourCost } from './engine.js';
 import { packRecipe, unpackRecipe, encodeHash } from './share.js';
 import { radar } from './radar.js';
-import { printSpecCards, printMenu } from './print.js';
+import { printSpecCards, printMenu, printPrepList } from './print.js';
 
 export function money(n, app) {
   const sym = (app.state.settings.currency || '$').slice(0, 3);
@@ -57,6 +57,7 @@ export function mountRecipes(root, app) {
         h('button', { type: 'button', class: 'cl-inv__main', onclick: () => actions(r), 'aria-label': `${r.name || 'Untitled'}: actions` },
           h('span', { class: 'cl-inv__name' }, r.name || 'Untitled'),
           h('span', { class: 'cl-inv__meta' }, text,
+            r.batch && r.batch.enabled ? h('span', { class: 'fam-badge' }, 'Batched') : null,
             a.flags.length ? h('span', { class: 'fam-badge cl-badge--warn' }, a.flags.length + (a.flags.length === 1 ? ' tip' : ' tips')) : h('span', { class: 'fam-badge cl-badge--ok' }, 'Balanced')),
           parent ? h('span', { class: 'cl-inv__meta' }, 'Variation of ' + (parent.name || 'Untitled')) : null)));
     }
@@ -225,6 +226,7 @@ export function mountRecipes(root, app) {
         h('div', { class: 'cl-actions cl-actions--top' },
           h('button', { type: 'button', class: 'fam-btn fam-btn--outline', disabled: !items.length, onclick: () => printMenu(m, items, app) }, 'Print menu'),
           h('button', { type: 'button', class: 'fam-btn fam-btn--outline', disabled: !items.length, onclick: () => printSpecCards(items, app, m.name) }, 'Print specs'),
+          h('button', { type: 'button', class: 'fam-btn fam-btn--outline', disabled: !items.length, onclick: () => printPrepList(m, items, app) }, 'Print prep list'),
           h('button', { type: 'button', class: 'fam-btn fam-btn--quiet', onclick: () => {
             const name = prompt('Rename menu', m.name); if (name) { m.name = name.slice(0, 80); app.saveRecipes(); }
           } }, 'Rename'),

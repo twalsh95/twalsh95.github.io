@@ -1,7 +1,7 @@
 /* Share one recipe as a URL hash (#r=...) or a JSON file. No DOM.
  * The payload carries a snapshot of each ingredient's values (no prices, no notes),
  * so the numbers still work for someone whose inventory is different. */
-import { UNITS, METHODS, ICE, SERVES, indexInventory } from './engine.js';
+import { UNITS, METHODS, ICE, SERVES, indexInventory, batchSettings } from './engine.js';
 import { normalizeIngredient } from './data.js';
 
 const SNAP_KEYS = ['id', 'name', 'brand', 'category', 'abv', 'sugarGPer100ml', 'acidPct', 'flavor', 'intensity', 'tags'];
@@ -22,8 +22,11 @@ export function packRecipe(recipe, inventory) {
       glass: recipe.glass || '', garnish: recipe.garnish || '', notes: recipe.notes || '',
       lines: (recipe.lines || []).map((l) => {
         const ing = inv.get(l.ingredientId) || l.snapshot;
-        return { ingredientId: l.ingredientId, amount: l.amount, unit: l.unit, snapshot: ing ? snapshot(ing) : undefined };
-      })
+        const out = { ingredientId: l.ingredientId, amount: l.amount, unit: l.unit, snapshot: ing ? snapshot(ing) : undefined };
+        if (typeof l.atService === 'boolean') out.atService = l.atService;
+        return out;
+      }),
+      batch: recipe.batch && recipe.batch.enabled ? batchSettings(recipe) : undefined
     }
   };
 }
@@ -40,13 +43,16 @@ export function unpackRecipe(data) {
     if (!id || !isFinite(amount) || amount < 0) return null;
     const line = { ingredientId: id, amount, unit: UNITS[l.unit] ? l.unit : 'oz' };
     if (snap) line.snapshot = Object.assign(snapshot(snap), { id });
+    if (typeof l.atService === 'boolean') line.atService = l.atService;
     return line;
   }).filter(Boolean);
-  return {
+  const out = {
     name: str(r.name, 80), lines,
     method: METHODS[r.method] ? r.method : 'shake', ice: ICE[r.ice] ? r.ice : 'standard', serve: SERVES[r.serve] ? r.serve : 'up',
     glass: str(r.glass, 80), garnish: str(r.garnish, 120), notes: str(r.notes, 1000)
   };
+  if (r.batch && r.batch.enabled === true) out.batch = batchSettings({ batch: r.batch });
+  return out;
 }
 
 function toB64Url(str) {

@@ -4,7 +4,7 @@
  * offline once it has loaded. All files update together: after changing any file,
  * bump VERSION so phones fetch the new set (no mixing of old and new modules).
  * User data is in localStorage and is never touched here. */
-const VERSION = '2026-12-07-2';
+const VERSION = '2026-12-07-3';
 const CACHE = 'cocktail-lab-' + VERSION;
 
 const SHELL = [

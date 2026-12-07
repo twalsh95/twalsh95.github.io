@@ -1,6 +1,6 @@
 /* Build view: the recipe editor plus the live results panel. */
 import { h, clear, parseAmount, field, select, toast } from './ui.js';
-import { UNITS, METHODS, ICE, SERVES, ML_PER_OZ, round, hasTag } from './engine.js';
+import { UNITS, METHODS, ICE, SERVES, ML_PER_OZ, round, hasTag, BATCH_DEFAULTS, isAtService, defaultAtService } from './engine.js';
 import { pickIngredient } from './picker.js';
 import { renderResults, renderStrip } from './results.js';
 import { shareRecipe, exportRecipe } from './recipes.js';
@@ -32,6 +32,17 @@ export function mountBuilder(root, app) {
     ['oz', 'ml'].map((u) => h('button', { type: 'button', 'data-unit': u, 'aria-pressed': 'false', onclick: () => setUnitPref(u) }, u)));
 
   els.lines = h('ol', { class: 'cl-lines', 'aria-label': 'Ingredients' });
+
+  // Batched: the drink is pre-made in a bottle and finished at service.
+  els.batched = h('input', { type: 'checkbox', id: 'batched' });
+  els.batched.addEventListener('change', () => {
+    const d = app.state.draft;
+    d.batch = Object.assign({}, BATCH_DEFAULTS, d.batch || {}, { enabled: els.batched.checked });
+    app.draftChanged();
+    renderLines();
+  });
+  const batchedRow = h('label', { class: 'cl-check cl-batched', for: 'batched' }, els.batched,
+    h('span', null, h('strong', null, 'Batched'), h('span', { class: 'cl-muted' }, ' Pre-made, finished at service')));
   const addBtn = h('button', { type: 'button', class: 'fam-btn fam-btn--outline cl-add', onclick: addLine }, '+ Add ingredient');
 
   els.method = select(Object.fromEntries(Object.entries(METHODS).map(([k, v]) => [k, v.label])), 'shake', { class: 'cl-input' });
@@ -64,7 +75,7 @@ export function mountBuilder(root, app) {
             nameInput),
           h('div', { class: 'cl-row cl-row--between' },
             h('span', { class: 'cl-label' }, 'Ingredients'), unitToggle),
-          els.lines, addBtn),
+          els.lines, addBtn, batchedRow),
         h('section', { class: 'fam-card cl-card', 'aria-labelledby': 'method-h' },
           h('h2', { id: 'method-h', class: 'cl-h2' }, 'Method & service'),
           h('div', { class: 'cl-grid2' },
@@ -136,6 +147,17 @@ export function mountBuilder(root, app) {
     unit.addEventListener('change', () => { line.unit = unit.value; app.draftChanged(); });
 
     const missing = !ing;
+    let where = null;
+    if (app.state.draft.batch && app.state.draft.batch.enabled) {
+      const svc = isAtService(line, ing);
+      const setWhere = (atService) => {
+        if (atService === defaultAtService(ing, line)) delete line.atService; else line.atService = atService;
+        app.draftChanged(); renderLines();
+      };
+      where = h('div', { class: 'cl-seg cl-where', role: 'group', 'aria-label': `Where ${ing ? ing.name : 'this'} goes` },
+        h('button', { type: 'button', 'aria-pressed': String(!svc), onclick: () => setWhere(false) }, 'In batch'),
+        h('button', { type: 'button', 'aria-pressed': String(svc), onclick: () => setWhere(true) }, 'At service'));
+    }
     return h('li', { class: 'cl-line' + (missing ? ' is-missing' : '') },
       h('button', { type: 'button', class: 'cl-line__name', 'aria-label': `Change ingredient: ${ing ? ing.name : line.ingredientId}`,
         onclick: async () => {
@@ -152,7 +174,8 @@ export function mountBuilder(root, app) {
         h('button', { type: 'button', class: 'cl-step', 'aria-label': 'More', onclick: () => step(1) }, '+'),
         unit,
         h('button', { type: 'button', class: 'cl-step cl-step--remove', 'aria-label': `Remove ${ing ? ing.name : 'line'}`,
-          onclick: () => { app.state.draft.lines.splice(idx, 1); app.draftChanged(); renderLines(); } }, '✕')));
+          onclick: () => { app.state.draft.lines.splice(idx, 1); app.draftChanged(); renderLines(); } }, '✕')),
+      where);
   }
 
   function renderLines() {
@@ -177,6 +200,7 @@ export function mountBuilder(root, app) {
     els.glass.value = d.glass || '';
     els.garnish.value = d.garnish || '';
     els.notes.value = d.notes || '';
+    els.batched.checked = !!(d.batch && d.batch.enabled);
     syncIce();
   }
 

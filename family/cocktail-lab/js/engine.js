@@ -144,8 +144,15 @@ export function computeDrink(recipe, inventory, assumptions) {
     lines.push({ line, ing, ml, ethanolMl: e, sugarG: s, acidG: a });
   }
 
-  const dilution = preVolumeMl > 0 ? dilutionFor(recipe.method, recipe.ice, assumptions) : 0;
-  const waterMl = preVolumeMl * dilution;
+  // Water. A pre-diluted batch carries water in the bottle (preWaterMl, per serve);
+  // service (shake, stir, build) then dilutes the whole pour as usual.
+  const bs = batchSettings(recipe);
+  let batchedMl = 0;
+  if (bs.enabled && bs.preDilute > 0) for (const l of lines) if (!isAtService(l.line, l.ing)) batchedMl += l.ml;
+  const preWaterMl = batchedMl * bs.preDilute;
+  const serviceDilution = preVolumeMl > 0 ? dilutionFor(recipe.method, recipe.ice, assumptions) : 0;
+  const waterMl = preWaterMl + (preVolumeMl + preWaterMl) * serviceDilution;
+  const dilution = preVolumeMl > 0 ? waterMl / preVolumeMl : 0;
   const finalVolumeMl = preVolumeMl + waterMl;
   const flavor = zeroFlavor();
   if (flavorWeight > 0) for (const k of FLAVOR_KEYS) flavor[k] = flavorSum[k] / flavorWeight;
@@ -156,7 +163,7 @@ export function computeDrink(recipe, inventory, assumptions) {
 
   return {
     lines, missing,
-    preVolumeMl, dilution, waterMl, finalVolumeMl,
+    preVolumeMl, dilution, waterMl, finalVolumeMl, preWaterMl, serviceDilution,
     ethanolMl, ethanolG, abvPct, preAbvPct,
     stdDrinks: ethanolG / US_STD_DRINK_G,
     sugarG, sugarPer100: finalVolumeMl > 0 ? (sugarG / finalVolumeMl) * 100 : 0,
@@ -187,6 +194,133 @@ export function batch(recipe, servings, inventory, assumptions) {
     preVolumeMl: r.preVolumeMl * n,
     shaken
   };
+}
+
+/* ---------- Batched service ----------
+ * A recipe can be marked batched: some lines go in a pre-made batch (bottle, quart,
+ * cambro), the rest are added when the drink is made (juice, egg, tops by default).
+ *   recipe.batch = { enabled, mode: 'volume' | 'servings', volumeMl, servings, preDilute }
+ *   line.atService = true | false   (missing = use defaultAtService)
+ * preDilute is water added to the batch as a fraction of the batched ingredients
+ * (0 = no water in the batch; all dilution happens at service). */
+export const CONTAINERS = [
+  { id: '750', label: '750 ml bottle', ml: 750 },
+  { id: '1000', label: '1 L bottle', ml: 1000 },
+  { id: '1750', label: '1.75 L bottle', ml: 1750 },
+  { id: 'quart', label: 'Quart (32 oz)', ml: 946.35 },
+  { id: 'half_gallon', label: 'Half gallon', ml: 1892.7 },
+  { id: 'gallon', label: 'Gallon', ml: 3785.41 }
+];
+export const BATCH_DEFAULTS = Object.freeze({ enabled: false, mode: 'volume', volumeMl: 1000, servings: 10, preDilute: 0 });
+
+/* Clean batch settings for a recipe (always returns a full object). */
+export function batchSettings(recipe) {
+  const b = (recipe && recipe.batch) || {};
+  return {
+    enabled: b.enabled === true,
+    mode: b.mode === 'servings' ? 'servings' : 'volume',
+    volumeMl: Math.min(100000, Math.max(50, num(b.volumeMl, BATCH_DEFAULTS.volumeMl))),
+    servings: Math.min(2000, Math.max(1, Math.floor(num(b.servings, BATCH_DEFAULTS.servings)))),
+    preDilute: Math.min(1, Math.max(0, num(b.preDilute, 0)))
+  };
+}
+
+/* Which lines are usually added when the drink is made rather than batched:
+ * fresh juice (goes dull), dairy and egg (food safety, texture), and anything
+ * carbonated or poured as a top (goes flat). */
+export function defaultAtService(ing, line) {
+  if (line && line.unit === 'top') return true;
+  if (!ing) return false;
+  if (hasTag(ing, 'carbonated')) return true;
+  return ing.category === 'juice' || ing.category === 'dairy_egg' || ing.category === 'mixer';
+}
+export function isAtService(line, ing) {
+  return typeof (line && line.atService) === 'boolean' ? line.atService : defaultAtService(ing, line);
+}
+
+/* The batch plan: what goes in the container, how much to pour per drink, and
+ * what to add at service. Batch amounts fill the container exactly in 'volume'
+ * mode (servings = whole drinks it yields). */
+export function batchPlan(recipe, inventory, assumptions) {
+  const bs = batchSettings(recipe);
+  const r = computeDrink(recipe, inventory, assumptions);
+  const name = (l) => (l.ing ? l.ing.name : l.line.ingredientId);
+  const inBatch = r.lines.filter((l) => l.ml > 0 && !isAtService(l.line, l.ing));
+  const atService = r.lines.filter((l) => l.ml > 0 && isAtService(l.line, l.ing));
+  const batchedMl = inBatch.reduce((s, l) => s + l.ml, 0);
+  const waterPerServe = batchedMl * bs.preDilute;
+  const pourMl = batchedMl + waterPerServe;
+  let scale = 0;
+  if (pourMl > 0) scale = bs.mode === 'volume' ? bs.volumeMl / pourMl : bs.servings;
+  const servings = bs.mode === 'volume' ? Math.floor(scale + 1e-9) : bs.servings;
+
+  const warnings = [];
+  for (const l of inBatch) {
+    if (!l.ing) continue;
+    if (l.ing.category === 'juice') warnings.push(`${name(l)} is in the batch. Fresh juice goes dull within hours; batch it the same day or add it at service.`);
+    else if (l.ing.category === 'dairy_egg') warnings.push(`${name(l)} is in the batch. Keep dairy and egg out of a held batch; add at service.`);
+    else if (hasTag(l.ing, 'carbonated') || l.line.unit === 'top') warnings.push(`${name(l)} is in the batch. Carbonation goes flat in a batch; top at service.`);
+  }
+  if (pourMl > 0 && bs.preDilute > 0 && ['shake', 'dry_shake', 'blend', 'throw'].includes(recipe.method)) {
+    warnings.push('This batch has water in it and is also shaken, so it gets diluted twice. Pre-diluted batches are usually stirred or poured over ice.');
+  }
+  if (!inBatch.length && atService.length) warnings.push('Every line is set to "at service", so there is nothing to batch.');
+
+  return {
+    settings: bs,
+    servings,
+    exactServings: scale,
+    pourMl,                       // batch poured per drink (includes any batch water)
+    batchedMlPerServe: batchedMl,
+    waterPerServeMl: waterPerServe,
+    lines: inBatch.map((l) => ({ ingredientId: l.line.ingredientId, name: name(l), ml: l.ml * scale, unit: l.line.unit })),
+    waterMl: waterPerServe * scale,
+    totalMl: pourMl * scale,
+    leftoverMl: bs.mode === 'volume' ? Math.max(0, bs.volumeMl - servings * pourMl) : 0,
+    atService: atService.map((l) => ({ ingredientId: l.line.ingredientId, name: name(l), ml: l.ml, amount: l.line.amount, unit: l.line.unit, top: l.line.unit === 'top' || hasTag(l.ing, 'carbonated') })),
+    warnings,
+    result: r
+  };
+}
+
+/* Round a batch volume for measuring: oz to the nearest ¼, ml to 5 (1 under 100). */
+export function formatBatchVolume(ml, pref) {
+  if (pref === 'ml') return `${ml < 100 ? Math.round(ml) : Math.round(ml / 5) * 5} ml`;
+  return formatAmount(Math.round((ml / ML_PER_OZ) * 4) / 4, 'oz');
+}
+
+/* A batch line for a prep sheet: dashes, drops and spoons as a count plus ml;
+ * oz and ml lines as a measurable volume. */
+export function formatBatchLine(ml, unit, pref) {
+  if (unit === 'dash' || unit === 'drop' || unit === 'barspoon') return `${formatAmount(Math.round(fromMl(ml, unit)), unit)} (${formatBatchVolume(ml, 'ml')})`;
+  return formatBatchVolume(ml, pref) + (pref === 'ml' ? '' : ` (${formatBatchVolume(ml, 'ml')})`);
+}
+
+/* Per-drink service steps as plain sentences, in the order you'd make it. */
+export function serviceSteps(plan, recipe, pref) {
+  const steps = [];
+  const ice = { large: 'a fresh large cube', crushed: 'crushed ice' }[recipe.ice] || 'fresh ice';
+  if (plan.pourMl > 0) {
+    const pour = pref === 'ml' ? `${Math.round(plan.pourMl)} ml` : formatAmount(Math.round((plan.pourMl / ML_PER_OZ) * 8) / 8, 'oz');
+    steps.push(`Pour ${pour} batch`);
+  }
+  const amt = (s) => (s.unit === 'oz' && pref === 'ml' ? `${Math.round(s.ml)} ml` : formatAmount(s.amount, s.unit));
+  for (const s of plan.atService.filter((x) => !x.top)) steps.push(`Add ${amt(s)} ${s.name.toLowerCase()}`);
+  const into = { up: 'into a chilled glass', rocks: `over ${ice}`, tall: `into a tall glass over ${ice}` }[recipe.serve] || '';
+  switch (recipe.method) {
+    case 'shake': steps.push(`Shake with ice, strain ${into}`.trim()); break;
+    case 'dry_shake': steps.push(`Dry shake, shake with ice, strain ${into}`.trim()); break;
+    case 'stir': steps.push(`Stir with ice, strain ${into}`.trim()); break;
+    case 'blend': steps.push('Blend with ice'); break;
+    case 'throw': steps.push(`Throw, strain ${into}`.trim()); break;
+    case 'build': steps.push(`Build over ${ice}`); break;
+    default: steps.push(recipe.serve === 'up' ? 'Serve in a chilled glass, no ice' : 'Serve'); break;
+  }
+  for (const s of plan.atService.filter((x) => x.top)) {
+    steps.push(s.unit === 'top' ? `Top with ${s.name.toLowerCase()} (about ${formatAmount(s.amount, 'oz')})` : `Top with ${amt(s)} ${s.name.toLowerCase()}`);
+  }
+  if (recipe.garnish) steps.push(`Garnish: ${recipe.garnish}`);
+  return steps;
 }
 
 /* Pour cost from locally entered prices: costs = { [ingredientId]: { bottleMl, price } }. */

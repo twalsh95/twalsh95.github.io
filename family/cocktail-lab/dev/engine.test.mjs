@@ -254,6 +254,64 @@ test('inventory import: normalise, clamp, merge by id', () => {
   assert.equal(D.makeId('Lime juice', new Set(['lime_juice'])), 'lime_juice_2');
 });
 
+test('batch plan: Negroni to a 1 L bottle, no water', () => {
+  const r = byName('Negroni');
+  r.batch = { enabled: true, mode: 'volume', volumeMl: 1000 };
+  const p = E.batchPlan(r, inv);
+  assert.equal(p.servings, 11);
+  near(p.totalMl, 1000, 1e-6);
+  assert.equal(p.lines.length, 3);
+  near(p.pourMl, 3 * E.ML_PER_OZ, 1e-6);
+  assert.equal(p.atService.length, 0);
+  assert.equal(p.warnings.length, 0);
+  // Undiluted batch served the same way: same numbers as made to order.
+  const plain = E.computeDrink(byName('Negroni'), inv);
+  near(p.result.abvPct, plain.abvPct, 1e-9);
+  assert.deepEqual(E.serviceSteps(p, r, 'oz').slice(0, 2), ['Pour 3 oz batch', 'Stir with ice, strain over a fresh large cube']);
+});
+
+test('batch plan: pre-dilution adds water and lowers ABV', () => {
+  const r = byName('Negroni');
+  r.batch = { enabled: true, mode: 'volume', volumeMl: 1000, preDilute: 0.2 };
+  const p = E.batchPlan(r, inv);
+  assert.equal(p.servings, 9);
+  near(p.waterMl, 1000 / 6, 1e-6);
+  const plain = E.computeDrink(byName('Negroni'), inv);
+  assert.ok(p.result.abvPct < plain.abvPct);
+  near(p.result.preWaterMl, 3 * E.ML_PER_OZ * 0.2, 1e-6);
+  assert.ok(p.result.waterMl > plain.waterMl);
+});
+
+test('batch plan: Margarita keeps lime at service; servings mode', () => {
+  const r = byName('Margarita');
+  r.batch = { enabled: true, mode: 'servings', servings: 20 };
+  const p = E.batchPlan(r, inv);
+  assert.equal(p.servings, 20);
+  assert.deepEqual(p.atService.map((x) => x.ingredientId), ['lime_juice']);
+  near(p.pourMl, 3 * E.ML_PER_OZ, 1e-6);
+  near(p.totalMl, 60 * E.ML_PER_OZ, 1e-6);
+  const steps = E.serviceSteps(p, r, 'oz');
+  assert.equal(steps[0], 'Pour 3 oz batch');
+  assert.match(steps[1], /^Add 1 oz lime juice/);
+  assert.match(steps[2], /^Shake with ice, strain/);
+  // Forcing lime into the batch warns.
+  r.lines.find((l) => l.ingredientId === 'lime_juice').atService = false;
+  assert.ok(E.batchPlan(r, inv).warnings.some((w) => /juice/i.test(w)));
+});
+
+test('batch plan: highball tops at service; formatting rounds for measuring', () => {
+  const r = byName('Moscow Mule');
+  r.batch = { enabled: true };
+  const p = E.batchPlan(r, inv);
+  assert.ok(p.atService.some((x) => x.top));
+  const steps = E.serviceSteps(p, r, 'oz');
+  assert.match(steps[steps.length - (r.garnish ? 2 : 1)], /^Top with ginger beer/);
+  assert.equal(E.formatBatchVolume(33 * E.ML_PER_OZ + 3, 'oz'), '33 oz');
+  assert.equal(E.formatBatchVolume(343, 'ml'), '345 ml');
+  assert.equal(E.formatBatchVolume(47.4, 'ml'), '47 ml');
+  assert.equal(E.batchSettings({ batch: { volumeMl: -5, servings: 'x', preDilute: 3 } }).preDilute, 1);
+});
+
 const S = await import(pathToFileURL(join(app, 'js', 'share.js')).href);
 
 test('share link round-trip keeps the numbers and drops nothing personal', () => {
@@ -277,6 +335,17 @@ test('share link round-trip keeps the numbers and drops nothing personal', () =>
   assert.equal(evil.method, 'shake');
   assert.equal(evil.lines.length, 1);
   assert.equal(evil.lines[0].unit, 'oz');
+  assert.equal(back.batch, undefined);
+});
+
+test('share link carries batch settings and at-service choices', () => {
+  const r = byName('Margarita');
+  r.batch = { enabled: true, mode: 'volume', volumeMl: 1750, preDilute: 0.1 };
+  r.lines[0].atService = true;
+  const back = S.decodeHash('#' + S.encodeHash(r, inv));
+  assert.deepEqual(back.batch, E.batchSettings(r));
+  assert.equal(back.lines[0].atService, true);
+  assert.equal(back.lines[1].atService, undefined);
 });
 
 test('service worker precaches every app file that exists', async () => {

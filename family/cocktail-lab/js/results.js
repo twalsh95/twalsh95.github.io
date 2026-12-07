@@ -1,6 +1,6 @@
 /* Results: the sticky summary strip and the full results panel (balance, numbers, flavor). */
-import { h, clear, fmt, toast } from './ui.js';
-import { formatVolume, formatAmount, METHODS, ICE, batch, pourCost, fromMl, round } from './engine.js';
+import { h, clear, fmt, toast, select } from './ui.js';
+import { formatVolume, formatAmount, METHODS, ICE, pourCost, fromMl, round, ML_PER_OZ, CONTAINERS, BATCH_DEFAULTS, batchPlan, serviceSteps, formatBatchVolume, formatBatchLine } from './engine.js';
 import { applyFix } from './balance.js';
 import { radar, topNotes } from './radar.js';
 
@@ -159,30 +159,81 @@ function costCard(a, app) {
     h('p', { class: 'cl-hint' }, 'Prices stay in this browser only.'));
 }
 
-/* Batch: N servings, amounts in the user's unit (dashes and drops stay as they are), plus water. */
+/* Batch plan. Not batched: a collapsed card offering to make it one.
+ * Batched: size (container or servings), water in the batch, the batch recipe,
+ * and the per-drink service steps. Number fields commit on 'change' because the
+ * whole panel re-renders on every edit. */
 function batchCard(a, app) {
-  const s = app.state.settings;
-  const pref = s.unitPref;
-  const n = Math.max(1, Math.min(500, Math.floor(Number(s.batchN) || 8)));
-  const b = batch(app.state.draft, n, app.invIndex, s.assumptions);
-  const input = h('input', { class: 'cl-input cl-num', type: 'number', inputmode: 'numeric', min: 1, max: 500, step: 1, value: String(n), id: 'batch-n' });
-  input.addEventListener('change', () => { s.batchN = Math.max(1, Math.floor(Number(input.value) || 1)); app.saveSettings(); });
-  const show = (ml, unit) => {
-    if (unit === 'dash' || unit === 'drop' || unit === 'barspoon') return `${formatAmount(round(fromMl(ml, unit), 1), unit)} (${round(ml, 0)} ml)`;
-    return pref === 'ml' ? `${round(ml, 0)} ml` : `${round(fromMl(ml, 'oz'), 2)} oz (${round(ml, 0)} ml)`;
-  };
-  const rows = b.lines.map((l) => h('tr', null, h('td', null, l.name), h('td', { class: 'cl-r' }, show(l.ml, l.unit))));
-  rows.push(h('tr', { class: 'cl-batch__water' }, h('td', null, b.shaken ? 'Water (only if not shaking to order)' : 'Water (dilution)'), h('td', { class: 'cl-r' }, show(b.waterMl, 'oz'))));
-  const det = h('details', { class: 'fam-card cl-card cl-details', open: batchOpen },
-    h('summary', null, h('span', { class: 'cl-h2' }, 'Batch')),
-    h('div', { class: 'cl-row' }, h('label', { for: 'batch-n', class: 'cl-label' }, 'Servings'), input),
-    h('table', { class: 'cl-table' }, h('tbody', null, rows)),
-    h('p', null, h('b', null, 'Yield: '), `${formatVolume(b.totalMl, pref)} with water, ${formatVolume(b.preVolumeMl, pref)} without.`),
-    h('p', { class: 'cl-hint' }, b.shaken
-      ? 'Shaken drinks: batch without water and shake each serving to order. Keep citrus out of a batch you hold for more than a shift.'
-      : 'Stirred and built drinks: add the water to the bottle and chill, then pour straight into the glass.'));
-  det.addEventListener('toggle', () => { batchOpen = det.open; });
-  return det;
+  const d = app.state.draft;
+  const pref = app.state.settings.unitPref;
+  if (!(d.batch && d.batch.enabled)) {
+    const det = h('details', { class: 'fam-card cl-card cl-details', open: batchOpen },
+      h('summary', null, h('span', { class: 'cl-h2' }, 'Batch')),
+      h('p', null, 'Pre-make this drink in a bottle and finish it at service: juice, egg and tops are added per drink.'),
+      h('button', { type: 'button', class: 'fam-btn fam-btn--outline', disabled: !d.lines.length,
+        onclick: () => { d.batch = Object.assign({}, BATCH_DEFAULTS, d.batch || {}, { enabled: true }); batchOpen = true; app.draftChanged(); app.emit('draft:replace'); } }, 'Make it a batched drink'));
+    det.addEventListener('toggle', () => { batchOpen = det.open; });
+    return det;
+  }
+
+  const p = batchPlan(d, app.invIndex, app.state.settings.assumptions);
+  const bs = p.settings;
+  const set = (patch) => { d.batch = Object.assign({}, bs, patch, { enabled: true }); app.draftChanged(); };
+
+  // Size
+  const modeSeg = h('div', { class: 'cl-seg', role: 'group', 'aria-label': 'Batch size by' },
+    h('button', { type: 'button', 'aria-pressed': String(bs.mode === 'volume'), onclick: () => set({ mode: 'volume' }) }, 'Container'),
+    h('button', { type: 'button', 'aria-pressed': String(bs.mode === 'servings'), onclick: () => set({ mode: 'servings' }) }, 'Servings'));
+  let sizeRow;
+  if (bs.mode === 'volume') {
+    const match = CONTAINERS.find((c) => Math.abs(c.ml - bs.volumeMl) < 0.5);
+    const opts = Object.fromEntries(CONTAINERS.map((c) => [c.id, c.label]).concat([['custom', 'Custom size']]));
+    const sel = select(opts, match ? match.id : 'custom', { class: 'cl-input', id: 'batch-container', 'aria-label': 'Container' });
+    const inOz = pref !== 'ml';
+    const custom = h('input', { class: 'cl-input cl-num', type: 'number', inputmode: 'decimal', min: 1, step: 'any', id: 'batch-vol',
+      value: String(inOz ? round(bs.volumeMl / ML_PER_OZ, 1) : Math.round(bs.volumeMl)), 'aria-label': `Batch size in ${inOz ? 'oz' : 'ml'}` });
+    sel.addEventListener('change', () => { const c = CONTAINERS.find((x) => x.id === sel.value); if (c) set({ volumeMl: c.ml }); else { custom.hidden = false; customUnit.hidden = false; custom.focus(); } });
+    custom.addEventListener('change', () => { const v = Number(custom.value); if (v > 0) set({ volumeMl: inOz ? v * ML_PER_OZ : v }); });
+    const customUnit = h('span', { class: 'cl-muted', hidden: !!match }, inOz ? 'oz' : 'ml');
+    custom.hidden = !!match;
+    sizeRow = h('div', { class: 'cl-row' }, sel, custom, customUnit);
+  } else {
+    const n = h('input', { class: 'cl-input cl-num', type: 'number', inputmode: 'numeric', min: 1, max: 2000, step: 1, id: 'batch-n', value: String(bs.servings) });
+    n.addEventListener('change', () => { const v = Math.floor(Number(n.value)); if (v >= 1) set({ servings: v }); });
+    sizeRow = h('div', { class: 'cl-row' }, h('label', { for: 'batch-n', class: 'cl-label' }, 'Drinks'), n);
+  }
+
+  // Water in the batch
+  const waterCb = h('input', { type: 'checkbox', id: 'batch-water', checked: bs.preDilute > 0 });
+  waterCb.addEventListener('change', () => set({ preDilute: waterCb.checked ? 0.2 : 0 }));
+  const waterPct = h('input', { class: 'cl-input cl-num', type: 'number', inputmode: 'numeric', min: 1, max: 100, step: 1, id: 'batch-water-pct',
+    value: String(Math.round(bs.preDilute * 100)), 'aria-label': 'Water as a percent of the batched ingredients' });
+  waterPct.addEventListener('change', () => { const v = Number(waterPct.value); if (v >= 0 && v <= 100) set({ preDilute: v / 100 }); });
+
+  // Batch recipe
+  const show = (ml, unit) => formatBatchLine(ml, unit, pref);
+  const rows = p.lines.map((l) => h('tr', null, h('td', null, l.name), h('td', { class: 'cl-r' }, show(l.ml, l.unit))));
+  if (p.waterMl > 0) rows.push(h('tr', { class: 'cl-batch__water' }, h('td', null, 'Water'), h('td', { class: 'cl-r' }, show(p.waterMl, 'oz'))));
+
+  const yieldText = !p.pourMl ? 'Nothing in the batch yet.'
+    : bs.mode === 'volume'
+      ? `Fills ${formatBatchVolume(p.totalMl, pref)}: ${p.servings} drink${p.servings === 1 ? '' : 's'}` + (p.leftoverMl >= 5 ? `, about ${formatBatchVolume(p.leftoverMl, pref)} left over.` : '.')
+      : `${p.servings} drinks: ${formatBatchVolume(p.totalMl, pref)} of batch.`;
+
+  return h('section', { class: 'fam-card cl-card', 'aria-labelledby': 'batch-h' },
+    h('div', { class: 'cl-row cl-row--between' }, h('h2', { id: 'batch-h', class: 'cl-h2' }, 'Batch plan'), modeSeg),
+    h('div', { class: 'cl-batch-size' }, sizeRow,
+      h('label', { class: 'cl-check', for: 'batch-water' }, waterCb, ' Water in the batch (pre-diluted)'),
+      bs.preDilute > 0 ? h('div', { class: 'cl-row' }, h('label', { for: 'batch-water-pct', class: 'cl-label' }, 'Water %'), waterPct,
+        h('span', { class: 'cl-muted' }, 'of the batched ingredients')) : null),
+    rows.length ? h('table', { class: 'cl-table' }, h('caption', { class: 'cl-label cl-left' }, 'In the batch'), h('tbody', null, rows)) : null,
+    h('p', null, h('b', null, yieldText)),
+    p.warnings.map((w) => h('p', { class: 'cl-warn' }, w)),
+    h('h3', { class: 'cl-label' }, 'Per drink'),
+    h('ol', { class: 'cl-steps' }, serviceSteps(p, d, pref).map((t) => h('li', null, t))),
+    h('p', { class: 'cl-hint' }, bs.preDilute > 0
+      ? 'The numbers above count the batch water plus the ice at service.'
+      : 'No water in the batch, so the drink comes out the same as made to order. Set each line to "In batch" or "At service" in the spec.'));
 }
 let batchOpen = false;
 
