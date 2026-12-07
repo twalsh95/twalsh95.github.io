@@ -1,5 +1,5 @@
 // Cocktail Lab engine + balance tests. Run from the repo root:
-//   node --test family/_dev/cocktail-lab/
+//   node --test family/cocktail-lab/dev/engine.test.mjs
 // No dependencies; uses Node's built-in test runner (Node 18+).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const app = join(here, '..', '..', 'cocktail-lab');
+const app = join(here, '..');
 const E = await import(pathToFileURL(join(app, 'js', 'engine.js')).href);
 const B = await import(pathToFileURL(join(app, 'js', 'balance.js')).href);
 const seed = JSON.parse(readFileSync(join(app, 'data', 'inventory.seed.json'), 'utf8'));

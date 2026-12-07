@@ -1,6 +1,6 @@
 # Cocktail Lab: dev notes
 
-The app lives in `family/cocktail-lab/`. This folder (`family/_dev/cocktail-lab/`) holds the notes and tests.
+The app lives in `family/cocktail-lab/`. The `dev/` folder inside it holds these notes and the tests (kept inside the app folder per family/README rule 1).
 The site deploys the whole repo (there is a `.nojekyll`), so this folder is technically reachable by URL,
 but nothing links to it and it holds nothing personal. The repo is public either way.
 
@@ -24,8 +24,8 @@ cocktail-lab/
   js/inventory.js            Inventory tab and editor
   js/settings.js             Settings tab: assumptions, display, backup, how tips work
   js/picker.js, radar.js, ui.js   Ingredient picker, SVG radar chart, DOM helpers
-_dev/cocktail-lab/
-  engine.test.mjs            Node tests for engine + balance + calibration
+  dev/DEV-NOTES.md           This file
+  dev/engine.test.mjs        Node tests for engine + balance + calibration (not cached by sw.js)
 ```
 
 ## Run the tests
@@ -33,7 +33,7 @@ _dev/cocktail-lab/
 From the repo root (Node 18 or newer; no install step):
 
 ```
-node --test family/_dev/cocktail-lab/engine.test.mjs
+node --test family/cocktail-lab/dev/engine.test.mjs
 ```
 
 ## Preview locally
@@ -113,7 +113,7 @@ shake, so treat ABV as an upper-end estimate.
 
 ## Storage keys
 
-All under `localStorage` with the prefix `family:cocktail-lab:` (see `js/store.js`). Every access is wrapped in
+Saved through `Family.store` (family/README rule 4), so keys are `family:cocktail-lab:<key>` (see `js/store.js`). Every access is wrapped in
 try/catch. Export/import in the app writes and reads a single JSON file with all of it.
 
 ## Calibration results (default dilution)
