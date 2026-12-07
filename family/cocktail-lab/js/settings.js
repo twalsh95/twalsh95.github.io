@@ -1,5 +1,6 @@
 /* Settings view: dilution assumptions and display options. */
-import { h, clear, field, toast } from './ui.js';
+import { h, clear, toast, downloadJson, pickJsonFile } from './ui.js';
+import * as store from './store.js';
 import { METHODS, ICE, DEFAULT_ASSUMPTIONS, mergeAssumptions, round } from './engine.js';
 import { BANDS, FAMILY_LABELS } from './balance.js';
 
@@ -63,7 +64,28 @@ export function mountSettings(root, app) {
         h('label', { class: 'cl-check', for: 'set-kcal' }, kcal, ' Show calories (alcohol 7 kcal/g, sugar 4 kcal/g)'),
         h('label', { class: 'cl-check', for: 'set-strict' }, strict, ' Zero-proof: strictly 0.0% (never suggest bitters or kombucha that contain alcohol)')),
       howItWorks(),
+      backup(),
       ...(app.settingsSections || []).map((fn) => fn()));
+  }
+
+  function backup() {
+    return h('section', { class: 'fam-card cl-card', 'aria-labelledby': 'bk-h' },
+      h('h2', { id: 'bk-h', class: 'cl-h2' }, 'Backup'),
+      h('p', { class: 'cl-muted' }, 'Everything (inventory, recipes, menus, prices, settings) lives only in this browser. Export a backup now and then, and to move to a new phone.'),
+      h('div', { class: 'cl-actions' },
+        h('button', { type: 'button', class: 'fam-btn fam-btn--outline', onclick: () => {
+          downloadJson('cocktail-lab-backup-' + new Date().toISOString().slice(0, 10) + '.json', store.exportAll());
+        } }, 'Export everything'),
+        h('button', { type: 'button', class: 'fam-btn fam-btn--outline', onclick: async () => {
+          try {
+            const data = await pickJsonFile();
+            if (!data) return;
+            if (!confirm('Restore this backup? It replaces your inventory, recipes, menus, prices and settings on this device.')) return;
+            const done = store.importAll(data);
+            toast('Restored: ' + done.join(', '));
+            setTimeout(() => location.reload(), 600);
+          } catch (e) { toast(e.message || 'Restore failed'); }
+        } }, 'Restore backup')));
   }
 
   function howItWorks() {

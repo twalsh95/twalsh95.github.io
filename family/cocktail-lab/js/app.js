@@ -4,6 +4,7 @@ import { indexInventory } from './engine.js';
 import { analyze } from './balance.js';
 import { mountBuilder, blankRecipe } from './builder.js';
 import { mountSettings } from './settings.js';
+import { mountInventory } from './inventory.js';
 import { h } from './ui.js';
 
 const VIEWS = ['build', 'recipes', 'inventory', 'settings'];
@@ -41,6 +42,9 @@ const app = {
     app.go('build');
     window.scrollTo(0, 0);
   },
+
+  saveRecipes() { store.save('recipes', app.state.recipes); store.save('menus', app.state.menus); app.emit('recipes'); },
+  saveCosts() { store.save('costs', app.state.costs); app.emit('costs'); },
 
   saveSettings() {
     store.save('settings', app.state.settings);
@@ -125,6 +129,7 @@ async function boot() {
   }
 
   mountBuilder(document.getElementById('view-build'), app);
+  mountInventory(document.getElementById('view-inventory'), app);
   mountSettings(document.getElementById('view-settings'), app);
 
   window.addEventListener('hashchange', route);

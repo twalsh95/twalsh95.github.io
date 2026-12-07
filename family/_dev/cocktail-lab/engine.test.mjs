@@ -4,13 +4,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const app = join(here, '..', '..', 'cocktail-lab');
-const E = await import(new URL('file:///' + join(app, 'js', 'engine.js').replace(/\\/g, '/')).href);
-const B = await import(new URL('file:///' + join(app, 'js', 'balance.js').replace(/\\/g, '/')).href);
+const E = await import(pathToFileURL(join(app, 'js', 'engine.js')).href);
+const B = await import(pathToFileURL(join(app, 'js', 'balance.js')).href);
 const seed = JSON.parse(readFileSync(join(app, 'data', 'inventory.seed.json'), 'utf8'));
 const classics = JSON.parse(readFileSync(join(app, 'data', 'classics.json'), 'utf8')).recipes;
 const inv = seed.ingredients;
@@ -231,4 +231,25 @@ test('seed schema', () => {
     assert.ok(!('price' in i) && !('cost' in i), 'no prices in the seed');
   }
   for (const r of classics) for (const l of r.lines) assert.ok(ids.has(l.ingredientId), `${r.name}: ${l.ingredientId}`);
+});
+
+const D = await import(pathToFileURL(join(app, 'js', 'data.js')).href);
+
+test('inventory import: normalise, clamp, merge by id', () => {
+  const bad = D.normalizeIngredient({ name: '  House Falernum ', abv: 150, sugarGPer100ml: -3, category: 'nope', flavor: { sweet: 9, spice: '3' }, tags: ['carbonated', 'x'] }, new Set());
+  assert.equal(bad.id, 'house_falernum');
+  assert.equal(bad.name, 'House Falernum');
+  assert.equal(bad.abv, 100);
+  assert.equal(bad.sugarGPer100ml, 0);
+  assert.equal(bad.category, 'other');
+  assert.equal(bad.flavor.sweet, 5);
+  assert.equal(bad.flavor.spice, 3);
+  assert.deepEqual(bad.tags, ['carbonated']);
+  assert.equal(D.normalizeIngredient({ abv: 40 }), null, 'no name, no item');
+  const r = D.mergeIngredients(inv.slice(0, 3), [{ ...inv[0], abv: 47 }, { name: 'New thing' }, {}]);
+  assert.equal(r.updated, 1); assert.equal(r.added, 1); assert.equal(r.skipped, 1);
+  assert.equal(r.list.find((i) => i.id === inv[0].id).abv, 47);
+  assert.equal(D.extractIngredients({ inventory: { ingredients: [1] } }).length, 1);
+  assert.equal(D.newSeedItems(inv.slice(0, 5), inv).length, inv.length - 5);
+  assert.equal(D.makeId('Lime juice', new Set(['lime_juice'])), 'lime_juice_2');
 });
