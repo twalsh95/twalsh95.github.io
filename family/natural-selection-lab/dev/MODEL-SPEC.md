@@ -219,7 +219,7 @@ each baby simply gets the color of one parent.
 | Body size | small / medium / large | Conflict | Large females lay more eggs (×1.25; small ×0.8) but need more food as caterpillars. |
 | Emergence time | early / mid / late | Conflict | When adults come out in spring. A late frost hurts early moths; a hot, dry summer hurts late caterpillars. |
 | Hearing | dull / average / keen | Steady | Many moths can hear bat calls. Keen hearing saves moths from bats but makes them stop and hide at every sound, cutting into mating time. |
-| Wing length | short / medium / long | Minor | Long-winged moths fly farther each night and meet more bats. |
+| Wing length | short / medium / long | Minor | Long-winged moths fly farther each night: they meet more bats, but in a dry summer they can reach fresh leaves to lay eggs on. *(Changed after the first draft: short wings were never worse anywhere, which broke the "no variant is best everywhere" rule.)* |
 
 **Effects table**
 
@@ -237,9 +237,9 @@ each baby simply gets the color of one parent.
 | Hearing | dull | + | 0 | 0 | −− | 0 |
 | | average | 0 | 0 | 0 | 0 | 0 |
 | | keen | − | 0 | 0 | ++ | 0 |
-| Wing length | short | 0 | 0 | 0 | + | 0 |
+| Wing length | short | 0 | 0 | 0 | + | − |
 | | medium | 0 | 0 | 0 | 0 | 0 |
-| | long | 0 | 0 | 0 | − | 0 |
+| | long | 0 | 0 | 0 | − | + |
 | **Harshness** | | — | 0 (color only) | −45 | −45 | −45 |
 
 Under soot, the Normal and Soot columns add together: pale ends up −25, speckled −12, dark +12.
