@@ -5,6 +5,12 @@ Nothing here is final. The **+/− tables** are the part that most needs a scien
 The exact numbers (how harsh each event is, how many babies) will be tuned in the next stage.
 If tuning changes any + or − symbol, I'll list the change for you to check.
 
+> **Revision 2 (after the first test run).** The 60-animal cap is gone. Populations now grow freely, and
+> crowding and very small numbers act as selection pressures (section 2). Numbers were retuned, and some +/− symbols changed;
+> they're all listed in **section 7a**. The per-scenario tables in section 3 are from the first draft. The live tables are in
+> teacher mode (`?teacher=1`), which reads them straight from the app's data, so that's the version to check.
+> Section 9 is a proposal for a separate game-like mode, for you to decide on before I build anything.
+
 **Where this file lives:** `family/natural-selection-lab/dev/`. The whole site is published as is,
 so once the branch is merged this file can be reached by its URL, and the repo is public anyway.
 Nothing in it is secret. It does show the effects tables, which students could find if they went looking.
@@ -49,8 +55,22 @@ Practices: constructing explanations (CER), using mathematical and computational
 - **Founding mix:** for each trait, students choose how common each variant is, in steps of 10%.
   Examples: "all thick", "mostly thick, some of each", "even mix", "half thin, half thick".
   This is where students decide **how much variation** to start with.
-- **Carrying capacity:** the habitat can support at most **60 individuals**. (The real populations are bigger;
-  the app says the model uses a small population so students can see each animal.)
+- **No population limit.** The population can grow as big as survival and births allow. Instead of a cap, there are
+  **thresholds**. Crossing one changes the conditions, the same way an event does:
+
+| Population (start of a generation) | Condition | What it does |
+|---|---|---|
+| fewer than 10 | **Too few** | finding a mate is hard: ×0.75 babies |
+| 10–80 | **Healthy size** | nothing extra |
+| 81–120 | **Crowded** | ×0.6 babies, plus the scenario's own crowding effects on traits (below) |
+| over 120 | **Overcrowded** | ×0.3 babies, everyone −5, and the crowding trait effects count **double** |
+
+  Each scenario has a **Crowded** column in its effects table. It only ever **harms** (for example, big bodies need more food
+  when food is short; voles with light or dark fur both do worse when crowding spreads disease). So crowding is real selection,
+  not just a number limit. Because births drop sharply, populations level off by themselves, usually around 80–150.
+- **Percentages are what matter.** A big population has more births, deaths and survivors than a small one.
+  The app shows percentages everywhere (survival rate, % of the population with each variant) so students compare fairly.
+  There's still a hidden safety limit of 800 to keep the page fast; normal play never comes close.
 
 ### Each generation, in order
 1. **Event check.** Any environmental event that starts this generation takes effect (see "Events").
@@ -65,8 +85,8 @@ Practices: constructing explanations (CER), using mathematical and computational
    in a random direction. This is the only way a variant that is missing from the population can reappear on its own.
 6. **Aging.** Adults that have reached the species' lifespan in the model die after breeding.
    (Moths: 1 generation. Lemmings, kangaroo rats, voles: 2. Finches: 4.)
-7. **Crowding.** If there are more than 60 individuals, the extra **newborns** don't survive. They're chosen **at random, not by
-   traits**, to show that crowding limits numbers but isn't the same as selection.
+7. **Crowding is checked at the start of each generation** (step 1), using the population size then, and it applies
+   as a condition during steps 2–3. See "No population limit" above.
 
 ### How the survival chance is figured
 Each scenario has a **normal survival chance** (for example 78%). Then:
@@ -85,10 +105,11 @@ Each scenario has a **normal survival chance** (for example 78%). Then:
 The "Normal" column in each table below is **always on**: it's the everyday cost or benefit of a variant.
 Event columns are added on top while the event lasts. The chance never goes below 2% or above 95%.
 
-**Worked example (finch, 1977 drought).** Normal chance 80. Drought harshness −65 → 15.
-A bird with a **deep** beak gets ++ in the drought (+25) but − in normal times (−12). A **large** body gets + (+12).
-Total 80 − 65 + 25 − 12 + 12 = **40% chance**. A shallow-beaked, small bird: 80 − 65 − 25 + 12 − 12 = below zero, so **2%**.
-An all-medium bird: **15%**.
+**Worked example (finch, 1977 drought).** Normal chance 80. Drought harshness −50 → 30.
+A bird with a **deep** beak gets +++ in the drought (+37) but − in normal times (−12). A **large** body gets + (+12).
+Total 80 − 50 + 37 − 12 + 12 = **68% chance**. A shallow-beaked bird: 80 − 50 − 37 + 12 = **5%**.
+An all-medium bird: 80 − 50 − 12 = **18%**. (The drought's beak effect is the strongest in the model on purpose:
+it's the real headline result, and the tutorial needs it to stand out from chance.)
 
 ### Extinction
 If fewer than 2 individuals survive a generation, the population can't reproduce. The run ends, and the
@@ -461,30 +482,37 @@ This mode isn't secret: anyone who adds `?teacher=1` to the address can open it.
 - Change the number of field-biologist actions (0–5) and turn the control-run requirement on or off.
 - Stores no student data.
 
-## 7. Balance check so far (prototype, 1,000 runs per scenario)
+## 7. Balance check (the app's own engine, 1,000 runs per scenario, revision 2)
 
-A rough prototype of these rules (not the app) was used to set the starting numbers. "Full" = the population survived every generation.
+Run with `node family/natural-selection-lab/dev/balance.cjs`. "Full" = the population survived every generation.
 
 | Strategy | Finch | Moth | Tundra | Desert | Marsh |
 |---|---|---|---|---|---|
-| Random student choices | 79% | 25% | 12% | 8% | 15% |
-| Random choices + random actions | 86% | 38% | 22% | 10% | 22% |
-| Even mix on every trait | 90% | 39% | 17% | 12% | 23% |
-| "Medium" on every trait | 98% | 6% | 30% | 7% | **58%** |
-| Best-on-average variant, all the same | 29% | 0% | 42% | **61%** | 53% |
-| Best-in-normal-times variant, all the same | 29% | 0% | 0% | 2% | 2% |
-| Reads the guide + acts on warnings | 98% | 47% | 68% | 16% | 37% |
-| Best found by computer search | 100% | 79% | 63% | 80% | 87% |
+| Random student choices | 89% | 51% | 18% | 23% | 27% |
+| Even mix on every trait | 99% | 69% | 26% | 30% | 38% |
+| "Medium" on every trait | 100% | 52% | 20% | 44% | 41% |
+| Best-on-average variant, all the same | 66% | 0% | 58% | 45% | 40% |
+| Reads the guide + acts on warnings | 100% | 71% | 78% | 64% | 64% |
 
-**What this shows already:**
-- No single simple rule wins everywhere. "All medium" fails in the moth, desert and tundra. "Best on average" fails in the moth and the finch tutorial.
-  "Best in normal times" fails everywhere, which is the core lesson.
-- The best populations found by computer search **mix some traits and specialize others**, differently in each scenario.
-- Acting on warnings with migrants helps a lot (tundra: from 17% to 68%).
+**What this shows:**
+- In every main scenario, the careful strategy beats every fixed rule. "Best on average" fails completely in the moth.
+- The finch tutorial is meant to be survivable (the real finches made it); its job is to show the drought shifting beak depth.
+- Every event now leaves a clear trait signal: in each event generation, the best variant of the key trait survives 25–55 points more
+  often than the worst. Before this revision, crowding stacked on top of events pushed everyone to the 2% floor, and the
+  "Look closer" panel would have said "mostly luck."
+- The moth is a little easier than the 20–45% target for random play; I left it because its events are the most realistic ones.
 
-**Still to fix in the next stage:** desert is too hard for most strategies, and "best on average" still does too well there.
-In the marsh, "all medium" does too well. Targets: random choices survive fully 20–45% of the time in the four main scenarios.
-Careful, matched choices plus well-timed actions survive 70%+. No fixed rule comes within 15 points of the best strategy in every scenario.
+### 7a. Changes since the first draft (please check the biology)
+
+| Scenario | Change | Why |
+|---|---|---|
+| All | New **Crowded** column (harm only): finch small body −; moth large body −; lemming low fat −, large litter −; kangaroo rat large body −, large hearing chambers −; vole light and dark fur −, large body − | crowding as selection, replacing the cap |
+| All | Babies per pair: finch 2, moth 4, others 3. Normal survival: finch 80, moth 70, tundra and marsh 74, desert 82 | slower recovery after events, so they matter |
+| Finch | Drought: harshness −50; beak −−− / − / +++ (was −− / 0 / ++); body size 0 / 0 / + (was − / 0 / +) | make the beak shift the clear lesson |
+| Moth | Harshness: frost −35, bats −25, hot summer −30 | events were near the 2% floor for everyone |
+| Tundra | All events −35. Deep cold: medium fur now −− (was −). Owl year: medium coat now −− (was −) | "all medium" was too safe |
+| Desert | Normal: dark fur and large hearing chambers no longer cost anything every generation. Heat wave adds fur: sandy +, dark −. Crowded: large hearing chambers − ("cost energy"). Rattlesnakes: medium hearing now − (was 0). Harshness: drought −30, heat −35, snakes −35, fire −30, cold −40 | a no-variation "specialist" population was winning 99% |
+| Marsh | Storm surge: medium swimming now −− (was −). Harshness: surge −30, hawks −35, salt −30, snow −15 | snowy winter killed nearly everyone, with no signal |
 
 ## 8. Questions for Mom
 
@@ -499,3 +527,34 @@ Careful, matched choices plus well-timed actions survive 70%+. No fixed rule com
    Do you have a template to match?
 7. **Extinction:** comfortable with populations dying out, framed as data to learn from?
 8. **Naming:** "generation" everywhere, but "year" for the finches. Is that clear enough?
+9. **Crowding effects (new):** do the Crowded columns in section 7a make sense? Is "Too few means fewer babies" OK to show without
+   getting into inbreeding?
+10. **Game mode (section 9):** worth building? If yes, which of the three action types?
+
+## 9. Proposal: a separate "Field Station" game mode (not built yet)
+
+**Why separate:** the lab has to stay a fair experiment: students change one thing, rerun the same seed and compare.
+More player control makes it more fun, but it also blurs what caused the result, and it risks the
+"the animals adapted because I helped them" idea. So the extra control would live in its own mode, clearly labeled as a game,
+and the lab report would only accept runs from Lab mode.
+
+**How it would play:**
+- Same scenarios, same engine, same events and warnings. Longer runs (30–40 generations), with events that repeat.
+- Each generation you earn **research points** (more when the population is a healthy size, none when it's crowded or too few).
+  You spend them on actions. Every action costs something or has a side effect, so there's no free win.
+- After each event, a short "what happened" card uses the same Look closer data.
+- Score: generations survived, plus a bonus for how much variation is left at the end (keeping variation is the skill).
+
+**Three kinds of actions** (each changes the **environment** or **who is in the population**, never an animal's traits):
+
+| Action | Example | Ties to | Risk |
+|---|---|---|---|
+| **Habitat management** | plant seed shrubs (drought hits less hard), build owl perches (raises the owl event), clear brush (fire hits less hard) | MS-LS2-4, LS4-4 | changes which variant is favored, sometimes in ways students don't expect |
+| **Gene flow** | bring in migrants (as now), or build a corridor that adds a few random migrants every generation | LS4-4 | migrants can carry variants that are bad right now |
+| **Captive breeding** | keep a small group safe for one generation and choose which pairs breed, then release them | **MS-LS4-5** (artificial selection) | breeding for one trait loses variation in others: a direct lesson |
+
+**Misconception guard:** every action card names what it changes ("this changes the habitat" / "this changes who is in the population")
+and the same rule appears as in Lab mode: *You can change the environment or who is in the population. The environment decides who survives.*
+
+**Size:** about a day of work on top of the current app. It reuses the engine; the new parts are the points, the action cards, and
+a habitat modifier in the survival formula (one extra column per action, like an event).

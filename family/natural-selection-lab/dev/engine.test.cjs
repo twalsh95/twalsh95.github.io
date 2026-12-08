@@ -82,21 +82,72 @@ test('mutation shifts only to a neighboring variant, at about the set rate', () 
   assert.ok(changed / total > 0.1 && changed / total < 0.3, `rate ${changed / total}`);
 });
 
-test('population never goes over carrying capacity after a generation', () => {
+test('no hard cap: populations rise above the crowding threshold, but crowding keeps them far below the safety limit', () => {
   for (const sc of SCENARIOS) {
+    let maxN = 0;
     for (let seed = 1; seed <= 30; seed++) {
-      const run = E.simulate(sc, even(sc), seed, [{ gen: 1, trait: 0, variant: 0 }]);
-      run.history.slice(1).forEach(h => { if (!h.migrants) assert.ok(h.n <= sc.K, `${sc.id} ${h.n}`); });
+      const run = E.simulate(sc, even(sc), seed);
+      run.history.forEach(h => { maxN = Math.max(maxN, h.n); });
     }
+    assert.ok(maxN > sc.crowd, `${sc.id} never got crowded (max ${maxN})`);
+    assert.ok(maxN < sc.cap * 0.5, `${sc.id} ran away to ${maxN}`);
   }
 });
 
-test('crowding removes newborns at random, not adults', () => {
+test('density thresholds: too few, healthy, crowded, overcrowded', () => {
   const sc = byId('tundra');
-  const run = E.createRun(sc, { mix: even(sc), seed: 8 });
-  E.step(run); E.step(run);
-  const h = run.history[2];
-  assert.ok(h.births >= 0 && h.crowded >= 0);
+  assert.equal(E.density(sc, sc.few - 1), 'few');
+  assert.equal(E.density(sc, sc.few), 'ok');
+  assert.equal(E.density(sc, sc.crowd), 'ok');
+  assert.equal(E.density(sc, sc.crowd + 1), 'crowded');
+  assert.equal(E.density(sc, Math.floor(sc.crowd * 1.5) + 1), 'over');
+  assert.deepEqual(E.densityConds(sc, sc.crowd * 2), ['crowded*2']);
+  // crowding lowers survival, and doubles its trait effects when overcrowded
+  const g = [1, 1, 1, 1, 2, 2]; // medium fat? no: high fat (0 in crowding), large litter (- in crowding)
+  const ok = E.survivalChance(sc, g, ['normal']), c1 = E.survivalChance(sc, g, ['normal', 'crowded']), c2 = E.survivalChance(sc, g, ['normal', 'crowded*2']);
+  assert.ok(ok > c1 && c1 > c2);
+  assert.equal(Math.round((ok - c1) * 1000), Math.round((-sc.crowdHarsh[0] + E.STEP) * 10));
+  // crowding and too-few change babies per pair
+  assert.equal(E.cond(sc, 'crowded').births, sc.crowdBirths[0]);
+  assert.equal(E.cond(sc, 'crowded*2').births, sc.crowdBirths[1]);
+  assert.equal(E.cond(sc, 'few').births, sc.fewBirths);
+});
+
+test('density is applied from the population at the start of each generation', () => {
+  const sc = byId('marsh');
+  const run = E.createRun(sc, { mix: even(sc), seed: 4 });
+  while (!run.over) {
+    const n = run.pop.length; E.step(run);
+    const h = run.history[run.history.length - 1];
+    assert.equal(h.before, n);
+    assert.equal(h.density, E.density(sc, n));
+    E.densityConds(sc, n).forEach(c => assert.ok(h.conds.includes(c)));
+  }
+});
+
+test('per-trait bookkeeping adds up every generation', () => {
+  for (const sc of SCENARIOS) {
+    const run = E.simulate(sc, even(sc), 12);
+    run.history.slice(1).forEach(h => {
+      h.bf.forEach((row, ti) => {
+        assert.equal(row[0] + row[1] + row[2], h.before);
+        assert.equal(h.sv[ti][0] + h.sv[ti][1] + h.sv[ti][2], h.survivors);
+        assert.equal(h.bc[ti][0] + h.bc[ti][1] + h.bc[ti][2], h.births);
+        for (let v = 0; v < 3; v++) assert.ok(h.sv[ti][v] <= row[v]);
+      });
+      if (!h.extinct) assert.equal(h.n, h.survivors - h.oldAge + h.births);
+    });
+  }
+});
+
+test('traitEffects finds the trait whose variants survived most differently', () => {
+  const sc = byId('finch');
+  const run = E.createRun(sc, { mix: even(sc), seed: 11 });
+  while (run.gen < 3) E.step(run);
+  const fx = E.traitEffects(run.history[3]);
+  const top = fx.slice().sort((a, b) => b.gap - a.gap)[0];
+  assert.equal(sc.traits[top.trait].id, 'beak');   // the 1977 drought
+  assert.equal(top.best, 2);                        // deep
 });
 
 test('extinction: fewer than 2 survivors ends the run', () => {
@@ -111,9 +162,9 @@ test('extinction: fewer than 2 survivors ends the run', () => {
 test('survival chance matches the worked example in MODEL-SPEC.md', () => {
   const sc = byId('finch');
   const p = (g, conds) => Math.round(E.survivalChance(sc, g, conds) * 100);
-  assert.equal(p([2, 2, 0, 0, 0], ['normal', 'drought']), 40);   // deep beak, large body
-  assert.equal(p([0, 0, 0, 0, 0], ['normal', 'drought']), 2);    // shallow, small: floor
-  assert.equal(p([1, 1, 1, 1, 1], ['normal', 'drought']), 15);   // all medium
+  assert.equal(p([2, 2, 0, 0, 0], ['normal', 'drought']), 68);   // deep beak, large body
+  assert.equal(p([0, 0, 0, 0, 0], ['normal', 'drought']), 5);    // shallow, small
+  assert.equal(p([1, 1, 1, 1, 1], ['normal', 'drought']), 18);   // all medium
   assert.equal(p([1, 1, 1, 1, 1], ['normal']), 80);
 });
 
@@ -122,9 +173,9 @@ test('events apply in their generations only; drought stops breeding', () => {
   const run = E.createRun(sc, { mix: even(sc), seed: 11 });
   while (!run.over && run.gen < 3) E.step(run);
   const h3 = run.history[3];
-  assert.deepEqual(h3.conds, ['normal', 'drought']);
+  assert.deepEqual(h3.conds.slice(0, 2), ['normal', 'drought']);
   assert.equal(h3.births, 0);
-  assert.deepEqual(run.history[2].conds, ['normal']);
+  assert.ok(!run.history[2].conds.includes('drought'));
 });
 
 test('warning cards appear before the event and never name numbers', () => {

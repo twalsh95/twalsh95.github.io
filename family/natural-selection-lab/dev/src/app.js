@@ -163,6 +163,13 @@
       s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + yy + '" y2="' + yy + '" stroke="var(--line)"/>';
       s += '<text x="' + (L - 4) + '" y="' + (yy + 3) + '" text-anchor="end">' + (o.pct ? Math.round(f * 100) + '%' : Math.round(o.yMax * f)) + '</text>';
     });
+    (o.marks || []).forEach(function (m) {
+      if (m.y > o.yMax) return;
+      var yy = y(m.y);
+      s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + yy + '" y2="' + yy + '" stroke="var(--ink-soft)" stroke-dasharray="4 3" opacity=".7"/>';
+      s += '<text x="' + (W - R - 2) + '" y="' + (yy - 3) + '" text-anchor="end" class="mark">' + esc(m.label) + '</text>';
+    });
+    if (o.sel != null) s += '<line x1="' + x(o.sel) + '" x2="' + x(o.sel) + '" y1="' + T + '" y2="' + (H - B) + '" stroke="var(--focus)" stroke-width="2"/>';
     var every = o.steps > 12 ? 5 : 2;
     for (var g = 0; g <= o.steps; g += every) s += '<text x="' + x(g) + '" y="' + (H - 6) + '" text-anchor="middle">' + esc(o.xLabel(g)) + '</text>';
     o.lines.forEach(function (ln) {
@@ -172,20 +179,23 @@
       var last = ln.vals.length - 1;
       if (last >= 0) s += ln.v == null ? '<circle class="cn" cx="' + x(last) + '" cy="' + y(ln.vals[last]) + '" r="3"/>' : shape(ln.v, x(last), y(ln.vals[last]), 4, cls);
     });
+    if (o.sel != null) for (var gg = 0; gg <= o.upTo; gg++) s += '<rect data-gen="' + gg + '" class="hit" x="' + (x(gg) - (W - L - R) / o.steps / 2) + '" y="' + T + '" width="' + ((W - L - R) / o.steps) + '" height="' + (H - T - B) + '" fill="transparent"><title>' + esc(o.xLabel(gg)) + '</title></rect>';
     if (o.extinctAt != null) s += '<text x="' + x(o.extinctAt) + '" y="' + (y(0) - 6) + '" text-anchor="middle" style="font-weight:700;fill:var(--danger)">✕ died out</text>';
     return s + '</svg>';
   }
   function bandsFor(r, s) { return r.events.map(function (e) { return { start: e.start, end: e.end, label: evDef(s, e.id).title }; }); }
-  function traitChart(r, s, ti, small) {
+  function traitChart(r, s, ti, small, sel) {
     var H = r.history, t = s.traits[ti];
     var lines = [0, 1, 2].map(function (v) { return { v: v, vals: H.map(function (hh) { return E.freqPct(hh, ti)[v]; }) }; });
     var now = E.freqPct(H[H.length - 1], ti);
     var desc = t.name + ' over time. Now: ' + t.variants.map(function (n, v) { return n + ' ' + pct(now[v]); }).join(', ') + '.';
-    return chartSVG({ lines: lines, steps: s.steps, yMax: 1, pct: true, bands: bandsFor(r, s), upTo: r.gen, xLabel: function (g) { return genShort(s, g); }, desc: desc, h: small ? 130 : 150 });
+    return chartSVG({ lines: lines, steps: s.steps, yMax: 1, pct: true, bands: bandsFor(r, s), upTo: r.gen, xLabel: function (g) { return genShort(s, g); }, desc: desc, h: small ? 130 : 170, sel: sel });
   }
-  function popChart(r, s) {
+  function popChart(r, s, sel) {
     var vals = r.history.map(function (hh) { return hh.extinct ? hh.survivors : hh.n; });
-    return chartSVG({ lines: [{ v: null, vals: vals }], steps: s.steps, yMax: Math.max(s.K + 10, Math.max.apply(null, vals)), bands: bandsFor(r, s), upTo: r.gen,
+    var top = Math.max(s.crowd * 1.25, Math.max.apply(null, vals) * 1.1);
+    var marks = [{ y: s.few, label: 'too few below' }, { y: s.crowd, label: 'crowded above' }, { y: s.crowd * 1.5, label: 'overcrowded above' }];
+    return chartSVG({ lines: [{ v: null, vals: vals }], steps: s.steps, yMax: Math.ceil(top / 10) * 10, bands: bandsFor(r, s), upTo: r.gen, marks: marks, sel: sel, h: 140,
       xLabel: function (g) { return genShort(s, g); }, extinctAt: r.extinct ? r.gen : null,
       desc: 'Population size over time. ' + (r.extinct ? 'It died out in ' + genLabel(s, r.gen) + '.' : 'Now ' + vals[vals.length - 1] + '.') });
   }
@@ -220,8 +230,13 @@
     rows.push(h('tr', null, h('th', { scope: 'row', colspan: '2' }, 'Harshness (everyone)'), condIds.map(function (c) {
       var cond = s.conditions[c], bits = [];
       if (c === 'normal') bits.push('Normal chance ' + s.base + '%');
+      else if (c === 'crowded') {
+        var hs = function (x) { return x ? '−' + Math.abs(x) + ', ' : ''; };
+        bits.push('Above ' + s.crowd + ': ' + hs(s.crowdHarsh[0]) + '×' + s.crowdBirths[0] + ' babies. Above ' + Math.round(s.crowd * 1.5) + ' (overcrowded): ' + hs(s.crowdHarsh[1]) + '×' + s.crowdBirths[1] + ' babies, trait effects doubled');
+      }
       else bits.push(cond.harsh ? '−' + Math.abs(cond.harsh) : 'none');
-      if (cond.births === 0) bits.push('no babies'); else if (cond.births != null && cond.births !== 1) bits.push('×' + cond.births + ' babies');
+      if (c === 'crowded') { /* births shown above */ }
+      else if (cond.births === 0) bits.push('no babies'); else if (cond.births != null && cond.births !== 1) bits.push('×' + cond.births + ' babies');
       return h('td', { class: 'small' }, bits.join(', '));
     })));
     return h('div', { class: 'tablewrap' }, h('table', null, h('caption', { class: 'sr-only' }, 'Trait effects: ' + s.title), h('thead', null, head), h('tbody', null, rows)),
@@ -431,39 +446,83 @@
   /* ---------- simulation view ---------- */
   var playTimer = null, follow = null;
   function stopPlay() { if (playTimer) { clearInterval(playTimer); playTimer = null; } }
+  var DENS = {
+    few: { label: 'Too few', tip: 'So few that finding a mate is hard, so fewer babies are born.' },
+    ok: { label: 'Healthy size', tip: 'Enough food and space for everyone.' },
+    crowded: { label: 'Crowded', tip: 'Food and space are running short. Fewer babies are born, and some traits matter more.' },
+    over: { label: 'Overcrowded', tip: 'Far too many. Many fewer babies are born, and crowding hits twice as hard.' }
+  };
+  function condName(s, cid) {
+    if (cid === 'few') return 'Too few';
+    if (cid === 'crowded*2') return 'Overcrowded';
+    return s.conditions[cid.split('*')[0]].name;
+  }
+  /* One plain-language paragraph about one generation. */
+  function explain(s, hh) {
+    if (hh.gen === 0) return 'Your ' + hh.n + ' founders are ready.' + (hh.migrants ? ' ' + hh.migrants + ' of them are migrants you brought in.' : '') + ' Press "Next ' + s.stepName.toLowerCase() + '" to see who survives.';
+    var other = hh.conds.filter(function (c) { return c !== 'normal'; }).map(function (c) { return condName(s, c); });
+    var t = genIn(s, hh.gen) + (other.length ? ' (' + other.join(', ') + ')' : ' (normal conditions)') + ': ' + hh.survivors + ' of ' + hh.before + ' survived, ' + pct(hh.survivors / hh.before) + '. ';
+    if (hh.extinct) return t + 'That is too few to have babies, so the population died out.';
+    var fx = E.traitEffects(hh).sort(function (a, b) { return b.gap - a.gap; })[0];
+    if (fx && fx.gap >= 0.15) {
+      var tr = s.traits[fx.trait];
+      t += tr.name + ' mattered most: ' + pct(fx.rates[fx.best]) + ' with ' + phr(tr, fx.best) + ' survived, but only ' + pct(fx.rates[fx.worst]) + ' with ' + phr(tr, fx.worst) + '. ';
+    } else t += 'No trait made a big difference this time. Who survived was mostly luck. ';
+    t += hh.births ? 'The survivors had ' + hh.births + ' babies. ' : 'No babies were born. ';
+    if (hh.oldAge) t += hh.oldAge + ' older ' + (hh.oldAge === 1 ? s.organism : s.organisms) + ' died of old age. ';
+    if (hh.migrants) t += hh.migrants + ' migrants arrived. ';
+    return t + 'Population now: ' + hh.n + '.';
+  }
 
   function viewSim() {
     var s = sc();
-    var showTrait = S.showTrait && S.showTrait[s.id] != null ? S.showTrait[s.id] : 0;
-    var statusEl = h('div', { class: 'status card' }), cardsEl = h('div', { class: 'cards', 'aria-live': 'polite' });
-    var summaryEl = h('p', { class: 'summary' }), iconsEl = h('div', { class: 'icons' }), legendEl = h('div'), followEl = h('div', { class: 'small', 'aria-live': 'polite' });
-    var chartsEl = h('div', { class: 'charts' }), popEl = h('div', { class: 'chart' });
-    var nextBtn = btn('Next ' + s.stepName.toLowerCase(), function () { stopPlay(); advance(); }, 'btn--primary');
+    S.showTrait = S.showTrait || {};
+    var showTrait = S.showTrait[s.id] || 0;
+    var pickGen = null; // null = follow the latest generation
+    var genEl = h('span', { class: 'simbar__gen' }), popEl2 = h('span'), actEl = h('span');
+    var cardsEl = h('div', { class: 'cards', 'aria-live': 'polite' }), summaryEl = h('p', { class: 'summary' });
+    var tabsEl = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Choose a trait' });
+    var traitEl = h('div', { class: 'chart chart--big', role: 'tabpanel' }), popEl = h('div', { class: 'chart' });
+    var expEl = h('section', { class: 'card explorer', 'aria-labelledby': 'exp-h' });
+    var iconsEl = h('div', { class: 'icons' }), legendEl = h('div'), followEl = h('div', { class: 'small', 'aria-live': 'polite' });
+    var tableEl = h('div');
+    var nextBtn = btn('Next ' + s.stepName.toLowerCase() + ' ▶', function () { stopPlay(); advance(); }, 'btn--primary');
     var playBtn = btn('Play', togglePlay);
-    var migBtn = btn('Bring in migrants…', openMigrants);
+    var migBtn = btn('Migrants…', openMigrants);
     var endBtn = btn('See results', function () { go('post'); }, 'btn--primary');
-    var traitSel = h('select', { id: 'show-trait', onchange: function (e) { S.showTrait = S.showTrait || {}; S.showTrait[s.id] = +e.target.value; showTrait = +e.target.value; save(); update(); } },
-      s.traits.map(function (t, i) { return h('option', { value: i, selected: i === showTrait }, t.name); }));
+
+    var tabs = s.traits.map(function (t, ti) {
+      return h('button', { type: 'button', role: 'tab', class: 'tab', id: 'tab-' + ti, onclick: function () { setTrait(ti); },
+        onkeydown: function (e) {
+          var d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+          if (d) { e.preventDefault(); var n = (ti + d + s.traits.length) % s.traits.length; setTrait(n); tabs[n].focus(); }
+        } }, t.name);
+    });
+    add(tabsEl, tabs);
+    function setTrait(ti) { showTrait = ti; S.showTrait[s.id] = ti; save(); update(); }
+    function setGen(g) { pickGen = g == null || g >= run.gen ? null : Math.max(0, g); update(); }
+    function onChartClick(e) { var t = e.target.closest && e.target.closest('[data-gen]'); if (t) setGen(+t.getAttribute('data-gen')); }
+    traitEl.addEventListener('click', onChartClick); popEl.addEventListener('click', onChartClick);
 
     add(main, [
-      steps('sim'),
-      h('h1', null, s.title),
+      h('h1', { class: 'sr-only' }, s.title),
+      h('div', { class: 'simbar' },
+        h('div', { class: 'simbar__stats' }, genEl, popEl2, actEl),
+        h('div', { class: 'simbar__btns' }, nextBtn, playBtn, migBtn, endBtn)),
       coach(s, 'sim'),
-      statusEl, cardsEl,
-      h('div', { class: 'split' },
-        h('section', { class: 'card', 'aria-labelledby': 'pop-h' },
-          h('h2', { id: 'pop-h' }, 'The population'),
-          h('div', { class: 'row' }, h('label', { for: 'show-trait' }, 'Show trait'), traitSel),
-          legendEl, iconsEl,
-          h('p', { class: 'small' }, 'Each shape is one ' + s.organism + '. A ring means it was born in an earlier ' + s.stepName.toLowerCase() + ' and survived. A dashed ring means it arrived as a migrant.'),
-          h('div', { class: 'row' }, btn('Follow one individual', function () { pickFollow(); update(); }, 'btn--small')), followEl),
-        h('section', { 'aria-labelledby': 'ch-h' },
-          h('h2', { id: 'ch-h' }, 'How common each variant is'),
-          h('p', { class: 'small' }, 'Shaded bands are events. Lines show the percent of the population with each variant.'),
-          chartsEl,
-          h('h3', { style: 'margin-top:1rem' }, 'Population size'), popEl,
-          h('details', { style: 'margin-top:.75rem' }, h('summary', { class: 'btn btn--quiet btn--small' }, 'Show the numbers as a table'), h('div', { id: 'data-table' })))),
-      h('div', { class: 'controls row' }, nextBtn, playBtn, migBtn, endBtn, summaryEl)
+      cardsEl,
+      summaryEl,
+      h('div', { class: 'simgrid' },
+        h('div', null,
+          tabsEl, traitEl,
+          h('h2', { class: 'h3' }, 'Population size'), popEl),
+        expEl),
+      h('details', { class: 'card' }, h('summary', null, h('strong', null, 'See every ' + s.organism)),
+        h('p', { class: 'small' }, 'Each shape is one ' + s.organism + ', showing the trait you picked above. A ring means it was born earlier and survived. A dashed ring means it just arrived as a migrant.'),
+        legendEl, iconsEl,
+        h('div', { class: 'row' }, btn('Follow one ' + s.organism, function () { pickFollow(); update(); }, 'btn--small')), followEl),
+      h('details', { class: 'card' }, h('summary', null, h('strong', null, 'Show all the numbers as a table')), tableEl),
+      h('p', { class: 'small' }, 'Seed ' + run.seed + (run.control ? ' · Control run (no actions)' : ''))
     ]);
 
     function pickFollow() {
@@ -474,34 +533,48 @@
     }
 
     function update() {
-      var H = run.history, last = H[H.length - 1];
-      // status
-      statusEl.innerHTML = '';
-      add(statusEl, [
-        h('span', null, h('b', null, genLabel(s, run.gen)), h('span', { class: 'small' }, run.gen ? ' of ' + (s.yearOffset ? s.yearOffset + s.steps : s.steps) : '')),
-        h('span', null, 'Population ', h('b', null, String(run.pop.length))),
-        h('span', null, run.control ? 'Control run (no actions)' : 'Actions left ', run.control ? null : h('b', null, (run.budget - run.actions.length) + ' of ' + run.budget)),
-        h('span', { class: 'small' }, 'Seed ' + run.seed)
-      ]);
-      // event cards
+      var H = run.history, last = H[H.length - 1], t = s.traits[showTrait];
+      var sel = pickGen == null ? run.gen : pickGen;
+      // top bar
+      var d = E.density(s, run.pop.length);
+      genEl.innerHTML = '';
+      add(genEl, [h('b', null, genLabel(s, run.gen)), h('span', { class: 'small' }, ' of ' + (s.yearOffset ? s.yearOffset + s.steps : s.steps))]);
+      popEl2.innerHTML = '';
+      add(popEl2, ['Population ', h('b', null, String(run.extinct ? 0 : run.pop.length)), ' ', run.extinct ? null : h('span', { class: 'badge badge--' + d, title: DENS[d].tip }, DENS[d].label)]);
+      actEl.innerHTML = '';
+      if (!run.control) add(actEl, ['Actions left ', h('b', null, (run.budget - run.actions.length) + '/' + run.budget)]);
+      // event cards (compact)
       cardsEl.innerHTML = '';
-      var cs = E.cards(run, run.gen);
       if (run.over) {
-        cs = [];
         add(cardsEl, h('div', { class: 'ev ' + (run.extinct ? 'ev--now' : 'ev--ended') }, h('h3', null, run.extinct ? 'The population died out' : 'The population made it!'),
-          h('p', null, run.extinct ? 'Too few ' + s.organisms + ' survived ' + genLabel(s, run.gen).replace('Generation', 'generation') + ' to have babies. It lasted ' + run.survived + ' of ' + s.steps + ' ' + s.stepPlural + '. See the results to find out why.'
+          h('p', null, run.extinct ? 'It lasted ' + run.survived + ' of ' + s.steps + ' ' + s.stepPlural + '. Look back through the ' + s.stepPlural + ' below, then see the results to find out why.'
             : 'It survived all ' + s.steps + ' ' + s.stepPlural + '. See the results to find out what changed.')));
+      } else {
+        E.cards(run, run.gen).forEach(function (c) {
+          var head = c.kind === 'warning' ? '⚠ ' + c.title + ' coming ' + (c.inGens === 1 ? 'next ' + s.stepName.toLowerCase() : 'in ' + c.inGens + ' ' + s.stepPlural)
+            : c.kind === 'now' ? 'Now: ' + c.title : c.title;
+          add(cardsEl, h('div', { class: 'ev ev--' + c.kind }, speakBtn(head + '. ' + c.text), h('p', null, h('strong', null, head + '. '), c.text)));
+        });
+        if (d !== 'ok' && run.pop.length) {
+          var txt = d === 'few' ? DENS.few.tip : (s.conditions.crowded.text + ' ' + DENS[d].tip);
+          add(cardsEl, h('div', { class: 'ev ev--dens' }, h('p', null, h('strong', null, DENS[d].label + ' (' + run.pop.length + '). '), txt)));
+        }
       }
-      cs.forEach(function (c) {
-        var head = c.kind === 'warning' ? '⚠ Coming ' + (c.inGens === 1 ? 'next ' + s.stepName.toLowerCase() : 'in ' + c.inGens + ' ' + s.stepPlural) + ': ' + c.title
-          : c.kind === 'now' ? 'Now: ' + c.title : c.title;
-        add(cardsEl, h('div', { class: 'ev ev--' + c.kind }, speakBtn(head + '. ' + c.text), h('h3', null, head), h('p', { style: 'margin:0' }, c.text)));
-      });
-      // summary of the last step
-      summaryEl.textContent = describe(last);
-      // icons
-      legendEl.innerHTML = ''; add(legendEl, legend(s.traits[showTrait]));
-      var cols = 12, cell = 26, n = run.pop.length, rows = Math.max(1, Math.ceil(n / cols)), svg = '';
+      summaryEl.textContent = explain(s, last);
+      // trait tabs + big chart
+      tabs.forEach(function (b, i) { b.setAttribute('aria-selected', i === showTrait ? 'true' : 'false'); b.tabIndex = i === showTrait ? 0 : -1; });
+      traitEl.setAttribute('aria-labelledby', 'tab-' + showTrait);
+      traitEl.innerHTML = '';
+      add(traitEl, [h('div', { class: 'row row--between' }, h('h2', { class: 'h3' }, 'How common each ' + (t.noun || t.name.toLowerCase()) + ' variant is'), legend(t)),
+        h('div', { html: traitChart(run, s, showTrait, false, sel) }),
+        stackBar(E.freqPct(H[sel], showTrait), t),
+        h('p', { class: 'small' }, 'Shaded bands are events. Click the chart to look at one ' + s.stepName.toLowerCase() + '.')]);
+      popEl.innerHTML = popChart(run, s, sel);
+      // explorer
+      renderExplorer(sel);
+      // individuals
+      legendEl.innerHTML = ''; add(legendEl, legend(t));
+      var n = run.pop.length, cols = n > 200 ? 25 : n > 100 ? 20 : n > 48 ? 16 : 12, cell = 26, rows = Math.max(1, Math.ceil(n / cols)), svg = '';
       var sorted = run.pop.slice().sort(function (a, b) { return a.g[showTrait] - b.g[showTrait] || a.id - b.id; });
       sorted.forEach(function (ind, i) {
         var cx = (i % cols) * cell + cell / 2, cy = Math.floor(i / cols) * cell + cell / 2, v = ind.g[showTrait];
@@ -511,47 +584,80 @@
         svg += shape(v, cx, cy, 6.5, 'c' + v);
       });
       var counts = last.counts[showTrait];
-      iconsEl.innerHTML = '<svg viewBox="0 0 ' + (cols * cell) + ' ' + (rows * cell) + '" role="img" aria-label="' + esc(n + ' individuals. ' + s.traits[showTrait].variants.map(function (vn, v) { return vn + ': ' + counts[v]; }).join(', ')) + '">' + svg + '</svg>';
-      // follow panel
+      iconsEl.innerHTML = '<svg viewBox="0 0 ' + (cols * cell) + ' ' + (rows * cell) + '" role="img" aria-label="' + esc(n + ' individuals. ' + t.variants.map(function (vn, v) { return vn + ': ' + counts[v]; }).join(', ')) + '">' + svg + '</svg>';
       followEl.innerHTML = '';
       if (follow && follow.scId === s.id) {
         var still = run.pop.filter(function (i) { return i.id === follow.id; })[0];
-        var traitsTxt = s.traits.map(function (t, ti) { return t.name.toLowerCase() + ': ' + t.variants[follow.g[ti]]; }).join(', ');
+        var traitsTxt = s.traits.map(function (tt, ti) { return tt.name.toLowerCase() + ': ' + tt.variants[follow.g[ti]]; }).join(', ');
         add(followEl, h('p', { class: 'callout', style: 'margin:.5rem 0 0' }, still
           ? 'Following #' + follow.id + ' (blue ring), age ' + still.age + '. Its traits: ' + traitsTxt + '. ' + (run.gen > follow.since ? 'Same as when you started following it. Individuals don\'t change their traits.' : '')
-          : '#' + follow.id + ' is no longer alive. Its traits stayed the same its whole life: ' + traitsTxt + '. Press "Follow one individual" to pick another.'));
+          : '#' + follow.id + ' is no longer alive. Its traits stayed the same its whole life: ' + traitsTxt + '.'));
       }
-      // charts
-      chartsEl.innerHTML = '';
-      s.traits.forEach(function (t, ti) {
-        add(chartsEl, h('div', { class: 'chart' }, h('h3', null, t.name), legend(t), h('div', { html: traitChart(run, s, ti, true) }), stackBar(E.freqPct(last, ti), t)));
-      });
-      popEl.innerHTML = popChart(run, s);
-      var dt = document.getElementById('data-table');
-      if (dt) { dt.innerHTML = ''; add(dt, dataTable(run, s, showTrait)); }
+      tableEl.innerHTML = ''; add(tableEl, dataTable(run, s, showTrait));
       // buttons
-      nextBtn.disabled = run.over; playBtn.disabled = run.over; endBtn.hidden = !run.over;
-      migBtn.disabled = !E.canAct(run); migBtn.hidden = run.control;
+      nextBtn.disabled = run.over; playBtn.disabled = run.over; endBtn.hidden = !run.over; nextBtn.hidden = run.over; playBtn.hidden = run.over;
+      migBtn.disabled = !E.canAct(run); migBtn.hidden = run.control || run.over;
       playBtn.textContent = playTimer ? 'Pause' : 'Play';
     }
 
-    function describe(hh) {
-      if (hh.gen === 0) return 'Your ' + s.founders + ' founders are ready.' + (hh.migrants ? ' ' + hh.migrants + ' migrants have joined.' : '') + ' Press "Next ' + s.stepName.toLowerCase() + '".';
-      if (hh.extinct) return 'Of ' + hh.before + ' ' + s.organisms + ', only ' + hh.survivors + ' survived. That is too few to have babies.';
-      var t = 'Of ' + hh.before + ' ' + s.organisms + ', ' + hh.survivors + ' survived. ';
-      t += hh.births ? 'They had ' + hh.births + ' babies' + (hh.crowded ? ' (' + hh.crowded + ' didn\'t survive because the habitat was full)' : '') + '. ' : 'No babies were born. ';
-      if (hh.migrants) t += hh.migrants + ' migrants arrived. ';
-      return t + 'Population now: ' + hh.n + '.';
+    function renderExplorer(g) {
+      var H = run.history, hh = H[g], t = s.traits[showTrait];
+      expEl.innerHTML = '';
+      var prev = btn('◀', function () { setGen(g - 1); }, 'btn--small', { 'aria-label': 'Previous ' + s.stepName.toLowerCase(), disabled: g === 0 });
+      var next = btn('▶', function () { setGen(g + 1); }, 'btn--small', { 'aria-label': 'Next ' + s.stepName.toLowerCase(), disabled: g >= run.gen });
+      add(expEl, h('div', { class: 'row row--between' },
+        h('h2', { id: 'exp-h', class: 'h3' }, 'Look closer: ' + genLabel(s, g)),
+        h('div', { class: 'row' }, prev, next, g < run.gen ? btn('Latest', function () { setGen(null); }, 'btn--small btn--quiet') : null)));
+      if (g === 0) {
+        add(expEl, [h('p', null, 'The ' + hh.n + ' founders you chose. Nothing has happened yet.'),
+          h('p', { class: 'small' }, t.name + ': ' + t.variants.map(function (vn, v) { return vn + ' ' + hh.counts[showTrait][v]; }).join(', ') + '.')]);
+        return;
+      }
+      var prevH = H[g - 1];
+      // conditions
+      add(expEl, h('div', { class: 'chips' }, hh.conds.map(function (c) {
+        return h('span', { class: 'chip' + (c === 'normal' ? '' : c === 'few' || c.indexOf('crowded') === 0 ? ' chip--dens' : ' chip--ev') }, condName(s, c));
+      })));
+      if (g < run.gen) add(expEl, h('p', { class: 'small' }, explain(s, hh)));
+      // which traits mattered
+      var fx = E.traitEffects(hh).sort(function (a, b) { return b.gap - a.gap; });
+      add(expEl, h('h3', { class: 'h4' }, 'Which traits mattered most?'));
+      add(expEl, h('ol', { class: 'ranks' }, fx.map(function (f) {
+        var tr = s.traits[f.trait], w = Math.round(f.gap * 100);
+        var why = f.best == null ? 'not enough to compare' : f.gap < 0.1 ? 'about the same for every variant' :
+          'best: ' + tr.variants[f.best] + ' ' + pct(f.rates[f.best]) + ' survived · worst: ' + tr.variants[f.worst] + ' ' + pct(f.rates[f.worst]);
+        return h('li', null, h('button', { type: 'button', class: 'rank' + (f.trait === showTrait ? ' rank--on' : ''), onclick: function () { setTrait(f.trait); },
+          'aria-label': tr.name + ': difference ' + w + ' points. ' + why },
+          h('span', { class: 'rank__name' }, tr.name), h('span', { class: 'rank__bar' }, h('span', { style: 'width:' + Math.min(100, w) + '%' })), h('span', { class: 'rank__why small' }, why)));
+      })));
+      add(expEl, h('p', { class: 'small' }, 'Each bar is the gap between the best and worst survival rate. A long bar means that trait helped decide who lived. Short bars can come from luck, especially in small groups. Click a trait to see its details.'));
+      // per-variant table for the chosen trait
+      var bf = hh.bf[showTrait], sv = hh.sv[showTrait], bc = hh.bc[showTrait];
+      var shareB = E.freqPct(prevH, showTrait), shareA = E.freqPct(hh, showTrait);
+      add(expEl, h('h3', { class: 'h4' }, t.name + ' in ' + genLabel(s, g).replace(/^G/, 'g')));
+      add(expEl, h('div', { class: 'tablewrap' }, h('table', { class: 'exptable' },
+        h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Variant'), h('th', { scope: 'col' }, '% of population before'), h('th', { scope: 'col' }, 'Survived'), h('th', { scope: 'col' }, 'Babies with it'), h('th', { scope: 'col' }, '% of population after'))),
+        h('tbody', null, t.variants.map(function (vn, v) {
+          var up = shareA[v] - shareB[v];
+          return h('tr', null,
+            h('th', { scope: 'row' }, h('span', { html: '<svg viewBox="0 0 16 16" class="dot" aria-hidden="true">' + shape(v, 8, 8, 5, 'c' + v) + '</svg>' }), vn),
+            h('td', null, pct(shareB[v])),
+            h('td', null, bf[v] ? h('span', null, h('b', null, pct(sv[v] / bf[v])), h('span', { class: 'small' }, ' (' + sv[v] + ' of ' + bf[v] + ')')) : '–'),
+            h('td', null, String(bc[v])),
+            h('td', null, h('b', null, pct(shareA[v])), Math.abs(up) >= 0.01 ? h('span', { class: 'small ' + (up > 0 ? 'up' : 'down') }, (up > 0 ? ' ▲' : ' ▼') + Math.round(Math.abs(up) * 100)) : null));
+        })))));
+      add(expEl, h('p', { class: 'small' }, 'Compare percentages, not counts: a big population has more of everything. A variant becomes more common when its ' + s.organisms + ' survive and have babies more often than the others.'));
     }
 
     function advance() {
       if (run.over) return false;
       var before = E.cards(run, run.gen).map(function (c) { return c.kind + c.id; }).join();
       E.step(run);
+      pickGen = null;
       var after = E.cards(run, run.gen);
       if (run.over && !run.saved) saveRun();
       save(); update();
-      announce(genLabel(s, run.gen) + '. ' + describe(run.history[run.history.length - 1]) + after.map(function (c) { return ' ' + c.title + ': ' + c.text; }).join(''));
+      announce(explain(s, run.history[run.history.length - 1]) + after.map(function (c) { return ' ' + c.title + ': ' + c.text; }).join(''));
       var hasNewWarning = after.some(function (c) { return c.kind === 'warning' && before.indexOf('warning' + c.id) < 0; });
       return !run.over && !hasNewWarning;
     }
@@ -563,7 +669,7 @@
     function openMigrants() {
       stopPlay();
       var dlg = h('dialog', { 'aria-labelledby': 'mig-h' });
-      var tSel = h('select', { id: 'mig-t' }, s.traits.map(function (t, i) { return h('option', { value: i }, t.name); }));
+      var tSel = h('select', { id: 'mig-t' }, s.traits.map(function (t, i) { return h('option', { value: i, selected: i === showTrait }, t.name); }));
       var vBox = h('div', { class: 'radios' });
       function fillV() {
         vBox.innerHTML = ''; var t = s.traits[+tSel.value];
@@ -572,7 +678,7 @@
       tSel.addEventListener('change', fillV); fillV();
       add(dlg, [
         h('h2', { id: 'mig-h' }, 'Bring in migrants'),
-        h('p', null, s.migrantGroup + ' ' + s.organisms + ' from a neighboring population will join yours. They all carry the variant you choose. Their other traits are random.'),
+        h('p', null, s.migrantGroup + ' ' + s.organisms + ' from a nearby population will join yours. They all have the variant you choose. Their other traits are random.'),
         h('p', { class: 'callout' }, 'You can change who is in the population. The environment decides who survives.'),
         h('label', { for: 'mig-t' }, 'Trait'), ' ', tSel, h('p', null), vBox,
         h('div', { class: 'row row--end', style: 'margin-top:1rem' },
@@ -593,11 +699,14 @@
     var t = s.traits[ti];
     return h('div', { class: 'tablewrap' }, h('table', null,
       h('caption', { class: 'small', style: 'text-align:left' }, t.name + ' by ' + s.stepName.toLowerCase()),
-      h('thead', null, h('tr', null, h('th', { scope: 'col' }, s.stepName), h('th', { scope: 'col' }, 'Population'), t.variants.map(function (v) { return h('th', { scope: 'col' }, v); }), h('th', { scope: 'col' }, 'Events'))),
+      h('thead', null, h('tr', null, h('th', { scope: 'col' }, s.stepName), h('th', { scope: 'col' }, 'Population'), h('th', { scope: 'col' }, 'Survived'), h('th', { scope: 'col' }, 'Babies'),
+        t.variants.map(function (v) { return h('th', { scope: 'col' }, v); }), h('th', { scope: 'col' }, 'Conditions'))),
       h('tbody', null, r.history.map(function (hh) {
         var f = E.freqPct(hh, ti);
-        return h('tr', null, h('th', { scope: 'row' }, genShort(s, hh.gen)), h('td', null, String(hh.extinct ? 0 : hh.n)), f.map(function (x) { return h('td', null, pct(x)); }),
-          h('td', null, hh.conds.filter(function (c) { return c !== 'normal'; }).map(function (c) { return s.conditions[c].name; }).join(', ')));
+        return h('tr', null, h('th', { scope: 'row' }, genShort(s, hh.gen)), h('td', null, String(hh.extinct ? 0 : hh.n)),
+          h('td', null, hh.gen ? pct(hh.survivors / hh.before) : '–'), h('td', null, hh.gen ? String(hh.births || 0) : '–'),
+          f.map(function (x) { return h('td', null, pct(x)); }),
+          h('td', null, hh.conds.filter(function (c) { return c !== 'normal'; }).map(function (c) { return condName(s, c); }).join(', ')));
       }))));
   }
 
@@ -613,6 +722,7 @@
     var s = sc(), A = E.analyze(run);
     var happened = run.events.filter(function (e) { return e.start <= run.gen; });
     var condIds = ['normal'].concat(happened.map(function (e) { return e.cond; }).filter(function (c, i, a) { return a.indexOf(c) === i; }));
+    if (run.history.some(function (hh) { return hh.conds.some(function (c) { return c.indexOf('crowded') === 0; }); })) condIds.push('crowded');
     var w = A.worst, wd = w ? evDef(s, w.id) : null;
     var order = A.hits.slice().sort(function (a, b) { return b.drop - a.drop; });
     add(main, [

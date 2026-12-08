@@ -5,7 +5,12 @@
    f: fertility multipliers per variant. births: multiplies babies per pair. harsh: points removed from everyone. */
 (function (root) {
   'use strict';
-  var COMMON = { founders: 40, K: 60, mutation: 0.01, migrantGroup: 6, actions: 3 };
+  // crowd: above this many the population is Crowded (above 1.5x: Overcrowded). few: below this, Too few.
+  // When Crowded / Overcrowded: crowdBirths multiplies babies per pair (less food per family) and crowdHarsh removes
+  // survival points from everyone. Crowding trait effects only harm (the 'favored' variant just suffers less).
+  // fewBirths: baby multiplier when Too few (harder to find a mate).
+  // cap: safety limit only, never reached in tuned runs.
+  var COMMON = { founders: 40, crowd: 80, few: 10, crowdHarsh: [0, -5], crowdBirths: [0.6, 0.3], fewBirths: 0.75, cap: 800, mutation: 0.01, migrantGroup: 6, actions: 3 };
   function S(o) { var r = {}; for (var k in COMMON) r[k] = COMMON[k]; for (var j in o) r[j] = o[j]; return r; }
 
   var SCENARIOS = [
@@ -27,7 +32,8 @@
       ],
       conditions: {
         normal: { name: 'Normal year', s: { beak: ['+', '0', '-'] } },
-        drought: { name: '1977 drought', harsh: -65, births: 0, s: { beak: ['--', '0', '++'], size: ['-', '0', '+'] } },
+        crowded: { name: 'Crowded', text: 'Too many finches for the seeds on the island. Birds fight over food, and bigger birds usually win.', s: { size: ['-', '0', '0'] } },
+        drought: { name: '1977 drought', harsh: -50, births: 0, s: { beak: ['---', '-', '+++'], size: ['0', '0', '+'] } },
         elnino: { name: '1983 El Niño', harsh: 0, births: 2, s: {} },
         smallseed: { name: 'Small-seed years', harsh: -40, s: { beak: ['+', '0', '--'], size: ['+', '0', '-'] } }
       },
@@ -48,7 +54,7 @@
       tips: {
         intro: 'This tutorial walks you through the lab. Read the Habitat Guide, then predict which traits will matter.',
         found: 'The real island had birds of every beak size, so the tutorial starts with an even mix. You can change it later.',
-        sim: 'Press "Next year" to move time forward. Watch the Beak depth chart when the drought hits.',
+        sim: 'Press "Next year" to move time forward. When the drought hits, pick Beak depth and use "Look closer" to see which beaks survived.',
         post: 'Now try a rerun with the same seed, but start with only shallow beaks. What changes?'
       }
     }),
@@ -71,10 +77,11 @@
       ],
       conditions: {
         normal: { name: 'Normal (lichen bark)', s: { color: ['+', '0', '--'], hearing: ['+', '0', '-'] }, f: { size: [0.8, 1, 1.25] } },
+        crowded: { name: 'Crowded', text: 'Too many caterpillars for the leaves. Big caterpillars need the most food and run out first.', s: { size: ['0', '0', '-'] } },
         soot: { name: 'Soot years', s: { color: ['---', '-', '+++'] } },
-        frost: { name: 'Late frost', harsh: -45, s: { emerge: ['--', '-', '++'], size: ['-', '0', '+'] } },
-        bats: { name: 'Bats arrive', harsh: -45, s: { hearing: ['--', '0', '++'], wing: ['+', '0', '-'] } },
-        heat: { name: 'Hot, dry summer', harsh: -45, s: { emerge: ['++', '-', '--'], size: ['+', '0', '-'], wing: ['-', '0', '+'] } }
+        frost: { name: 'Late frost', harsh: -35, s: { emerge: ['--', '-', '++'], size: ['-', '0', '+'] } },
+        bats: { name: 'Bats arrive', harsh: -25, s: { hearing: ['--', '0', '++'], wing: ['+', '0', '-'] } },
+        heat: { name: 'Hot, dry summer', harsh: -30, s: { emerge: ['++', '-', '--'], size: ['+', '0', '-'], wing: ['-', '0', '+'] } }
       },
       events: [
         { id: 'soot', cond: 'soot', window: [3, 4], duration: 12, warning: 2, title: 'Soot years',
@@ -100,7 +107,7 @@
     S({
       id: 'tundra', title: 'Tundra: Wild Winters', subtitle: 'Brown lemmings · Arctic tundra',
       organism: 'brown lemming', organisms: 'lemmings', place: 'the Arctic tundra',
-      stepName: 'Generation', stepPlural: 'generations', steps: 20, base: 78, brood: 3, maxAge: 2,
+      stepName: 'Generation', stepPlural: 'generations', steps: 20, base: 74, brood: 3, maxAge: 2,
       accuracy: 'An invented scenario using a real animal. Brown lemmings live in the Arctic tundra and spend winter under the snow. The traits are realistic, but the events and numbers are made up for the model.',
       intro: 'Brown lemmings are small rodents that live in tunnels under the snow all winter. Their coat is the same color all year. Winters on this tundra are getting wilder.',
       guide: ['Winters here are long and can get colder than usual.', 'Some springs warm up early and the snow vanishes fast; other years it lingers.', 'Sometimes winter rain freezes into ice over the plants.', 'Predators like snowy owls come and go.'],
@@ -115,10 +122,11 @@
       ],
       conditions: {
         normal: { name: 'Normal', s: { fur: ['0', '0', '-'], claws: ['0', '0', '-'], fat: ['+', '0', '-'] }, f: { litter: [0.7, 1, 1.3] } },
-        cold: { name: 'Deep cold', harsh: -50, s: { fur: ['--', '-', '++'], fat: ['--', '0', '++'], size: ['-', '0', '+'], litter: ['+', '0', '-'] } },
-        melt: { name: 'Early melt', harsh: -50, s: { coat: ['++', '-', '--'], fur: ['++', '0', '--'] } },
-        ice: { name: 'Ice crust', harsh: -50, s: { claws: ['--', '0', '++'], size: ['-', '0', '+'] } },
-        owls: { name: 'Snowy owl year', harsh: -50, s: { coat: ['--', '-', '++'], size: ['+', '0', '-'], fat: ['+', '0', '-'] } }
+        crowded: { name: 'Crowded', text: 'Lemmings have eaten the plants down. Mothers with big litters cannot feed them all, and animals with fat reserves last longer.', s: { fat: ['-', '0', '0'], litter: ['0', '0', '-'] } },
+        cold: { name: 'Deep cold', harsh: -35, s: { fur: ['--', '--', '++'], fat: ['--', '0', '++'], size: ['-', '0', '+'], litter: ['+', '0', '-'] } },
+        melt: { name: 'Early melt', harsh: -35, s: { coat: ['++', '-', '--'], fur: ['++', '0', '--'] } },
+        ice: { name: 'Ice crust', harsh: -35, s: { claws: ['--', '0', '++'], size: ['-', '0', '+'] } },
+        owls: { name: 'Snowy owl year', harsh: -35, s: { coat: ['--', '--', '++'], size: ['+', '0', '-'], fat: ['+', '0', '-'] } }
       },
       events: [
         { id: 'cold', cond: 'cold', window: [4, 6], duration: 2, warning: 2, title: 'Deep cold',
@@ -143,7 +151,7 @@
     S({
       id: 'desert', title: 'Desert: The Dry Years', subtitle: 'Kangaroo rats · Mojave Desert',
       organism: 'kangaroo rat', organisms: 'kangaroo rats', place: 'the Mojave Desert',
-      stepName: 'Generation', stepPlural: 'generations', steps: 20, base: 78, brood: 3, maxAge: 2,
+      stepName: 'Generation', stepPlural: 'generations', steps: 20, base: 82, brood: 3, maxAge: 2,
       accuracy: 'An invented scenario using a real animal. Kangaroo rats really can live without drinking water, really have enlarged hearing chambers in their skulls, and really leap away from rattlesnake strikes. The events and numbers are made up for the model.',
       intro: 'Kangaroo rats hop on long back legs and get almost all their water from the seeds they eat. They come out at night, when snakes and owls are hunting too.',
       guide: ['This desert gets very little rain, and some years get none.', 'Summer days can be dangerously hot, but winter nights can freeze.', 'Snakes and owls hunt at night.', 'Lightning sometimes starts fires that leave the ground black.'],
@@ -156,12 +164,13 @@
         { id: 'legs', name: 'Hind leg length', noun: 'hind legs', variants: ['short', 'medium', 'long'], note: 'Long legs leap away from snake strikes, but cost energy to build.' }
       ],
       conditions: {
-        normal: { name: 'Normal', s: { kidney: ['0', '0', '-'], fur: ['+', '0', '-'], legs: ['0', '0', '-'], hearing: ['0', '0', '-'] } },
-        drought: { name: 'Drought', harsh: -45, births: 0.5, s: { kidney: ['--', '-', '++'], size: ['+', '0', '-'] } },
-        heat: { name: 'Heat wave', harsh: -50, s: { size: ['++', '-', '--'] } },
-        snakes: { name: 'Rattlesnakes', harsh: -50, s: { legs: ['--', '0', '++'], hearing: ['--', '0', '++'] } },
-        fire: { name: 'Wildfire', harsh: -50, s: { fur: ['--', '-', '++'] } },
-        freeze: { name: 'Cold snap', harsh: -50, s: { size: ['--', '-', '++'] } }
+        normal: { name: 'Normal', s: { kidney: ['0', '0', '-'], legs: ['0', '0', '-'] } },
+        crowded: { name: 'Crowded', text: 'Too many kangaroo rats for the seed supply. Small bodies need less food. Big hearing chambers cost energy to build, and energy is short.', s: { size: ['0', '0', '-'], hearing: ['0', '0', '-'] } },
+        drought: { name: 'Drought', harsh: -30, births: 0.5, s: { kidney: ['--', '--', '++'], size: ['+', '0', '-'] } },
+        heat: { name: 'Heat wave', harsh: -35, s: { size: ['++', '-', '--'], fur: ['+', '0', '-'] } },
+        snakes: { name: 'Rattlesnakes', harsh: -35, s: { legs: ['--', '-', '++'], hearing: ['--', '-', '++'] } },
+        fire: { name: 'Wildfire', harsh: -30, s: { fur: ['--', '-', '++'] } },
+        freeze: { name: 'Cold snap', harsh: -40, s: { size: ['--', '-', '++'] } }
       },
       events: [
         { id: 'drought', cond: 'drought', window: [3, 5], duration: 2, warning: 2, title: 'Drought',
@@ -190,7 +199,7 @@
     S({
       id: 'marsh', title: 'Salt Marsh: Rising Tides', subtitle: 'Meadow voles · Narragansett Bay, Rhode Island',
       organism: 'meadow vole', organisms: 'voles', place: 'a salt marsh on Narragansett Bay',
-      stepName: 'Generation', stepPlural: 'generations', steps: 20, base: 78, brood: 3, maxAge: 2,
+      stepName: 'Generation', stepPlural: 'generations', steps: 20, base: 74, brood: 3, maxAge: 2,
       accuracy: 'An invented scenario using a real animal and a local place. Meadow voles live in Rhode Island salt marshes and swim well. The traits are realistic, but the events and numbers are made up for the model.',
       intro: 'Meadow voles are small rodents that run through tunnels in the marsh grass. Twice a day the tide comes in. Storms, hawks and saltwater all put pressure on the marsh.',
       guide: ['This salt marsh floods twice a day at high tide. Big storms can push the sea much higher.', 'Hawks hunt low over the grass.', 'Very high tides sometimes turn the freshwater pools salty.', 'Some winters bring deep snow.'],
@@ -204,10 +213,11 @@
       ],
       conditions: {
         normal: { name: 'Normal', s: { swim: ['0', '0', '-'], salt: ['0', '0', '-'], fur: ['-', '0', '0'] } },
-        surge: { name: 'Storm surge', harsh: -45, s: { swim: ['--', '-', '++'], climb: ['-', '0', '+'], size: ['-', '0', '+'] } },
-        hawks: { name: 'Hawks', harsh: -40, s: { fur: ['--', '++', '-'], climb: ['+', '0', '--'], size: ['+', '0', '-'] } },
-        salt: { name: 'Saltwater tides', harsh: -45, s: { salt: ['--', '-', '++'] } },
-        snow: { name: 'Snowy winter', harsh: -45, s: { fur: ['++', '--', '--'], size: ['--', '0', '+'] } }
+        crowded: { name: 'Crowded', text: 'Crowded voles spread disease and draw hawks to the marsh. Small, well-hidden voles do better.', s: { fur: ['-', '0', '-'], size: ['0', '0', '-'] } },
+        surge: { name: 'Storm surge', harsh: -30, s: { swim: ['--', '--', '++'], climb: ['-', '-', '+'], size: ['-', '0', '+'] } },
+        hawks: { name: 'Hawks', harsh: -35, s: { fur: ['--', '++', '-'], climb: ['+', '0', '--'], size: ['+', '0', '-'] } },
+        salt: { name: 'Saltwater tides', harsh: -30, s: { salt: ['--', '--', '++'] } },
+        snow: { name: 'Snowy winter', harsh: -15, s: { fur: ['++', '--', '--'], size: ['--', '-', '+'] } }
       },
       events: [
         { id: 'surge', cond: 'surge', window: [4, 6], duration: 1, warning: 1, title: 'Storm surge',
