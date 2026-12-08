@@ -166,6 +166,8 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
 
 .cite .row > span { display: flex; flex-direction: column; max-width: 100%; min-width: 0; }
 .cite select { max-width: 100%; }
+.toast { position: fixed; left: 50%; bottom: 5.5rem; transform: translateX(-50%); width: max-content; max-width: min(30rem, 92vw); background: var(--ink); color: var(--bg);
+  padding: .75rem 1rem; border-radius: 10px; box-shadow: 0 6px 24px rgb(0 0 0 / .25); z-index: 20; }
 </style>
 </head>
 <body>
@@ -209,6 +211,7 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
 
   <main id="main" class="wrap" tabindex="-1"></main>
   <div id="live" class="sr-only" aria-live="polite"></div>
+  <div id="toast" class="toast" role="status" hidden></div>
   <div id="print-out" aria-hidden="true"></div>
 
   <noscript><p class="wrap">This lab needs JavaScript turned on.</p></noscript>
@@ -749,14 +752,15 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
 
   /* ---------- URL options (none of these are secret) ---------- */
   var q = new URLSearchParams(location.search);
-  var TEACHER = q.get('teacher') === '1';
+  var HASH = (location.hash || '').slice(1); // plain #teacher / #gift also work where query strings are stripped
+  var TEACHER = q.get('teacher') === '1' || HASH === 'teacher';
   var LOCK = {
     s: SCN.some(function (s) { return s.id === q.get('s'); }) ? q.get('s') : null,
     seed: /^\d{1,9}$/.test(q.get('seed') || '') ? (+q.get('seed') || 1) : null,
     actions: /^[0-5]$/.test(q.get('actions') || '') ? +q.get('actions') : null,
     table: q.get('table') === '1' || TEACHER
   };
-  var GIFT = q.get('gift') === '1' || /\/family\//.test(document.referrer || '');
+  var GIFT = q.get('gift') === '1' || HASH === 'gift' || /\/family\//.test(document.referrer || '');
 
   /* ---------- storage (sessionStorage only; guarded for private modes and embeds) ---------- */
   function sGet(k) { try { return JSON.parse(sessionStorage.getItem(k)); } catch (e) { return null; } }
@@ -797,6 +801,20 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function pct(x) { return Math.round(x * 100) + '%'; }
   function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  var toastTimer = null;
+  function toast(msg) {
+    var t = document.getElementById('toast');
+    t.textContent = msg; t.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, 6000);
+  }
+  /* In-page yes/no dialog (alert and confirm are blocked in embeds and sandboxed frames). */
+  function ask(title, text, yesLabel, onYes) {
+    var dlg = h('dialog', { 'aria-labelledby': 'ask-h' }, h('h2', { id: 'ask-h' }, title), h('p', null, text),
+      h('div', { class: 'row row--end' }, btn('Cancel', function () { dlg.close(); }),
+        btn(yesLabel, function () { dlg.close(); onYes(); }, 'btn--danger')));
+    dlg.addEventListener('close', function () { dlg.remove(); });
+    document.body.appendChild(dlg); dlg.showModal();
+  }
   function announce(msg) { live.textContent = ''; setTimeout(function () { live.textContent = msg; }, 30); }
   function genLabel(s, g) {
     if (s.yearOffset) return g === 0 ? 'Start (' + (s.yearOffset) + ')' : String(s.yearOffset + g);
@@ -834,11 +852,12 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
   document.getElementById('pref-speak').addEventListener('change', function (e) { prefs.speak = e.target.checked; sSet(PREFS, prefs); applyPrefs(); });
   document.getElementById('pref-motion').addEventListener('change', function (e) { prefs.motion = e.target.checked; sSet(PREFS, prefs); applyPrefs(); });
   document.getElementById('clear-work').addEventListener('click', function () {
-    if (!confirm('Clear all of your predictions, runs and report answers from this tab? This can\'t be undone.')) return;
-    stopPlay(); sDel(KEY); S = fresh(); run = null; nameField = '';
     document.querySelector('.menu').open = false;
-    go(LOCK.s ? 'intro' : 'home', LOCK.s);
-    announce('Your work was cleared.');
+    ask('Clear my work?', 'This removes all of your predictions, runs and report answers from this tab. It can\'t be undone.', 'Clear my work', function () {
+      stopPlay(); sDel(KEY); S = fresh(); run = null; nameField = '';
+      go(LOCK.s ? 'intro' : 'home', LOCK.s);
+      toast('Your work was cleared.');
+    });
   });
   document.querySelectorAll('[data-go]').forEach(function (b) {
     b.addEventListener('click', function () { document.querySelector('.menu').open = false; go(b.getAttribute('data-go')); });
@@ -1517,10 +1536,11 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
     return { text: T.join('\n'), html: Hh.join('\n') };
   }
   function copyText(text, msg, html) {
-    function done() { announce(msg); alert(msg); }
+    function done() { toast(msg); }
     function fallback() {
       var ta = h('textarea', { style: 'position:fixed;left:-9999px' }); ta.value = text; document.body.appendChild(ta); ta.select();
-      try { document.execCommand('copy'); done(); } catch (e) { alert('Copying was blocked. Select the text and copy it yourself.'); }
+      var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      if (ok) done(); else showCopyBox(text);
       ta.remove();
     }
     if (html && window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
@@ -1528,10 +1548,20 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
     } else if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
     else fallback();
   }
+  /* Last resort when the clipboard is blocked: show the text so the student can copy it by hand. */
+  function showCopyBox(text) {
+    var ta = h('textarea', { readonly: true, style: 'min-height:14rem', 'aria-label': 'Report text' }); ta.value = text;
+    var dlg = h('dialog', { 'aria-labelledby': 'cb-h' }, h('h2', { id: 'cb-h' }, 'Copy your report'),
+      h('p', null, 'Copying was blocked here. Select all the text below (Ctrl+A), copy it (Ctrl+C), then paste it into your document.'), ta,
+      h('div', { class: 'row row--end', style: 'margin-top:.75rem' }, btn('Done', function () { dlg.close(); }, 'btn--primary')));
+    dlg.addEventListener('close', function () { dlg.remove(); });
+    document.body.appendChild(dlg); dlg.showModal(); ta.focus(); ta.select();
+  }
   function copyReport() { var r = buildReport(false); copyText(r.text, 'Report copied. Paste it into Google Docs or Classroom.', r.html); }
   function printReport() {
     var po = document.getElementById('print-out'); po.innerHTML = buildReport(true).html;
-    window.print();
+    try { window.print(); } catch (e) { /* blocked */ }
+    toast('If no print window opened, this page is inside another site that blocks printing. Use "Copy report" and paste it into a document instead.');
   }
 
   /* ---------- start ---------- */

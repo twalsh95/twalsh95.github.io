@@ -152,3 +152,5 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
 
 .cite .row > span { display: flex; flex-direction: column; max-width: 100%; min-width: 0; }
 .cite select { max-width: 100%; }
+.toast { position: fixed; left: 50%; bottom: 5.5rem; transform: translateX(-50%); width: max-content; max-width: min(30rem, 92vw); background: var(--ink); color: var(--bg);
+  padding: .75rem 1rem; border-radius: 10px; box-shadow: 0 6px 24px rgb(0 0 0 / .25); z-index: 20; }
