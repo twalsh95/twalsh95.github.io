@@ -13,7 +13,8 @@
     s: SCN.some(function (s) { return s.id === q.get('s'); }) ? q.get('s') : null,
     seed: /^\d{1,9}$/.test(q.get('seed') || '') ? (+q.get('seed') || 1) : null,
     actions: /^[0-5]$/.test(q.get('actions') || '') ? +q.get('actions') : null,
-    table: q.get('table') === '1' || TEACHER
+    table: q.get('table') === '1' || TEACHER,
+    nogame: q.get('game') === '0'
   };
   var GIFT = q.get('gift') === '1' || HASH === 'gift' || /\/family\//.test(document.referrer || '');
 
@@ -25,10 +26,20 @@
   function fresh() { return { view: 'home', scId: null, predictions: {}, setup: {}, runs: [], report: { answers: {}, include: {}, cites: [] }, live: null, nextRun: 1 }; }
   var S = sGet(KEY) || fresh();
   var prefs = sGet(PREFS) || { scale: 0, speak: false, motion: false };
-  var run = null; // the live engine run
-  if (S.live) { var sc0 = scById(S.live.scenarioId); if (sc0) run = E.attach(S.live, sc0); else S.live = null; }
+  /* Lab mode and Field Station (game) mode each keep their own live run; `run` is the one on screen. */
+  function load(r) { var s0 = r && scById(r.scenarioId); if (!s0) return null; E.attach(r, s0); if (!r.steps) r.steps = s0.steps; return r; }
+  var labRun = load(S.live), gameRun = load(S.liveGame);
+  var run = S.mode === 'game' ? gameRun : labRun;
+  function setMode(m) {
+    if (m === S.mode) return;
+    if (S.mode === 'game') gameRun = run; else labRun = run;
+    S.mode = m; run = m === 'game' ? gameRun : labRun;
+  }
   var nameField = ''; // the report name is never stored
-  function save() { if (run) S.live = run; sSet(KEY, S); }
+  function save() {
+    if (S.mode === 'game') gameRun = run; else labRun = run;
+    S.live = labRun; S.liveGame = gameRun; sSet(KEY, S);
+  }
 
   function scById(id) { for (var i = 0; i < SCN.length; i++) if (SCN[i].id === id) return SCN[i]; return null; }
   function sc() { return scById(S.scId); }
@@ -109,7 +120,7 @@
   document.getElementById('clear-work').addEventListener('click', function () {
     document.querySelector('.menu').open = false;
     ask('Clear my work?', 'This removes all of your predictions, runs and report answers from this tab. It can\'t be undone.', 'Clear my work', function () {
-      stopPlay(); sDel(KEY); S = fresh(); run = null; nameField = '';
+      stopPlay(); sDel(KEY); S = fresh(); run = labRun = gameRun = null; nameField = '';
       go(LOCK.s ? 'intro' : 'home', LOCK.s);
       toast('Your work was cleared.');
     });
@@ -152,11 +163,13 @@
     var x = function (g) { return L + (W - L - R) * g / o.steps; };
     var y = function (v) { return T + (H - T - B) * (1 - v / o.yMax); };
     var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(o.desc) + '"><defs><pattern id="' + id + '" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="var(--band)" stroke-width="2" opacity=".35"/></pattern></defs>';
+    var labelEnd = -1;
     (o.bands || []).forEach(function (b) {
       if (b.start > o.upTo) return;
       var x0 = x(Math.max(0, b.start - 0.5)), x1 = x(Math.min(o.steps, Math.min(b.end, o.upTo) + 0.5));
       s += '<rect x="' + x0 + '" y="' + T + '" width="' + Math.max(2, x1 - x0) + '" height="' + (H - T - B) + '" fill="url(#' + id + ')"/>';
-      s += '<text x="' + (x0 + 2) + '" y="' + (T - 4) + '">' + esc(b.label) + '</text>';
+      if (x0 + 2 > labelEnd) { s += '<text x="' + (x0 + 2) + '" y="' + (T - 4) + '">' + esc(b.label) + '</text>'; labelEnd = x0 + 2 + b.label.length * 5.2 + 4; }
+      s += '<rect x="' + x0 + '" y="' + T + '" width="' + Math.max(2, x1 - x0) + '" height="' + (H - T - B) + '" fill="transparent"><title>' + esc(b.label) + '</title></rect>';
     });
     [0, 0.5, 1].forEach(function (f) {
       var yy = y(o.yMax * f);
@@ -189,13 +202,13 @@
     var lines = [0, 1, 2].map(function (v) { return { v: v, vals: H.map(function (hh) { return E.freqPct(hh, ti)[v]; }) }; });
     var now = E.freqPct(H[H.length - 1], ti);
     var desc = t.name + ' over time. Now: ' + t.variants.map(function (n, v) { return n + ' ' + pct(now[v]); }).join(', ') + '.';
-    return chartSVG({ lines: lines, steps: s.steps, yMax: 1, pct: true, bands: bandsFor(r, s), upTo: r.gen, xLabel: function (g) { return genShort(s, g); }, desc: desc, h: small ? 130 : 170, sel: sel });
+    return chartSVG({ lines: lines, steps: r.steps || s.steps, yMax: 1, pct: true, bands: bandsFor(r, s), upTo: r.gen, xLabel: function (g) { return genShort(s, g); }, desc: desc, h: small ? 130 : 170, sel: sel });
   }
   function popChart(r, s, sel) {
     var vals = r.history.map(function (hh) { return hh.extinct ? hh.survivors : hh.n; });
     var top = Math.max(s.crowd * 1.25, Math.max.apply(null, vals) * 1.1);
     var marks = [{ y: s.few, label: 'too few below' }, { y: s.crowd, label: 'crowded above' }, { y: s.crowd * 1.5, label: 'overcrowded above' }];
-    return chartSVG({ lines: [{ v: null, vals: vals }], steps: s.steps, yMax: Math.ceil(top / 10) * 10, bands: bandsFor(r, s), upTo: r.gen, marks: marks, sel: sel, h: 140,
+    return chartSVG({ lines: [{ v: null, vals: vals }], steps: r.steps || s.steps, yMax: Math.ceil(top / 10) * 10, bands: bandsFor(r, s), upTo: r.gen, marks: marks, sel: sel, h: 140,
       xLabel: function (g) { return genShort(s, g); }, extinctAt: r.extinct ? r.gen : null,
       desc: 'Population size over time. ' + (r.extinct ? 'It died out in ' + genLabel(s, r.gen) + '.' : 'Now ' + vals[vals.length - 1] + '.') });
   }
@@ -246,13 +259,16 @@
   /* ---------- navigation ---------- */
   var FLOW = ['intro', 'predict', 'found', 'sim', 'post'];
   var FLOWNAME = { intro: 'Meet', predict: 'Predict', found: 'Found', sim: 'Simulate', post: 'Results' };
+  var GAMEVIEWS = ['gamestart', 'gamepost'];
   function go(view, scId) {
     stopPlay();
+    if (GAMEVIEWS.indexOf(view) >= 0) setMode('game'); else if (view !== 'sim') setMode('lab');
     if (scId) S.scId = scId;
     if (LOCK.s && view !== 'report' && view !== 'teacher') S.scId = LOCK.s;
     if (FLOW.indexOf(view) >= 0 && !sc()) view = 'home';
     if (view === 'home' && LOCK.s && !TEACHER) view = 'intro';
-    if ((view === 'sim' || view === 'post') && (!run || run.scenarioId !== S.scId)) view = 'found';
+    if ((view === 'sim' || view === 'post' || view === 'gamepost') && (!run || run.scenarioId !== S.scId)) view = S.mode === 'game' ? 'gamestart' : 'found';
+    if (view === 'gamestart' && (LOCK.nogame || !sc())) { setMode('lab'); view = 'home'; }
     S.view = view; save(); render();
     window.scrollTo(0, 0);
     var hd = main.querySelector('h1, h2'); if (hd) { hd.setAttribute('tabindex', '-1'); hd.focus({ preventScroll: true }); }
@@ -265,7 +281,7 @@
     main.innerHTML = '';
     var v = S.view;
     if (v === 'teacher' && !TEACHER) v = 'home';
-    var views = { home: viewHome, teacher: viewTeacher, intro: viewIntro, predict: viewPredict, found: viewFound, sim: viewSim, post: viewPost, report: viewReport };
+    var views = { home: viewHome, teacher: viewTeacher, intro: viewIntro, predict: viewPredict, found: viewFound, sim: viewSim, post: viewPost, report: viewReport, gamestart: viewGameStart, gamepost: viewGamePost };
     (views[v] || viewHome)();
   }
 
@@ -291,8 +307,16 @@
           s.tutorial ? h('span', null, ' ', h('span', { class: 'badge' }, 'Start here')) : null,
           done ? h('span', { class: 'small', style: 'display:block' }, done + (done === 1 ? ' run' : ' runs') + ' so far') : null)], function () { go('intro', s.id); }, 'scen');
       })),
-      S.runs.length ? h('p', { style: 'margin-top:1rem' }, btn('Go to my lab report', function () { go('report'); }, 'btn--primary')) : null
+      S.runs.length ? h('p', { style: 'margin-top:1rem' }, btn('Go to my lab report', function () { go('report'); }, 'btn--primary')) : null,
+      LOCK.nogame ? null : gameCard(list)
     ]);
+  }
+  function gameCard(list) {
+    return h('section', { class: 'card gamecard', 'aria-labelledby': 'gc-h' },
+      h('h2', { id: 'gc-h' }, 'Field Station: the game'),
+      h('p', null, 'Run a field station and try to keep a population going through ' + (list.length > 1 ? 'longer runs, where the events come round again' : 'a longer run, where the events come round again') +
+        '. Earn research points and spend them on the habitat, on migrants, or on captive breeding. Game runs don\'t go into your lab report.'),
+      h('div', { class: 'row' }, list.map(function (s) { return btn('Play: ' + s.title, function () { go('gamestart', s.id); }, 'btn--small'); })));
   }
 
   function viewTeacher() {
@@ -301,7 +325,7 @@
     var linkOut = h('input', { type: 'text', readonly: true, style: 'width:100%', 'aria-label': 'Student link' });
     function link() {
       var base = location.href.split('?')[0].split('#')[0];
-      return base + '?s=' + st.s + '&seed=' + st.seed + '&actions=' + st.actions + (st.table ? '&table=1' : '');
+      return base + '?s=' + st.s + '&seed=' + st.seed + '&actions=' + st.actions + (st.table ? '&table=1' : '') + (st.nogame ? '&game=0' : '');
     }
     function refresh() { save(); render(); }
     var sched = E.schedule(s, st.seed).slice().sort(function (a, b) { return a.start - b.start; });
@@ -319,6 +343,7 @@
         h('label', { for: 't-a' }, 'Field biologist actions per run'), ' ',
         h('select', { id: 't-a', onchange: function (e) { st.actions = +e.target.value; refresh(); } }, [0, 1, 2, 3, 4, 5].map(function (n) { return h('option', { value: n, selected: n === st.actions }, String(n)); })),
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: st.table, onchange: function (e) { st.table = e.target.checked; refresh(); } }), 'Show students the effects table before they start'),
+        h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !st.nogame, onchange: function (e) { st.nogame = !e.target.checked; refresh(); } }), 'Let students play the Field Station game after the lab'),
         h('p', { style: 'margin-top:.5rem' }, h('strong', null, 'Student link')), linkOut,
         h('div', { class: 'row', style: 'margin-top:.5rem' },
           btn('Copy link', function () { copyText(link(), 'Link copied.'); }, 'btn--primary'),
@@ -403,9 +428,8 @@
   }
   function budget(s) { return LOCK.actions != null ? LOCK.actions : s.actions; }
 
-  function viewFound() {
-    var s = sc(), st = setupFor(s);
-    var rows = s.traits.map(function (t) {
+  function mixRows(s, st) {
+    return s.traits.map(function (t) {
       var bar = h('div');
       function upd() { bar.innerHTML = ''; var w = st.mix[t.id], tot = w[0] + w[1] + w[2]; add(bar, stackBar(w.map(function (x) { return x / tot; }), t)); }
       var sel = h('select', { id: 'm-' + t.id, onchange: function (e) { st.mix[t.id] = e.target.value.split(',').map(Number); save(); upd(); } },
@@ -413,6 +437,10 @@
       upd();
       return h('div', { class: 'mixrow' }, h('label', { for: 'm-' + t.id }, t.name), sel, bar);
     });
+  }
+  function viewFound() {
+    var s = sc(), st = setupFor(s);
+    var rows = mixRows(s, st);
     var b = budget(s);
     add(main, [
       steps('found'), h('h1', null, 'Found your population'),
@@ -452,9 +480,11 @@
     crowded: { label: 'Crowded', tip: 'Food and space are running short. Fewer babies are born, and some traits matter more.' },
     over: { label: 'Overcrowded', tip: 'Far too many. Many fewer babies are born, and crowding hits twice as hard.' }
   };
+  function habById(s, id) { var l = (s.game && s.game.habitat) || []; for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
   function condName(s, cid) {
     if (cid === 'few') return 'Too few';
     if (cid === 'crowded*2') return 'Overcrowded';
+    if (cid.slice(0, 4) === 'hab:') { var hd = habById(s, cid.slice(4)); return hd ? hd.name : cid; }
     return s.conditions[cid.split('*')[0]].name;
   }
   /* One plain-language paragraph about one generation. */
@@ -462,6 +492,7 @@
     if (hh.gen === 0) return 'Your ' + hh.n + ' founders are ready.' + (hh.migrants ? ' ' + hh.migrants + ' of them are migrants you brought in.' : '') + ' Press "Next ' + s.stepName.toLowerCase() + '" to see who survives.';
     var other = hh.conds.filter(function (c) { return c !== 'normal'; }).map(function (c) { return condName(s, c); });
     var t = genIn(s, hh.gen) + (other.length ? ' (' + other.join(', ') + ')' : ' (normal conditions)') + ': ' + hh.survivors + ' of ' + hh.before + ' survived, ' + pct(hh.survivors / hh.before) + '. ';
+    if (hh.captive) t += hh.captive + ' of them were kept safe for captive breeding. ';
     if (hh.extinct) return t + 'That is too few to have babies, so the population died out.';
     var fx = E.traitEffects(hh).sort(function (a, b) { return b.gap - a.gap; })[0];
     if (fx && fx.gap >= 0.15) {
@@ -488,8 +519,10 @@
     var tableEl = h('div');
     var nextBtn = btn('Next ' + s.stepName.toLowerCase() + ' ▶', function () { stopPlay(); advance(); }, 'btn--primary');
     var playBtn = btn('Play', togglePlay);
-    var migBtn = btn('Migrants…', openMigrants);
-    var endBtn = btn('See results', function () { go('post'); }, 'btn--primary');
+    var GM = !!run.game;
+    var migBtn = GM ? btn('Spend points…', openActions) : btn('Migrants…', openMigrants);
+    var endBtn = btn('See results', function () { go(GM ? 'gamepost' : 'post'); }, 'btn--primary');
+    var activeEl = h('div', { class: 'chips', 'aria-live': 'polite' });
 
     var tabs = s.traits.map(function (t, ti) {
       return h('button', { type: 'button', role: 'tab', class: 'tab', id: 'tab-' + ti, onclick: function () { setTrait(ti); },
@@ -505,11 +538,13 @@
     traitEl.addEventListener('click', onChartClick); popEl.addEventListener('click', onChartClick);
 
     add(main, [
-      h('h1', { class: 'sr-only' }, s.title),
+      h('h1', { class: 'sr-only' }, (GM ? 'Field Station: ' : '') + s.title),
+      GM ? h('p', { class: 'gamebanner' }, h('strong', null, 'Field Station (game). '), 'Earn points each ' + s.stepName.toLowerCase() + ' and spend them to help your population. This run won\'t go into your lab report.') : null,
       h('div', { class: 'simbar' },
         h('div', { class: 'simbar__stats' }, genEl, popEl2, actEl),
         h('div', { class: 'simbar__btns' }, nextBtn, playBtn, migBtn, endBtn)),
-      coach(s, 'sim'),
+      GM ? null : coach(s, 'sim'),
+      activeEl,
       cardsEl,
       summaryEl,
       h('div', { class: 'simgrid' },
@@ -538,17 +573,20 @@
       // top bar
       var d = E.density(s, run.pop.length);
       genEl.innerHTML = '';
-      add(genEl, [h('b', null, genLabel(s, run.gen)), h('span', { class: 'small' }, ' of ' + (s.yearOffset ? s.yearOffset + s.steps : s.steps))]);
+      add(genEl, [h('b', null, genLabel(s, run.gen)), h('span', { class: 'small' }, ' of ' + (s.yearOffset ? s.yearOffset + run.steps : run.steps))]);
       popEl2.innerHTML = '';
       add(popEl2, ['Population ', h('b', null, String(run.extinct ? 0 : run.pop.length)), ' ', run.extinct ? null : h('span', { class: 'badge badge--' + d, title: DENS[d].tip }, DENS[d].label)]);
       actEl.innerHTML = '';
-      if (!run.control) add(actEl, ['Actions left ', h('b', null, (run.budget - run.actions.length) + '/' + run.budget)]);
+      if (GM) add(actEl, ['Points ', h('b', null, String(run.game.points))]);
+      else if (!run.control) add(actEl, ['Actions left ', h('b', null, (run.budget - run.actions.length) + '/' + run.budget)]);
+      activeEl.innerHTML = '';
+      if (GM && !run.over) add(activeEl, activeEffects());
       // event cards (compact)
       cardsEl.innerHTML = '';
       if (run.over) {
         add(cardsEl, h('div', { class: 'ev ' + (run.extinct ? 'ev--now' : 'ev--ended') }, h('h3', null, run.extinct ? 'The population died out' : 'The population made it!'),
-          h('p', null, run.extinct ? 'It lasted ' + run.survived + ' of ' + s.steps + ' ' + s.stepPlural + '. Look back through the ' + s.stepPlural + ' below, then see the results to find out why.'
-            : 'It survived all ' + s.steps + ' ' + s.stepPlural + '. See the results to find out what changed.')));
+          h('p', null, run.extinct ? 'It lasted ' + run.survived + ' of ' + run.steps + ' ' + s.stepPlural + '. Look back through the ' + s.stepPlural + ' below, then see the results to find out why.'
+            : 'It survived all ' + run.steps + ' ' + s.stepPlural + '. See the results to find out what changed.')));
       } else {
         E.cards(run, run.gen).forEach(function (c) {
           var head = c.kind === 'warning' ? '⚠ ' + c.title + ' coming ' + (c.inGens === 1 ? 'next ' + s.stepName.toLowerCase() : 'in ' + c.inGens + ' ' + s.stepPlural)
@@ -596,7 +634,7 @@
       tableEl.innerHTML = ''; add(tableEl, dataTable(run, s, showTrait));
       // buttons
       nextBtn.disabled = run.over; playBtn.disabled = run.over; endBtn.hidden = !run.over; nextBtn.hidden = run.over; playBtn.hidden = run.over;
-      migBtn.disabled = !E.canAct(run); migBtn.hidden = run.control || run.over;
+      migBtn.disabled = GM ? false : !E.canAct(run); migBtn.hidden = (!GM && run.control) || run.over;
       playBtn.textContent = playTimer ? 'Pause' : 'Play';
     }
 
@@ -616,7 +654,7 @@
       var prevH = H[g - 1];
       // conditions
       add(expEl, h('div', { class: 'chips' }, hh.conds.map(function (c) {
-        return h('span', { class: 'chip' + (c === 'normal' ? '' : c === 'few' || c.indexOf('crowded') === 0 ? ' chip--dens' : ' chip--ev') }, condName(s, c));
+        return h('span', { class: 'chip' + (c === 'normal' ? '' : c === 'few' || c.indexOf('crowded') === 0 ? ' chip--dens' : c.slice(0, 4) === 'hab:' ? ' chip--hab' : ' chip--ev') }, condName(s, c));
       })));
       if (g < run.gen) add(expEl, h('p', { class: 'small' }, explain(s, hh)));
       // which traits mattered
@@ -655,7 +693,7 @@
       E.step(run);
       pickGen = null;
       var after = E.cards(run, run.gen);
-      if (run.over && !run.saved) saveRun();
+      if (run.over && !run.saved && !GM) saveRun();
       save(); update();
       announce(explain(s, run.history[run.history.length - 1]) + after.map(function (c) { return ' ' + c.title + ': ' + c.text; }).join(''));
       var hasNewWarning = after.some(function (c) { return c.kind === 'warning' && before.indexOf('warning' + c.id) < 0; });
@@ -689,6 +727,61 @@
             announce(s.migrantGroup + ' migrants with ' + phr(s.traits[ti], v) + ' joined the population.');
           }, 'btn--primary'))
       ]);
+      dlg.addEventListener('close', function () { dlg.remove(); migBtn.focus(); });
+      document.body.appendChild(dlg); dlg.showModal();
+    }
+
+    /* ---------- game: what's switched on, and the shop ---------- */
+    function activeEffects() {
+      var G = run.game, out = [];
+      Object.keys(G.hab).forEach(function (id) {
+        var d = habById(s, id); if (!d || G.hab[id] <= run.gen) return;
+        out.push(h('span', { class: 'chip chip--hab' }, d.name + ' · until ' + genShort(s, G.hab[id]) + (d.when ? ' (works during ' + s.conditions[d.when].name.toLowerCase() + ')' : '')));
+      });
+      if (G.corridor > run.gen) out.push(h('span', { class: 'chip chip--hab' }, 'Corridor open · until ' + genShort(s, G.corridor)));
+      if (G.captive) out.push(h('span', { class: 'chip chip--hab' }, 'Captive breeding next ' + s.stepName.toLowerCase() + ': ' + phr(s.traits[G.captive.trait], G.captive.variant)));
+      return out;
+    }
+    function pickers(prefix) {
+      var tSel = h('select', { 'aria-label': 'Trait' }, s.traits.map(function (t, i) { return h('option', { value: i, selected: i === showTrait }, t.name); }));
+      var vSel = h('select', { 'aria-label': 'Variant' });
+      function fill() { vSel.innerHTML = ''; s.traits[+tSel.value].variants.forEach(function (vn, v) { add(vSel, h('option', { value: v }, vn)); }); }
+      tSel.addEventListener('change', fill); fill();
+      return { el: h('span', { class: 'row' }, h('span', { class: 'small' }, prefix), tSel, vSel), trait: function () { return +tSel.value; }, variant: function () { return +vSel.value; } };
+    }
+    function openActions() {
+      stopPlay();
+      var dlg = h('dialog', { 'aria-labelledby': 'shop-h', class: 'shop' });
+      function fill() {
+        dlg.innerHTML = '';
+        var G = run.game;
+        add(dlg, [
+          h('div', { class: 'row row--between' }, h('h2', { id: 'shop-h' }, 'Spend research points'), h('span', { class: 'points' }, 'You have ', h('b', null, String(G.points)), ' points')),
+          h('p', { class: 'callout' }, 'You can change the habitat or who is in the population. The environment decides who survives. No animal\'s traits ever change.'),
+          h('p', { class: 'small' }, 'You earn ' + E.GAME.earn.ok + ' points each ' + s.stepName.toLowerCase() + ' your population is a healthy size, ' + E.GAME.earn.crowded + ' when it is crowded or too few, and none when it is overcrowded. Habitat actions start next ' + s.stepName.toLowerCase() + '.')
+        ]);
+        var list = h('div', { class: 'shoplist' });
+        E.gameActions(run).forEach(function (a) {
+          var pick = (a.kind === 'migrants' || a.kind === 'captive') ? pickers(a.kind === 'migrants' ? 'All carry:' : 'Breed for:') : null;
+          var desc = a.kind === 'hab' ? a.text + ' Lasts ' + a.gens + ' ' + s.stepPlural + '.'
+            : a.kind === 'migrants' ? a.n + ' ' + s.organisms + ' from a nearby population join yours now. They all carry the variant you pick; their other traits are random.'
+            : a.kind === 'corridor' ? 'Connects your habitat to a neighboring one. For ' + a.gens + ' ' + s.stepPlural + ', ' + a.per + ' random ' + s.organisms + ' wander in each ' + s.stepName.toLowerCase() + '. You don\'t choose their traits.'
+            : 'Next ' + s.stepName.toLowerCase() + ', up to ' + a.max + ' ' + s.organisms + ' with the variant you pick are kept safe, and they breed only with each other. Their babies carry that variant. Their other traits come along too, whatever they are.';
+          var side = a.kind === 'hab' ? a.side : a.kind === 'captive' ? 'Breeding a few animals for one trait can narrow the mix of other traits.' : a.kind === 'migrants' ? 'Migrants bring random other traits, good or bad for right now.' : null;
+          var status = a.activeUntil ? 'On until ' + genLabel(s, a.activeUntil) + (a.kind === 'hab' ? '. Buying again makes it last longer.' : '.') : a.kind === 'captive' && G.captive ? 'Already set for next ' + s.stepName.toLowerCase() + '.' : null;
+          add(list, h('div', { class: 'shopitem' },
+            h('div', { class: 'row row--between' }, h('h3', { class: 'h4' }, a.name), h('span', { class: 'cost' }, a.cost + ' points')),
+            h('p', { class: 'small' }, desc), side ? h('p', { class: 'small side' }, h('strong', null, 'Watch out: '), side) : null,
+            status ? h('p', { class: 'small' }, h('strong', null, status)) : null,
+            h('div', { class: 'row row--between' }, pick ? pick.el : h('span'),
+              btn('Buy', function () {
+                var ok = E.buy(run, { kind: a.kind, id: a.id, trait: pick && pick.trait(), variant: pick && pick.variant() });
+                if (ok) { save(); update(); announce(a.name + ' bought. ' + run.game.points + ' points left.'); fill(); }
+              }, 'btn--primary btn--small', { disabled: !a.can }))));
+        });
+        add(dlg, [list, h('div', { class: 'row row--end', style: 'margin-top:1rem' }, btn('Done', function () { dlg.close(); }, 'btn--primary'))]);
+      }
+      fill();
       dlg.addEventListener('close', function () { dlg.remove(); migBtn.focus(); });
       document.body.appendChild(dlg); dlg.showModal();
     }
@@ -755,7 +848,81 @@
         btn('Try again: same seed', function () { setupFor(s).seed = run.seed; go('found'); }, 'btn--primary'),
         LOCK.seed ? null : btn('Try again: new seed', function () { setupFor(s).seed = newSeed(); go('found'); }),
         LOCK.s ? null : btn('Another scenario', function () { go('home'); }),
-        btn('Go to my report', function () { go('report'); }))
+        btn('Go to my report', function () { go('report'); }),
+        LOCK.nogame ? null : btn('Play Field Station (game)', function () { go('gamestart', s.id); }))
+    ]);
+  }
+
+  /* ---------- Field Station (game mode) ---------- */
+  function gameSetup(s) {
+    S.gameSetup = S.gameSetup || {};
+    var st = S.gameSetup[s.id];
+    if (!st) { st = S.gameSetup[s.id] = { mix: {}, seed: newSeed() }; s.traits.forEach(function (t) { st.mix[t.id] = [1, 1, 1]; }); }
+    return st;
+  }
+  function viewGameStart() {
+    var s = sc(), st = gameSetup(s), n = E.gameSteps(s), G = E.GAME;
+    var habs = (s.game && s.game.habitat) || [];
+    add(main, [
+      h('p', { class: 'gamebanner' }, h('strong', null, 'Field Station (game). '), 'This is a game, not the lab. Runs here don\'t go into your lab report.'),
+      h('h1', null, 'Field Station: ' + s.title),
+      h('p', { class: 'small' }, s.subtitle),
+      h('div', { class: 'card' }, speakBtn(function () { return main.querySelector('.rules').textContent; }),
+        h('h2', null, 'How to play'),
+        h('ul', { class: 'rules' },
+          h('li', null, 'Keep your ' + s.organisms + ' going for ', h('strong', null, n + ' ' + s.stepPlural), '. The events from the lab come round twice, at new times. Warnings still come first.'),
+          h('li', null, 'You start with ' + G.start + ' research points. Each ' + s.stepName.toLowerCase() + ' you earn ' + G.earn.ok + ' if the population is a healthy size, ' + G.earn.crowded + ' if it is crowded or too few, and 0 if it is overcrowded.'),
+          h('li', null, 'Spend points on the habitat (' + habs.map(function (d) { return d.name.toLowerCase(); }).join(', ') + '), on migrants, on a wildlife corridor, or on captive breeding.'),
+          h('li', null, h('strong', null, 'Score: '), '10 points for every ' + s.stepName.toLowerCase() + ' survived, plus 5 for every variant still in the population at the end (at least 5% of it). Keeping variation is the skill.'),
+          h('li', null, 'Nothing you buy changes an animal\'s traits. You change the habitat, or who is in the population. The environment still decides who survives.'))),
+      h('details', { class: 'card' }, h('summary', null, h('strong', null, 'Habitat Guide')), h('ul', { class: 'guide' }, s.guide.map(function (g) { return h('li', null, g); }))),
+      h('h2', null, 'Your founders'),
+      h('p', null, s.founders + ' ' + s.organisms + '. Choose the mix for each trait.'),
+      h('div', { class: 'card' }, mixRows(s, st)),
+      h('div', { class: 'row' }, h('label', { for: 'gseed' }, 'Seed'),
+        h('input', { id: 'gseed', type: 'number', min: '1', max: '999999999', value: st.seed, style: 'width:9rem', onchange: function (e) { st.seed = Math.max(1, +e.target.value || 1); save(); } }),
+        btn('New seed', function () { st.seed = newSeed(); save(); render(); }, 'btn--small')),
+      h('div', { class: 'row', style: 'margin-top:1rem' },
+        btn('Back', function () { go(LOCK.s && !TEACHER ? 'intro' : 'home'); }),
+        btn('Start the game', function () {
+          run = E.createRun(s, { mix: JSON.parse(JSON.stringify(st.mix)), seed: st.seed, game: true });
+          go('sim');
+        }, 'btn--primary'))
+    ]);
+  }
+  function viewGamePost() {
+    var s = sc(), A = E.analyze(run), sc2 = E.gameScore(run), last = run.history[run.history.length - 1];
+    S.gameBest = S.gameBest || {};
+    var best = S.gameBest[s.id];
+    var isBest = !best || sc2.points > best;
+    if (isBest) { S.gameBest[s.id] = sc2.points; save(); }
+    var order = A.hits.slice().sort(function (a, b) { return b.drop - a.drop; });
+    var st = gameSetup(s);
+    function actText(a) {
+      if (a.kind === 'hab') { var d = habById(s, a.id); return (d ? d.name : a.id); }
+      if (a.kind === 'migrants') return a.n + ' migrants with ' + phr(s.traits[a.trait], a.variant);
+      if (a.kind === 'corridor') return 'Wildlife corridor';
+      return 'Captive breeding for ' + phr(s.traits[a.trait], a.variant);
+    }
+    add(main, [
+      h('p', { class: 'gamebanner' }, h('strong', null, 'Field Station (game). '), 'Game runs don\'t go into your lab report.'),
+      h('h1', null, run.extinct ? 'Your population died out' : 'Your population made it!'),
+      h('div', { class: 'scoreboard' },
+        h('div', null, h('span', { class: 'big' }, String(sc2.points)), h('span', { class: 'small' }, 'score' + (isBest ? ' · your best so far' : ' · your best: ' + best))),
+        h('div', null, h('span', { class: 'big' }, sc2.survived + '/' + sc2.steps), h('span', { class: 'small' }, s.stepPlural + ' survived')),
+        h('div', null, h('span', { class: 'big' }, sc2.kept + '/' + sc2.total), h('span', { class: 'small' }, 'variants kept'))),
+      h('div', { class: 'chart' }, h('h2', { class: 'h3' }, 'Population size'), h('div', { html: popChart(run, s) })),
+      run.extinct ? null : h('div', { class: 'card' }, h('h2', { class: 'h3' }, 'The variation you kept'),
+        s.traits.map(function (t, ti) { return h('div', { class: 'mixrow' }, h('span', null, t.name), stackBar(E.freqPct(last, ti), t)); })),
+      h('div', { class: 'card' }, h('h2', { class: 'h3' }, 'What you did'),
+        run.actions.length ? h('ul', null, run.actions.map(function (a) { return h('li', null, genLabel(s, a.gen) + ': ' + actText(a) + ' (' + a.cost + ' points)'); }))
+          : h('p', null, 'You didn\'t spend any points.')),
+      order.length ? h('div', { class: 'card' }, h('h2', { class: 'h3' }, 'Events, hardest first'),
+        h('ul', null, order.map(function (o) { var d = evDef(s, o.id); return h('li', null, h('strong', null, d.title + ' (' + genLabel(s, o.start) + '): '), pct(o.survivalRate) + ' survived at the worst point. ' + d.hint); }))) : null,
+      h('div', { class: 'row', style: 'margin-top:1rem' },
+        btn('Play again: new seed', function () { st.seed = newSeed(); go('gamestart'); }, 'btn--primary'),
+        btn('Play again: same seed', function () { st.seed = run.seed; go('gamestart'); }),
+        btn('Back to the lab', function () { go(LOCK.s && !TEACHER ? 'intro' : 'home'); }))
     ]);
   }
 
@@ -933,5 +1100,6 @@
   applyPrefs();
   if (TEACHER && !S.scId && S.view === 'home') S.view = 'teacher';
   if (LOCK.s && S.scId !== LOCK.s) { S.scId = LOCK.s; S.view = 'intro'; }
+  if (LOCK.nogame && S.mode === 'game') { setMode('lab'); S.view = LOCK.s ? 'intro' : 'home'; }
   go(S.view || 'home');
 })();

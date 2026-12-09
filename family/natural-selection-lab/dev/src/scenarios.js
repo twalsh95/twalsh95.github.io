@@ -11,10 +11,21 @@
   // fewBirths: baby multiplier when Too few (harder to find a mate).
   // cap: safety limit only, never reached in tuned runs.
   var COMMON = { founders: 40, crowd: 80, few: 10, crowdHarsh: [0, -5], crowdBirths: [0.6, 0.3], fewBirths: 0.75, cap: 800, mutation: 0.01, migrantGroup: 6, actions: 3 };
+  /* Field Station (game mode) habitat actions. Each one changes the environment, never an animal's traits.
+     when: only works while that condition is on (bought ahead, like insurance). harsh/s/births work like a condition. */
+  var FOOD = { id: 'food', name: 'Plant more food plants', cost: 2, gens: 3, births: 1.3,
+    text: 'More food near the nests and burrows means more babies per pair.',
+    side: 'More babies means the population gets crowded sooner.' };
   function S(o) { var r = {}; for (var k in COMMON) r[k] = COMMON[k]; for (var j in o) r[j] = o[j]; return r; }
 
   var SCENARIOS = [
     S({
+      game: { habitat: [
+        { id: 'cactus', name: 'Protect the cactus patches', cost: 3, gens: 4, when: 'drought', harsh: 15,
+          text: 'Cactus keeps making seeds in dry years. If a drought comes while this is on, it hits less hard.' },
+        { id: 'seeds', name: 'Scatter small seeds', cost: 2, gens: 3, harsh: 5, s: { beak: ['+', '0', '-'] },
+          text: 'More easy food for everyone.', side: 'Small seeds are easiest for shallow beaks, so this favors them. Is that what you want before a dry year?' },
+        FOOD] },
       id: 'finch', tutorial: true, title: 'Finches of Daphne Major', subtitle: 'Tutorial · Galápagos, 1975–1986',
       organism: 'medium ground finch', organisms: 'finches', place: 'Daphne Major, Galápagos Islands',
       stepName: 'Year', stepPlural: 'years', yearOffset: 1974, steps: 12, base: 80, brood: 2, maxAge: 4,
@@ -60,6 +71,12 @@
     }),
 
     S({
+      game: { habitat: [
+        { id: 'cleanair', name: 'Clean-air rules', cost: 4, gens: 6, when: 'soot', s: { color: ['++', '0', '--'] },
+          text: 'Less soot settles on the trees. During soot years, pale moths stand out less.', side: 'If your population is mostly dark, this works against it.' },
+        { id: 'hedges', name: 'Plant hedgerows', cost: 3, gens: 4, when: 'bats', harsh: 15,
+          text: 'Moths can hide from bats in thick hedges. Helps if bats arrive while this is on.' },
+        FOOD] },
       id: 'moth', title: 'The Peppered Moth', subtitle: 'Manchester, England · a squeezed timeline',
       organism: 'peppered moth', organisms: 'moths', place: 'woods near Manchester, England',
       stepName: 'Generation', stepPlural: 'generations', steps: 24, base: 70, brood: 4, maxAge: 1,
@@ -105,6 +122,12 @@
     }),
 
     S({
+      game: { habitat: [
+        { id: 'fences', name: 'Put up snow fences', cost: 3, gens: 4, when: 'cold', harsh: 15,
+          text: 'Fences catch deep drifts of snow, which keep burrows warmer. Helps in deep cold.' },
+        { id: 'posts', name: 'Take down old fence posts', cost: 3, gens: 4, when: 'owls', harsh: 15,
+          text: 'Owls hunt from posts. Fewer posts means fewer attacks in an owl year.' },
+        FOOD] },
       id: 'tundra', title: 'Tundra: Wild Winters', subtitle: 'Brown lemmings · Arctic tundra',
       organism: 'brown lemming', organisms: 'lemmings', place: 'the Arctic tundra',
       stepName: 'Generation', stepPlural: 'generations', steps: 20, base: 74, brood: 3, maxAge: 2,
@@ -149,6 +172,12 @@
     }),
 
     S({
+      game: { habitat: [
+        { id: 'water', name: 'Install rain catchers', cost: 3, gens: 4, when: 'drought', harsh: 15,
+          text: 'Small tanks catch rain and keep plants alive. Helps during a drought.' },
+        { id: 'firebreak', name: 'Clear firebreaks', cost: 3, gens: 4, when: 'fire', harsh: 15,
+          text: 'Strips of bare ground stop a wildfire from spreading. Helps if a fire comes.' },
+        FOOD] },
       id: 'desert', title: 'Desert: The Dry Years', subtitle: 'Kangaroo rats · Mojave Desert',
       organism: 'kangaroo rat', organisms: 'kangaroo rats', place: 'the Mojave Desert',
       stepName: 'Generation', stepPlural: 'generations', steps: 20, base: 82, brood: 3, maxAge: 2,
@@ -197,6 +226,12 @@
     }),
 
     S({
+      game: { habitat: [
+        { id: 'dunes', name: 'Plant dune grass', cost: 3, gens: 4, when: 'surge', harsh: 15,
+          text: 'Grass holds the dunes together and slows storm water. Helps in a storm surge.' },
+        { id: 'creek', name: 'Reopen the freshwater creek', cost: 3, gens: 4, when: 'salt', harsh: 15,
+          text: 'Fresh water washes salt out of the marsh. Helps during saltwater tides.' },
+        FOOD] },
       id: 'marsh', title: 'Salt Marsh: Rising Tides', subtitle: 'Meadow voles · Narragansett Bay, Rhode Island',
       organism: 'meadow vole', organisms: 'voles', place: 'a salt marsh on Narragansett Bay',
       stepName: 'Generation', stepPlural: 'generations', steps: 20, base: 74, brood: 3, maxAge: 2,

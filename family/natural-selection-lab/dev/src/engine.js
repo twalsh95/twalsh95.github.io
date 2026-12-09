@@ -7,7 +7,11 @@
      more than sc.crowd                 -> "Crowded": fewer babies per pair, survival drops a little,
                                            and the scenario's crowding effects hurt some variants more
      more than 1.5 x sc.crowd           -> "Overcrowded": all of that, stronger
-   sc.cap is only a safety limit so a browser can never be flooded; tuning keeps runs far below it. */
+   sc.cap is only a safety limit so a browser can never be flooded; tuning keeps runs far below it.
+
+   Game mode ("Field Station") uses the same rules, plus run.game: research points earned each
+   generation and spent on actions that change the habitat or who is in the population.
+   No action ever changes an individual's traits. */
 (function (root) {
   'use strict';
 
@@ -44,6 +48,19 @@
     });
   }
 
+  /* Game runs are longer, and the scenario's events come round again (new timings from the seed). */
+  var GAME = { start: 6, earn: { ok: 3, crowded: 1, over: 0, few: 1 }, corridorGens: 5, corridorPer: 2, captiveMax: 8,
+    cost: { migrants: 3, corridor: 5, captive: 4 } };
+  function gameSteps(sc) { return Math.round(sc.steps * 1.5); }
+  function gameSchedule(sc, seed) {
+    var n = gameSteps(sc);
+    var again = schedule(sc, (seed + 7919) >>> 0).map(function (e) {
+      return { id: e.id, cond: e.cond, start: e.start + sc.steps, end: e.end + sc.steps, warning: e.warning, round: 2 };
+    }).filter(function (e) { return e.end <= n; });
+    return schedule(sc, seed).concat(again);
+  }
+  function habDef(sc, id) { var l = (sc.game && sc.game.habitat) || []; for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
+
   /* Scheduled conditions (normal + events) for a generation. Density is added in step(). */
   function activeConds(run, gen) {
     var out = ['normal'];
@@ -66,6 +83,7 @@
   function cond(sc, cid) {
     var parts = cid.split('*'), id = parts[0], w = parts[1] ? +parts[1] : 1;
     if (id === 'few') return { c: { name: 'Too few' }, w: 1, harsh: 0, births: sc.fewBirths };
+    if (id.slice(0, 4) === 'hab:') { var d = habDef(sc, id.slice(4)); return { c: d, w: 1, harsh: d.harsh || 0, births: d.births == null ? 1 : d.births }; }
     var c = sc.conditions[id];
     if (id === 'crowded') return { c: c, w: w, harsh: sc.crowdHarsh[w - 1], births: sc.crowdBirths[w - 1] };
     return { c: c, w: w, harsh: c.harsh || 0, births: c.births == null ? 1 : c.births };
@@ -127,8 +145,10 @@
     var run = {
       scenarioId: sc.id, seed: seed, mix: opts.mix, budget: opts.budget == null ? sc.actions : opts.budget,
       control: !!opts.control, rng: (seed ^ 0x9e3779b9) >>> 0, gen: 0, nextId: 1,
-      events: schedule(sc, seed), pop: [], history: [], actions: [], over: false, extinct: false, survived: 0
+      steps: opts.game ? gameSteps(sc) : sc.steps,
+      events: opts.game ? gameSchedule(sc, seed) : schedule(sc, seed), pop: [], history: [], actions: [], over: false, extinct: false, survived: 0
     };
+    if (opts.game) { run.game = { points: GAME.start, hab: {}, corridor: 0, captive: null }; run.control = false; run.budget = 0; }
     attach(run, sc);
     var n = sc.founders;
     var rand = function () { return rngNext(run); };
@@ -148,21 +168,80 @@
   /* Re-attach the scenario after loading a saved run. */
   function attach(run, sc) { Object.defineProperty(run, 'sc', { value: sc, enumerable: false, writable: true, configurable: true }); return run; }
 
-  function canAct(run) { return !run.over && !run.control && run.actions.length < run.budget; }
+  function canAct(run) { return !run.over && !run.game && !run.control && run.actions.length < run.budget; }
 
-  /* Gene flow: add migrants who all carry one chosen variant. Other traits are random. */
-  function addMigrants(run, traitIndex, variant) {
-    if (!canAct(run)) return false;
-    var sc = run.sc, n = sc.migrantGroup;
+  /* n migrants; all carry `variant` for trait `traitIndex` (or nothing fixed if traitIndex is null). */
+  function pushMigrants(run, n, traitIndex, variant) {
+    var sc = run.sc;
     for (var k = 0; k < n; k++) {
       var g = sc.traits.map(function (t, ti) { return ti === traitIndex ? variant : Math.floor(rngNext(run) * 3); });
       run.pop.push({ id: run.nextId++, g: g, age: 0, born: run.gen, migrant: true });
     }
-    run.actions.push({ gen: run.gen, trait: traitIndex, variant: variant, n: n });
-    var last = run.history[run.history.length - 1];
-    last.migrants = (last.migrants || 0) + n;
+  }
+  function refreshLast(run, migrants) {
+    var sc = run.sc, last = run.history[run.history.length - 1];
+    last.migrants = (last.migrants || 0) + migrants;
     last.n = run.pop.length; last.counts = tally(sc, run.pop); last.density = density(sc, run.pop.length);
+  }
+
+  /* Gene flow: add migrants who all carry one chosen variant. Other traits are random. */
+  function addMigrants(run, traitIndex, variant) {
+    if (!canAct(run)) return false;
+    var n = run.sc.migrantGroup;
+    pushMigrants(run, n, traitIndex, variant);
+    run.actions.push({ gen: run.gen, trait: traitIndex, variant: variant, n: n });
+    refreshLast(run, n);
     return true;
+  }
+
+  /* ---------- game actions ---------- */
+  /* Every action the game offers right now, with its cost and whether it can be bought. */
+  function gameActions(run) {
+    var sc = run.sc, G = run.game, out = [];
+    if (!G) return out;
+    var ok = function (cost) { return !run.over && G.points >= cost; };
+    ((sc.game && sc.game.habitat) || []).forEach(function (d) {
+      var until = G.hab[d.id] || 0;
+      out.push({ kind: 'hab', id: d.id, name: d.name, cost: d.cost, text: d.text, side: d.side, gens: d.gens, when: d.when,
+        activeUntil: until > run.gen ? until : 0, can: ok(d.cost) });
+    });
+    out.push({ kind: 'migrants', id: 'migrants', name: 'Bring in migrants', cost: GAME.cost.migrants, n: sc.migrantGroup, can: ok(GAME.cost.migrants) });
+    out.push({ kind: 'corridor', id: 'corridor', name: 'Open a wildlife corridor', cost: GAME.cost.corridor, gens: GAME.corridorGens, per: GAME.corridorPer,
+      activeUntil: G.corridor > run.gen ? G.corridor : 0, can: ok(GAME.cost.corridor) && G.corridor <= run.gen });
+    out.push({ kind: 'captive', id: 'captive', name: 'Captive breeding', cost: GAME.cost.captive, max: GAME.captiveMax,
+      can: ok(GAME.cost.captive) && !G.captive });
+    return out;
+  }
+
+  /* Buy one action. a: { kind, id?, trait?, variant? }. Returns true if it was bought. */
+  function buy(run, a) {
+    var G = run.game; if (!G || run.over) return false;
+    var opt = gameActions(run).filter(function (x) { return x.kind === a.kind && (a.kind !== 'hab' || x.id === a.id); })[0];
+    if (!opt || !opt.can) return false;
+    if ((a.kind === 'migrants' || a.kind === 'captive') && !(a.trait >= 0 && a.trait < run.sc.traits.length && a.variant >= 0 && a.variant <= 2)) return false;
+    G.points -= opt.cost;
+    var rec = { gen: run.gen, kind: a.kind, cost: opt.cost };
+    if (a.kind === 'hab') {
+      // starts next generation; buying again while active extends it
+      G.hab[a.id] = Math.max(G.hab[a.id] || 0, run.gen) + opt.gens; rec.id = a.id; rec.until = G.hab[a.id];
+    } else if (a.kind === 'migrants') {
+      pushMigrants(run, run.sc.migrantGroup, a.trait, a.variant); refreshLast(run, run.sc.migrantGroup);
+      rec.trait = a.trait; rec.variant = a.variant; rec.n = run.sc.migrantGroup;
+    } else if (a.kind === 'corridor') {
+      G.corridor = run.gen + GAME.corridorGens; rec.until = G.corridor;
+    } else if (a.kind === 'captive') {
+      G.captive = { trait: a.trait, variant: a.variant }; rec.trait = a.trait; rec.variant = a.variant;
+    }
+    run.actions.push(rec);
+    return true;
+  }
+
+  /* Score for a game: generations survived, and how much variation is left (variants at 5% or more). */
+  function gameScore(run) {
+    var last = run.history[run.history.length - 1], kept = 0, total = run.sc.traits.length * 3;
+    if (!run.extinct) run.sc.traits.forEach(function (t, ti) { freqPct(last, ti).forEach(function (f) { if (f >= 0.05) kept++; }); });
+    return { survived: run.over ? run.survived : run.gen, steps: run.steps, kept: kept, total: total,
+      points: (run.over ? run.survived : run.gen) * 10 + kept * 5 };
   }
 
   /* Advance one generation. Returns the new history entry, which records for every trait
@@ -171,14 +250,29 @@
     if (run.over) return null;
     var sc = run.sc, rand = function () { return rngNext(run); };
     run.gen += 1;
+    var G = run.game, arrived = 0;
+    if (G && G.corridor >= run.gen) { pushMigrants(run, GAME.corridorPer, null, 0); arrived = GAME.corridorPer; }
     var before = run.pop.length;
     var conds = activeConds(run, run.gen).concat(densityConds(sc, before));
+    if (G) Object.keys(G.hab).forEach(function (id) {
+      var d = habDef(sc, id);
+      if (d && G.hab[id] >= run.gen && (!d.when || conds.indexOf(d.when) >= 0)) conds.push('hab:' + id);
+    });
+    // captive breeding: up to captiveMax individuals with the chosen variant are kept safe and breed only with each other
+    var captive = [];
+    if (G && G.captive) {
+      var ct = G.captive.trait, cv = G.captive.variant;
+      captive = shuffle(run.pop.filter(function (ind) { return ind.g[ct] === cv; }), rand).slice(0, GAME.captiveMax);
+      captive.forEach(function (ind) { ind.captive = true; });
+    }
     var bf = tally(sc, run.pop);
-    var surv = run.pop.filter(function (ind) { return rand() < survivalChance(sc, ind.g, conds); });
+    var surv = run.pop.filter(function (ind) { return ind.captive || rand() < survivalChance(sc, ind.g, conds); });
     var sv = tally(sc, surv);
-    var base = { gen: run.gen, before: before, conds: conds, density: density(sc, before), bf: bf, sv: sv, survivors: surv.length, migrants: 0 };
+    var base = { gen: run.gen, before: before, conds: conds, density: density(sc, before), bf: bf, sv: sv, survivors: surv.length, migrants: arrived };
+    if (G) { base.captive = captive.length; G.captive = null; }
 
     if (surv.length < 2) {
+      surv.forEach(function (ind) { delete ind.captive; });
       run.pop = surv;
       run.over = true; run.extinct = true; run.survived = run.gen - 1;
       base.n = surv.length; base.counts = sv; base.births = 0; base.bc = sc.traits.map(function () { return [0, 0, 0]; });
@@ -188,7 +282,12 @@
     }
 
     var births = sc.brood * birthsFactor(sc, conds);
-    var parents = shuffle(surv.slice(), rand);
+    // captive animals pair only with each other; everyone else pairs at random
+    var cap = shuffle(surv.filter(function (x) { return x.captive; }), rand);
+    var wild = shuffle(surv.filter(function (x) { return !x.captive; }), rand);
+    if (cap.length % 2) { wild.push(cap.pop()); }
+    var parents = cap.concat(wild);
+    surv.forEach(function (ind) { delete ind.captive; });
     var kids = [];
     for (var i = 0; i + 1 < parents.length; i += 2) {
       var a = parents[i], b = parents[i + 1];
@@ -211,8 +310,10 @@
     if (adults.length + kids.length > sc.cap) { shuffle(kids, rand); kids = kids.slice(0, Math.max(0, sc.cap - adults.length)); }
     kids.forEach(function (kid) { kid.id = run.nextId++; });
     run.pop = adults.concat(kids);
-    if (run.gen >= sc.steps) { run.over = true; run.survived = sc.steps; }
+    var steps = run.steps || sc.steps;
+    if (run.gen >= steps) { run.over = true; run.survived = steps; }
     base.n = run.pop.length; base.counts = tally(sc, run.pop); base.births = kids.length; base.bc = tally(sc, kids); base.oldAge = oldAge;
+    if (G) { base.earned = GAME.earn[density(sc, run.pop.length)]; G.points += base.earned; }
     run.history.push(base);
     return base;
   }
@@ -274,7 +375,7 @@
     var worst = hits.slice().sort(function (a, b) { return b.drop - a.drop; })[0] || null;
     var first = H[0], end = H[H.length - 1];
     var traitChanges = sc.traits.map(function (t, ti) { return { trait: ti, start: freqPct(first, ti), end: freqPct(end, ti) }; });
-    return { hits: hits, worst: worst, traitChanges: traitChanges, survived: run.over ? run.survived : run.gen, steps: sc.steps };
+    return { hits: hits, worst: worst, traitChanges: traitChanges, survived: run.over ? run.survived : run.gen, steps: run.steps || sc.steps };
   }
 
   /* Run a whole simulation with no UI (used by tests and the balance script). */
@@ -291,7 +392,7 @@
     PTS: PTS, STEP: STEP, P_MIN: P_MIN, P_MAX: P_MAX, makeRng: makeRng, schedule: schedule, activeConds: activeConds,
     density: density, densityConds: densityConds, cond: cond,
     survivalChance: survivalChance, foundingCounts: foundingCounts, createRun: createRun, attach: attach,
-    canAct: canAct, addMigrants: addMigrants, step: step, cards: cards, freqPct: freqPct, traitEffects: traitEffects,
+    canAct: canAct, addMigrants: addMigrants, step: step, GAME: GAME, gameSteps: gameSteps, gameActions: gameActions, buy: buy, gameScore: gameScore, cards: cards, freqPct: freqPct, traitEffects: traitEffects,
     analyze: analyze, simulate: simulate
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NSEngine = api;

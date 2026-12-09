@@ -242,3 +242,98 @@ test('no variant is the best choice in every environment', () => {
     });
   }
 });
+
+/* ---------- Field Station (game mode) ---------- */
+const game = (sc, seed, mix) => E.createRun(sc, { mix: mix || even(sc), seed, game: true });
+
+test('game runs are longer and the events come round a second time', () => {
+  for (const sc of SCENARIOS) {
+    const run = game(sc, 31);
+    assert.equal(run.steps, E.gameSteps(sc));
+    assert.ok(run.events.some(e => e.start > sc.steps), `${sc.id} has no second round`);
+    assert.ok(run.events.every(e => e.end <= run.steps));
+    while (!run.over) E.step(run);
+    assert.ok(run.survived <= run.steps);
+  }
+});
+
+test('game: points are spent and earned; you cannot overspend', () => {
+  const sc = byId('tundra');
+  const run = game(sc, 5);
+  assert.equal(run.game.points, E.GAME.start);
+  assert.ok(E.buy(run, { kind: 'migrants', trait: 0, variant: 2 }));
+  assert.equal(run.game.points, E.GAME.start - E.GAME.cost.migrants);
+  assert.ok(!E.buy(run, { kind: 'corridor' }), 'not enough points left');
+  const p = run.game.points;
+  const h = E.step(run);
+  assert.equal(run.game.points, p + h.earned);
+  assert.equal(h.earned, E.GAME.earn[E.density(sc, h.n)]);
+  assert.ok(!E.addMigrants(run, 0, 0), 'lab migrant budget does not apply in game mode');
+});
+
+test('game: a habitat action only works during its condition, and only while it lasts', () => {
+  const sc = byId('finch');
+  const run = game(sc, 11);
+  const drought = run.events.find(e => e.id === 'drought');
+  while (run.gen < drought.start - 2) E.step(run);
+  run.game.points = 99;
+  assert.ok(E.buy(run, { kind: 'hab', id: 'cactus' }));
+  const h1 = E.step(run);
+  assert.ok(!h1.conds.includes('hab:cactus'), 'no drought yet, so no effect');
+  while (run.gen < drought.start) E.step(run);
+  assert.ok(run.history[drought.start].conds.includes('hab:cactus'));
+  // it softens the drought by exactly its harshness
+  const g = [1, 1, 1, 1, 1];
+  const plain = E.survivalChance(sc, g, ['normal', 'drought']), helped = E.survivalChance(sc, g, ['normal', 'drought', 'hab:cactus']);
+  assert.equal(Math.round((helped - plain) * 100), 15);
+  // an always-on action applies every generation until it runs out
+  const r2 = game(sc, 3); r2.game.points = 99;
+  assert.ok(E.buy(r2, { kind: 'hab', id: 'food' }));
+  for (let i = 0; i < 4; i++) E.step(r2);
+  assert.deepEqual(r2.history.slice(1, 5).map(x => x.conds.includes('hab:food')), [true, true, true, false]);
+});
+
+test('game: no action ever changes an animal that is already alive', () => {
+  const sc = byId('marsh');
+  const run = game(sc, 9); run.game.points = 999;
+  const genes = new Map(run.pop.map(i => [i.id, i.g.join()]));
+  E.buy(run, { kind: 'hab', id: 'dunes' }); E.buy(run, { kind: 'corridor' });
+  E.buy(run, { kind: 'captive', trait: 0, variant: 2 }); E.buy(run, { kind: 'migrants', trait: 1, variant: 0 });
+  for (let i = 0; i < 4 && !run.over; i++) E.step(run);
+  run.pop.forEach(i => { if (genes.has(i.id)) assert.equal(i.g.join(), genes.get(i.id)); });
+});
+
+test('game: captive animals are kept safe and breed only with each other', () => {
+  const sc = byId('desert');
+  const run = game(sc, 14); run.game.points = 99;
+  const ids = new Set(run.pop.filter(i => i.g[0] === 2).map(i => i.id));
+  assert.ok(E.buy(run, { kind: 'captive', trait: 0, variant: 2 }));
+  assert.ok(!E.buy(run, { kind: 'captive', trait: 1, variant: 0 }), 'one captive group at a time');
+  const before = new Set(run.pop.map(i => i.id));
+  const h = E.step(run);
+  assert.equal(h.captive, Math.min(E.GAME.captiveMax, ids.size));
+  const kids = run.pop.filter(i => !before.has(i.id));
+  const capKids = kids.filter(k => ids.has(k.mom) && ids.has(k.dad));
+  assert.ok(capKids.length > 0);
+  // both parents had high kidney efficiency, so (apart from rare mutations) so do the babies
+  assert.ok(capKids.filter(k => k.g[0] === 2).length >= capKids.length - 1);
+  assert.equal(run.game.captive, null);
+});
+
+test('game: the corridor brings random migrants for a few generations', () => {
+  const sc = byId('tundra');
+  const run = game(sc, 8); run.game.points = 99;
+  assert.ok(E.buy(run, { kind: 'corridor' }));
+  assert.ok(!E.buy(run, { kind: 'corridor' }), 'already open');
+  const arr = [];
+  for (let i = 0; i < E.GAME.corridorGens + 1 && !run.over; i++) arr.push(E.step(run).migrants);
+  assert.deepEqual(arr, [...Array(E.GAME.corridorGens).fill(E.GAME.corridorPer), 0]);
+});
+
+test('game: same seed and same purchases give the same game', () => {
+  const sc = byId('moth');
+  const play = () => { const r = game(sc, 77); E.buy(r, { kind: 'hab', id: 'food' }); while (!r.over) { if (r.gen === 6) E.buy(r, { kind: 'migrants', trait: 0, variant: 2 }); E.step(r); } return r; };
+  assert.deepEqual(play().history, play().history);
+  const s = E.gameScore(play());
+  assert.ok(s.kept <= s.total && s.points >= 0);
+});

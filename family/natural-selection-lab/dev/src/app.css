@@ -205,3 +205,20 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
   .simbar__stats b { font-size: 1.05rem; }
   .simbar .btn { padding-left: .7rem; padding-right: .7rem; }
 }
+
+/* Field Station (game mode) */
+.gamebanner { border: 2px dashed var(--warn-line); background: var(--warn-bg); border-radius: var(--r); padding: .4rem .75rem; margin: 0 0 .5rem; font-size: .95rem; }
+.gamecard { margin-top: 1.25rem; border: 2px dashed var(--warn-line); }
+.chip--hab { border-color: var(--accent); border-style: dashed; }
+dialog.shop { width: min(40rem, calc(100vw - 1.5rem)); max-width: none; max-height: calc(100vh - 2rem); overflow-y: auto; }
+.shoplist { display: grid; gap: .5rem; }
+.shopitem { border: 1px solid var(--line); border-radius: var(--r); padding: .5rem .75rem; background: var(--surface); }
+.shopitem p { margin: .2rem 0; }
+.shopitem .h4 { margin: 0; }
+.shopitem select { max-width: 11rem; }
+.cost { font-weight: 700; white-space: nowrap; }
+.side { color: var(--ink-soft); }
+.points b { font-size: 1.2rem; font-family: var(--display); }
+.scoreboard { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin: .5rem 0 1rem; }
+.scoreboard > div { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: .6rem; text-align: center; display: flex; flex-direction: column; }
+.scoreboard .big { font-family: var(--display); font-size: 1.8rem; font-weight: 700; }

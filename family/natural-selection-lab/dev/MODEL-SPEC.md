@@ -529,32 +529,54 @@ Run with `node family/natural-selection-lab/dev/balance.cjs`. "Full" = the popul
 8. **Naming:** "generation" everywhere, but "year" for the finches. Is that clear enough?
 9. **Crowding effects (new):** do the Crowded columns in section 7a make sense? Is "Too few means fewer babies" OK to show without
    getting into inbreeding?
-10. **Game mode (section 9):** worth building? If yes, which of the three action types?
+10. **Game mode (section 9):** now built; questions at the end of section 9.
 
-## 9. Proposal: a separate "Field Station" game mode (not built yet)
+## 9. Field Station: the game mode (built, for review)
 
 **Why separate:** the lab has to stay a fair experiment: students change one thing, rerun the same seed and compare.
 More player control makes it more fun, but it also blurs what caused the result, and it risks the
-"the animals adapted because I helped them" idea. So the extra control would live in its own mode, clearly labeled as a game,
-and the lab report would only accept runs from Lab mode.
+"the animals adapted because I helped them" idea. So the extra control lives in its own mode, clearly labeled as a game.
+**Game runs never go into the lab report.** The game has its own live run, so starting a game never disturbs a lab run.
 
-**How it would play:**
-- Same scenarios, same engine, same events and warnings. Longer runs (30–40 generations), with events that repeat.
-- Each generation you earn **research points** (more when the population is a healthy size, none when it's crowded or too few).
-  You spend them on actions. Every action costs something or has a side effect, so there's no free win.
-- After each event, a short "what happened" card uses the same Look closer data.
-- Score: generations survived, plus a bonus for how much variation is left at the end (keeping variation is the skill).
+**Where students find it:** a "Field Station: the game" box on the home page, and a "Play Field Station (game)" button on the
+lab results page. Teachers can turn it off for a class link (Teacher tools checkbox, which adds `&game=0`).
 
-**Three kinds of actions** (each changes the **environment** or **who is in the population**, never an animal's traits):
+**How it plays:**
+- Same scenarios, same engine. Runs are 1.5× as long (finch 18 years, moth 36 generations, the others 30).
+  The scenario's events come round a second time, at new times picked by the seed. Warnings still come first.
+- Students start with **6 research points** and earn more each generation: **3** at a healthy size, **1** when crowded or too few,
+  **0** when overcrowded. So a population that grows out of control earns nothing.
+- **Score:** 10 per generation survived, plus 5 for every variant still in the population at the end (at least 5% of it).
+  Keeping variation is the skill the score rewards. The results screen shows the variation kept, what they spent points on,
+  and the events, hardest first, with the same hints as the lab.
 
-| Action | Example | Ties to | Risk |
+**Actions** (each changes the **environment** or **who is in the population**, never an animal's traits):
+
+| Action | Cost | What it does | Catch |
 |---|---|---|---|
-| **Habitat management** | plant seed shrubs (drought hits less hard), build owl perches (raises the owl event), clear brush (fire hits less hard) | MS-LS2-4, LS4-4 | changes which variant is favored, sometimes in ways students don't expect |
-| **Gene flow** | bring in migrants (as now), or build a corridor that adds a few random migrants every generation | LS4-4 | migrants can carry variants that are bad right now |
-| **Captive breeding** | keep a small group safe for one generation and choose which pairs breed, then release them | **MS-LS4-5** (artificial selection) | breeding for one trait loses variation in others: a direct lesson |
+| Habitat: 2 per scenario, tied to one event (e.g. finch: protect cactus patches → drought; tundra: snow fences → deep cold, take down fence posts → owls) | 3 | for 4 generations, that event is 15 points less harsh if it happens | it's insurance: wasted if the event doesn't come in time |
+| Finch: scatter small seeds | 2 | 3 generations: +5 for everyone, and favors shallow beaks | works against deep beaks, which a drought needs |
+| Moth: clean-air rules | 4 | 6 generations: during soot years, pale moths ++ and dark −− | works against a dark population |
+| Plant more food plants (all scenarios) | 2 | 3 generations: ×1.3 babies | the population gets crowded sooner |
+| Bring in migrants | 3 | 6 migrants with a chosen variant, other traits random (like the lab) | migrants' other traits may be bad right now |
+| Wildlife corridor | 5 | 2 random migrants each generation for 5 generations | no say in their traits |
+| Captive breeding (**MS-LS4-5**) | 4 | next generation, up to 8 animals with a chosen variant are kept safe and breed only with each other, so their babies carry it | their other traits come along too: breeding for one trait can narrow the others |
 
-**Misconception guard:** every action card names what it changes ("this changes the habitat" / "this changes who is in the population")
-and the same rule appears as in Lab mode: *You can change the environment or who is in the population. The environment decides who survives.*
+Every action card in the shop says the same rule as the lab: *You can change the habitat or who is in the population.
+The environment decides who survives. No animal's traits ever change.* An engine test checks that no action changes an animal
+that's already alive.
 
-**Size:** about a day of work on top of the current app. It reuses the engine; the new parts are the points, the action cards, and
-a habitat modifier in the survival formula (one extra column per action, like an event).
+**Game balance** (`node family/natural-selection-lab/dev/game-balance.cjs`, 400 games each; % = survived every generation):
+
+| Player habit | Finch | Moth | Tundra | Desert | Marsh |
+|---|---|---|---|---|---|
+| Does nothing | 99% | 62% | 7% | 23% | 27% |
+| Spends at random | 99% | 86% | 40% | 55% | 71% |
+| Only grows the population | 99% | 83% | 26% | 40% | 62% |
+| Reads warnings, protects variation | 100% | 100% | 98% | 97% | 100% |
+
+Careful play almost always wins, and it also keeps the most variation (11–15 variants vs 0.5–6 for doing nothing),
+so its score is clearly higher. Doing nothing usually fails in the main scenarios.
+
+**Questions for Mom about the game:** Is captive breeding framed well for LS4-5? Should the game be open from the start, or only after
+a student has finished one lab run? Are the habitat actions realistic enough?
