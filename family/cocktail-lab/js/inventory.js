@@ -25,7 +25,7 @@ export function mountInventory(root, app) {
       h('div', { class: 'cl-row cl-row--between' },
         h('h2', { id: 'inv-h', class: 'cl-h2' }, 'Inventory'),
         h('button', { type: 'button', class: 'fam-btn fam-btn--small', onclick: () => edit(null) }, '+ Add')),
-      h('p', { class: 'cl-muted' }, 'Only in-stock items are suggested as fixes. Starter values are typical for each style; check the bottle and mark it verified.'),
+      h('p', { class: 'cl-muted' }, 'Only in-stock items are suggested as fixes. Values are typical for each style until you check the bottle and mark it verified.'),
       search,
       h('div', { class: 'cl-grid2 cl-gap' }, cat, stock),
       h('label', { class: 'cl-check', for: 'inv-verify' }, verifyBox, ' Only items that still need verifying'),
@@ -38,7 +38,7 @@ export function mountInventory(root, app) {
         h('button', { type: 'button', class: 'fam-btn fam-btn--outline', onclick: exportInv }, 'Export JSON'),
         h('button', { type: 'button', class: 'fam-btn fam-btn--outline', onclick: importInv }, 'Import JSON')),
       seedBox,
-      h('button', { type: 'button', class: 'fam-btn fam-btn--quiet cl-danger', onclick: resetInv }, 'Reset to starter library')));
+      h('button', { type: 'button', class: 'fam-btn fam-btn--quiet cl-danger', onclick: resetInv }, 'Reset to bar list')));
 
   function matches(i) {
     if (filters.cat && i.category !== filters.cat) return false;

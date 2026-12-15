@@ -13,7 +13,9 @@ const E = await import(pathToFileURL(join(app, 'js', 'engine.js')).href);
 const B = await import(pathToFileURL(join(app, 'js', 'balance.js')).href);
 const seed = JSON.parse(readFileSync(join(app, 'data', 'inventory.seed.json'), 'utf8'));
 const classics = JSON.parse(readFileSync(join(app, 'data', 'classics.json'), 'utf8')).recipes;
-const inv = seed.ingredients;
+// The math tests treat every library item as in stock: they check the engine, not her bar.
+// (Her real stock is in the seed; "fixes only use in-stock ingredients" builds its own stock list.)
+const inv = seed.ingredients.map((i) => ({ ...i, inStock: true }));
 
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg || ''} expected ${b} ± ${tol}, got ${a}`);
 const byName = (n) => JSON.parse(JSON.stringify(classics.find((r) => r.name === n)));
@@ -231,6 +233,15 @@ test('seed schema', () => {
     assert.ok(!('price' in i) && !('cost' in i), 'no prices in the seed');
   }
   for (const r of classics) for (const l of r.lines) assert.ok(ids.has(l.ingredientId), `${r.name}: ${l.ingredientId}`);
+});
+
+// Her bar holds a Massachusetts wine, malt and cordials license (M.G.L. c.138 s.12). A "liqueur or cordial"
+// is a distilled-spirit product with at least 2.5% sugar by weight (s.1), so no straight spirits in stock.
+test('in-stock spirits are cordials (her license)', () => {
+  for (const i of seed.ingredients) {
+    if (!i.inStock || !['spirit', 'liqueur'].includes(i.category)) continue;
+    assert.ok(i.sugarGPer100ml >= 2.5, `${i.id}: a straight spirit (under 2.5 g sugar) can't be stocked under her license`);
+  }
 });
 
 const D = await import(pathToFileURL(join(app, 'js', 'data.js')).href);

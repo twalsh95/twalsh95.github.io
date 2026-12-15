@@ -11,7 +11,7 @@ cocktail-lab/
   index.html                 Page shell (from family/template), gift card, tabs
   app.css                    App styles on top of ../shared/family.css
   sw.js                      Offline service worker, scoped to /family/cocktail-lab/
-  data/inventory.seed.json   Starter ingredient library (edit this for the real bar)
+  data/inventory.seed.json   Her real bar (in stock), then recipe-reference items (out of stock)
   data/classics.json         Example recipes + calibration set for the balance bands
   js/engine.js               Math: units, dilution, ABV, sugar, acid, flavor, batch plan, pour cost (no DOM)
   js/balance.js              Drink family, target bands, flags, fixes (no DOM)
@@ -81,7 +81,27 @@ Each entry in `data/inventory.seed.json` under `ingredients`:
 Do **not** put prices, costs, supplier names or anything personal in this file. Pour cost is entered
 in the app and stays in the browser's localStorage.
 
-### Adding the real bar list
+### How the seed is laid out
+
+Her real bar comes first: every bottle and mixer she has, `inStock: true`. An empty `brand` means
+the brand is still to be filled in (the note says "Brand TBD").
+
+Her bar holds a Massachusetts wine, malt and cordials license (M.G.L. c.138 s.12). Under s.1 a "liqueur or
+cordial" is a distilled-spirit product with at least 2.5% sugar by weight, with no alcohol cap. So she can stock
+wine (vermouth counts, up to 24%), beer and cordials, but not straight gin, vodka, rum, tequila or whiskey: her
+"vodka" (`wellhouse_cordial`) and "gin" (`gin_cordial`) are cordial versions. Every in-stock `spirit` or
+`liqueur` must have `sugarGPer100ml` of at least 2.5; the test "in-stock spirits are cordials" checks this.
+ABVs on the cordial spirits are guesses until checked against the label.
+
+After her bar come the ingredients the example recipes (`classics.json`) and the tests need that she does
+not have (lime juice, bitters, gin, vermouth...). They are `inStock: false`, so the recipe builder marks those
+lines "Out" and fixes never suggest them, but the example recipes still calculate. Each note says whether
+her license allows it. Tick one in stock if she
+buys it. Do not delete these: the calibration tests read them.
+
+To fill in a brand: edit `brand` (and `abv`, `sugarGPer100ml` from the label), keep the `id`, bump `seedVersion`.
+
+### Adding a new bottle
 
 1. Copy an existing entry, give it a new `id`, and fill in the label values.
 2. Set `estimated` to `false` only if the numbers came from that bottle; leave `verified` for her to tick in the app.
