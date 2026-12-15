@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Light Lab</title>
+
+<link rel="stylesheet" href="src/app.css">
+</head>
+<body>
+<header class="top">
+  <a class="home-link" href="../" aria-label="Back to your studio">&larr;</a>
+  <h1><span class="brand">Light Lab</span></h1>
+  <div class="toolbar" role="toolbar" aria-label="Studio">
+    <div class="group" role="radiogroup" aria-label="Gear" id="modeToggle">
+      <button type="button" role="radio" data-mode="room" class="seg">Real kit</button>
+      <button type="button" role="radio" data-mode="open" class="seg">Open studio</button>
+    </div>
+    <div class="group" id="presets" role="group" aria-label="Presets"></div>
+    <button id="learnBtn" type="button" class="learn-btn" aria-pressed="false" aria-controls="learn">Learn</button>
+    <div class="group">
+      <button id="undo" type="button" title="Undo (Ctrl+Z)" aria-label="Undo">↶ Undo</button>
+      <button id="redo" type="button" title="Redo (Ctrl+Y)" aria-label="Redo">↷ Redo</button>
+    </div>
+    <details class="menu" id="saveMenu">
+      <summary class="solid">Save / open</summary>
+      <div class="menu-items" role="menu">
+        <button id="savePng" type="button" role="menuitem">Save picture (PNG)</button>
+        <button id="savePdf" type="button" role="menuitem">Save one-page PDF</button>
+        <button id="saveSetup" type="button" role="menuitem">Save setup file</button>
+        <button id="openSetup" type="button" role="menuitem">Open a setup file…</button>
+        <button id="reset" type="button" role="menuitem">Start over (three-point)</button>
+      </div>
+    </details>
+    <input id="openFile" type="file" accept=".json,application/json" hidden>
+  </div>
+</header>
+
+<div id="error" class="error" role="alert" hidden></div>
+<div id="notice" class="notice" role="dialog" aria-labelledby="noticeTitle" hidden>
+  <h2 id="noticeTitle">What Light Lab saves</h2>
+  <p>Your current setup is kept in this browser only, so it's still here next time on this computer. Nothing is sent anywhere, and there's no sign-in.</p>
+  <p>To keep a copy, open <strong>Save / open</strong>: save the picture, a one-page PDF, or a setup file you can open again later.</p>
+  <button id="noticeOk" type="button" class="solid">Got it</button>
+</div>
+
+<main class="studio">
+  <section class="card view-card" aria-labelledby="viewTitle">
+    <div class="card-head">
+      <h2 id="viewTitle">Camera view</h2>
+      <span class="view-tools">
+        <button id="compareBtn" type="button" class="small" aria-pressed="false" title="Freeze this picture, then change something and compare">Compare</button>
+        <button id="bigBtn" type="button" class="small" aria-pressed="false" title="Make the camera view bigger (Esc to close)">⤢ Bigger</button>
+      </span>
+      <span id="qualityRow" class="quality">
+        <label for="quality">Quality</label>
+        <select id="quality" aria-describedby="qualityNote">
+          <option value="auto" selected>Auto</option>
+          <option value="low">Low (fastest)</option>
+          <option value="medium">Medium</option>
+          <option value="high">High (sharpest)</option>
+        </select>
+        <span id="qualityNote" class="visually-hidden"></span>
+      </span>
+    </div>
+    <div id="view" class="view">
+      <canvas id="portrait" class="portrait" role="img"></canvas>
+      <img id="beforeImg" class="before-img" alt="" hidden>
+      <span id="beforeTag" class="cmp-tag before" hidden>Before</span>
+      <span id="nowTag" class="cmp-tag now" hidden>Now</span>
+    </div>
+    <div id="compareBar" class="compare-bar" hidden>
+      <label for="wipe">Before ↔ Now</label>
+      <input id="wipe" type="range" min="0" max="100" value="50" aria-label="Slide between the before and now pictures">
+      <button id="restoreBefore" type="button" class="small" title="Go back to the setup you froze (Undo returns)">Use before setup</button>
+      <button id="stopCompare" type="button" class="small">Done</button>
+    </div>
+    <div id="camerabar" class="camerabar" aria-label="Camera settings"></div>
+    <details id="describeBox" class="describe" open>
+      <summary>What the camera sees</summary>
+      <div id="description" aria-live="polite"></div>
+    </details>
+    <p class="note">A simplified studio: real skin, hair and lights are more complicated. Build your instincts here, then try them with a real camera.</p>
+  </section>
+
+  <section class="card map-card" aria-labelledby="mapTitle">
+    <div class="card-head">
+      <h2 id="mapTitle">The studio</h2>
+      <div class="group" role="radiogroup" aria-label="Studio view" id="viewToggle">
+        <button type="button" role="radio" data-view="map" class="seg small" aria-checked="true">From above</button>
+        <button type="button" role="radio" data-view="3d" class="seg small" aria-checked="false">3D studio</button>
+      </div>
+    </div>
+    <div id="chips" class="chips" role="toolbar" aria-label="Lights"></div>
+    <div id="map"></div>
+    <div id="studio3d" class="studio3d-wrap" hidden>
+      <p class="hint studio3d-help">Drag a light to move it across the floor; hold Shift and drag to raise or lower it. Drag empty space to look around. Scroll or pinch to zoom.</p>
+    </div>
+    <div id="sideview" class="sideview"></div>
+    <div id="studio" class="studio-add"></div>
+    <details class="keys">
+      <summary>Keyboard</summary>
+      <p class="hint">Tab to a light on the map, then: arrow keys move it (Shift for small steps), <kbd>+</kbd> <kbd>−</kbd> power, <kbd>Space</kbd> on or off, <kbd>Delete</kbd> remove. In the side view, up and down arrows change the height. <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes.</p>
+    </details>
+  </section>
+
+  <div class="side">
+    <section class="card learn" id="learn" aria-label="Learn" hidden></section>
+    <section class="card" id="inspector" aria-label="Selected light"></section>
+    <section class="card scene" aria-label="Scene">
+      <details class="section" open><summary>Backdrop</summary><div id="backdrop"></div></details>
+      <details class="section"><summary>Subject</summary><div id="subject"></div></details>
+      <details class="section"><summary>Camera</summary><div id="camera"></div></details>
+    </section>
+  </div>
+</main>
+<p id="status" class="visually-hidden" aria-live="polite"></p>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
