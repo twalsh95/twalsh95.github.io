@@ -1,0 +1,15 @@
+{
+  "schema": "campaign", "v": 1, "id": "caravan", "status": "outline",
+  "title": "Forty Wagons",
+  "tone": "Frontier grit and road-trip comedy. Weather is the main villain until it isn't.",
+  "premise": "A caravan master hires the party to get forty wagons over the mountains before the passes close. Someone wants the caravan to fail, and the cargo isn't what the manifest says. A large companion is welcome on this road, and optional.",
+  "startLevel": 4,
+  "chapters": [
+    { "id": "ch1", "title": "Roll Call", "summary": "Meet the caravan, its forty drivers, and its one suspicious crate." },
+    { "id": "ch2", "title": "The Washout", "summary": "A bridge is out, a river is up, and somebody cut the ropes." },
+    { "id": "ch3", "title": "Toll Road", "summary": "Bandits who are very polite about robbing you." },
+    { "id": "ch4", "title": "Snowbound", "summary": "Trapped at a waystation with the saboteur, and nobody can leave." },
+    { "id": "ch5", "title": "The High Pass", "summary": "Avalanche country, a stampede, and the truth about the cargo." },
+    { "id": "ch6", "title": "Down the Far Side", "summary": "A race to the market town with the saboteur's employers waiting." }
+  ]
+}

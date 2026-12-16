@@ -1,0 +1,14 @@
+{
+  "schema": "campaign", "v": 1, "id": "carnival", "status": "outline",
+  "title": "The Clockwork Carnival",
+  "tone": "Whimsical mystery. Bright lights, wind-up performers, and something wrong under the big top.",
+  "premise": "A traveling carnival of clockwork wonders arrives in town, and performers start winding down for good. The party investigates a ringmaster, a jealous rival, and a carousel that only turns at midnight.",
+  "startLevel": 1,
+  "chapters": [
+    { "id": "ch1", "title": "Roll Up, Roll Up", "summary": "The carnival arrives, and the strongman automaton stops mid-lift." },
+    { "id": "ch2", "title": "The Hall of Mirrors", "summary": "Witnesses who can't agree on what they saw, because they saw themselves." },
+    { "id": "ch3", "title": "Behind the Big Top", "summary": "Rival acts, sabotaged springs, and a missing key." },
+    { "id": "ch4", "title": "The Midnight Carousel", "summary": "A ride that goes somewhere it shouldn't." },
+    { "id": "ch5", "title": "Grand Finale", "summary": "Unmask the culprit in front of a full house." }
+  ]
+}
