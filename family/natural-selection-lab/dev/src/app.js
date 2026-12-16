@@ -31,7 +31,11 @@
     var spec = S && S.customs && S.customs[id];
     if (!spec) return null;
     var key = JSON.stringify(spec);
-    if (!customCache[id] || customCache[id].key !== key) customCache[id] = { key: key, sc: CU.build(spec, COMMON, id) };
+    if (!customCache[id] || customCache[id].key !== key) {
+      var built = null;
+      try { if (!CU.validate(spec).length) built = CU.build(spec, COMMON, id); } catch (e) { built = null; }   // designs from an older version are skipped
+      customCache[id] = { key: key, sc: built };
+    }
     return customCache[id].sc;
   }
   function customList() { return Object.keys((S && S.customs) || {}).map(scById).filter(Boolean); }
@@ -39,7 +43,7 @@
   var S = sGet(KEY) || fresh();
   var prefs = sGet(PREFS) || { scale: 0, speak: false, motion: false };
   /* Lab mode and Field Station (game) mode each keep their own live run; `run` is the one on screen. */
-  function load(r) { var s0 = r && scById(r.scenarioId); if (!s0) return null; E.attach(r, s0); if (!r.steps) r.steps = s0.steps; return r; }
+  function load(r) { var s0 = r && scById(r.scenarioId); if (!s0 || (r.pop && r.pop.length && !r.pop[0].a)) return null; E.attach(r, s0); if (!r.steps) r.steps = s0.steps; return r; }
   var labRun = load(S.live), gameRun = load(S.liveGame);
   var run = S.mode === 'game' ? gameRun : labRun;
   function setMode(m) {
@@ -166,8 +170,8 @@
     for (var k = 0; k < 10; k++) { var a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? r * .55 : r * 1.3; pts.push((x + rr * Math.cos(a)).toFixed(1), (y + rr * Math.sin(a)).toFixed(1)); }
     return '<polygon class="' + cls + '" points="' + pts.join(' ') + '"' + extra + '/>';
   }
-  function legend(t) {
-    return h('div', { class: 'legend' }, t.variants.map(function (name, v) {
+  function legend(t, labels) {
+    return h('div', { class: 'legend' }, (labels || t.variants).map(function (name, v) {
       return h('span', null, h('span', { html: '<svg viewBox="0 0 36 16" aria-hidden="true"><line x1="2" y1="8" x2="34" y2="8" class="c' + v + '" stroke-width="2.5" stroke-dasharray="' + DASH[v] + '"/>' + shape(v, 18, 8, 4.5, 'c' + v) + '</svg>' }), name);
     }));
   }
@@ -212,11 +216,13 @@
     return s + '</svg>';
   }
   function bandsFor(r, s) { return r.events.map(function (e) { return { start: e.start, end: e.end, label: evDef(s, e.id).title }; }); }
-  function traitChart(r, s, ti, small, sel) {
+  function traitChart(r, s, ti, small, sel, alleles) {
     var H = r.history, t = s.traits[ti];
-    var lines = t.variants.map(function (_, v) { return { v: v, vals: H.map(function (hh) { return E.freqPct(hh, ti)[v]; }) }; });
-    var now = E.freqPct(H[H.length - 1], ti);
-    var desc = t.name + ' over time. Now: ' + t.variants.map(function (n, v) { return n + ' ' + pct(now[v]); }).join(', ') + '.';
+    var labels = alleles ? allelesOf(s)[ti].names.map(function (a) { return 'allele ' + a; }) : t.variants;
+    var freq = function (hh) { return alleles ? (E.alleleFreq(hh, ti) || labels.map(function () { return 0; })) : E.freqPct(hh, ti); };
+    var lines = labels.map(function (_, v) { return { v: v, vals: H.map(function (hh) { return freq(hh)[v]; }) }; });
+    var now = freq(H[H.length - 1]);
+    var desc = t.name + (alleles ? ' alleles' : '') + ' over time. Now: ' + labels.map(function (n, v) { return n + ' ' + pct(now[v]); }).join(', ') + '.';
     return chartSVG({ lines: lines, steps: r.steps || s.steps, yMax: 1, pct: true, bands: bandsFor(r, s), upTo: r.gen, xLabel: function (g) { return genShort(s, g); }, desc: desc, h: small ? 130 : 170, sel: sel });
   }
   function popChart(r, s, sel) {
@@ -404,8 +410,14 @@
       h('h2', null, 'Traits in this population'),
       h('p', null, 'Each ' + s.organism + ' has one variant of each trait, inherited from its parents. It keeps that variant its whole life.'),
       h('div', { class: 'tablewrap' }, h('table', null,
-        h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Trait'), h('th', { scope: 'col' }, 'Variants'), h('th', { scope: 'col' }, 'What it does'))),
-        h('tbody', null, s.traits.map(function (t) { return h('tr', null, h('th', { scope: 'row' }, t.name), h('td', null, t.variants.join(' / ')), h('td', null, s.custom ? h('span', null, h('strong', null, t.typeName + '. '), t.note) : t.note)); })))),
+        h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Trait'), h('th', { scope: 'col' }, 'Variants'), h('th', { scope: 'col' }, 'What it does'), h('th', { scope: 'col' }, 'Inheritance'))),
+        h('tbody', null, s.traits.map(function (t) { return h('tr', null, h('th', { scope: 'row' }, t.name), h('td', null, t.variants.join(' / ')), h('td', null, t.note), h('td', null, modeShort(s, t))); })))),
+      h('h2', null, 'How the traits are inherited'),
+      h('p', null, 'Every ' + s.organism + ' has two alleles for each trait: one from its mother and one from its father. Its pair of alleles is its ', h('strong', null, 'genotype'), '. The variant it shows is its ', h('strong', null, 'phenotype'),
+        '. Homozygous means both alleles are the same; heterozygous means they are different.'),
+      h('div', { class: 'inherit' }, s.traits.map(function (t, ti) {
+        return h('details', { class: 'card' }, h('summary', null, h('strong', null, t.name), ' · ', modeShort(s, t)), h('p', null, inheritText(s, ti)), genoTable(s, ti));
+      })),
       LOCK.table ? h('div', { class: 'card' }, h('h2', null, 'Effects table (shown by your teacher)'), effectsTable(s)) : null,
       h('div', { class: 'row', style: 'margin-top:1rem' },
         LOCK.s && !TEACHER ? null : btn('Back', function () { go('home'); }),
@@ -414,9 +426,50 @@
     ]);
   }
 
+  /* ---------- genetics, in words ---------- */
+  var anCache = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function allelesOf(s) { var a = anCache && anCache.get(s); if (!a) { a = E.alleleNames(s); if (anCache) anCache.set(s, a); } return a; }
+  function cap1(x) { return x.charAt(0).toUpperCase() + x.slice(1); }
+  /* One sentence on how a trait is inherited. */
+  function inheritText(s, ti) {
+    var t = s.traits[ti], g = E.genetics(t), an = allelesOf(s)[ti], v = t.variants;
+    if (g.mode === 'series') {
+      var chain = g.order.map(function (x) { return v[x] + ' (' + an.names[x] + ')'; }).join(' > ');
+      var rec = g.order[g.k - 1];
+      return 'Dominant and recessive. Dominance order: ' + chain + '. ' + cap1(v[g.order[0]]) + ' is dominant: one ' + an.names[g.order[0]] + ' allele is enough to show it. ' +
+        cap1(v[rec]) + ' is recessive: it only shows in ' + an.names[rec] + an.names[rec] + ' animals.' + (t.gnote ? ' ' + t.gnote : '');
+    }
+    if (g.mode === 'incomplete' && g.k === 2) return 'Incomplete dominance. Neither allele is dominant. ' + an.names[0] + an.names[1] + ' animals show a blend of ' + v[0] + ' and ' + v[2] + ': ' + v[1] + '.' + (t.gnote ? ' ' + t.gnote : '');
+    if (g.mode === 'incomplete') return 'Incomplete dominance with three alleles (' + an.names.join(', ') + '). Neither is dominant: each allele pulls the trait its way, so the six genotypes blend into five variants.';
+    if (g.k === 2) return 'Codominance. Both alleles show at once. ' + an.names[0] + an.names[1] + ' animals are ' + v[1] + ': they show ' + v[0] + ' and ' + v[2] + ' together.';
+    return 'Codominance, like human blood types. ' + an.names[1] + ' and ' + an.names[2] + ' are codominant, so ' + an.names[1] + an.names[2] + ' animals are ' + v[3] + '. ' +
+      an.names[0] + ' is recessive: ' + v[0] + ' only shows in ' + an.names[0] + an.names[0] + ' animals.';
+  }
+  /* Each variant with the genotypes that show it. */
+  function genoList(s, ti) {
+    var t = s.traits[ti], g = E.genetics(t), an = allelesOf(s)[ti];
+    return t.variants.map(function (vn, v) {
+      return { variant: vn, genos: g.genos[v].map(function (p) { return { text: E.genoText(t, an, p), homo: p[0] === p[1] }; }) };
+    });
+  }
+  function genoTable(s, ti) {
+    return h('ul', { class: 'genos' }, genoList(s, ti).map(function (r) {
+      return h('li', null, h('strong', null, r.variant + ': '), r.genos.map(function (gg, i) {
+        return h('span', null, (i ? ', ' : ''), h('span', { class: 'geno' }, gg.text), ' ', h('span', { class: 'small' }, gg.homo ? '(homozygous)' : '(heterozygous)'));
+      }));
+    }));
+  }
+  function modeShort(s, t) {
+    var g = E.genetics(t);
+    return g.mode === 'series' ? cap1(t.variants[g.order[0]]) + ' is dominant' : g.mode === 'incomplete' ? 'Incomplete dominance' : 'Codominance';
+  }
+  function zyg(pair) { return pair[0] === pair[1] ? 'homozygous' : 'heterozygous'; }
+
   /* ---------- make your own scenario ---------- */
   function viewBuild() {
-    var D = S.draft || (S.draft = CU.blank()), L = CU.LIMITS;
+    var D = S.draft;
+    if (!D || !Array.isArray(D.traits) || D.traits.some(function (t) { return !t || !CU.libById(t.lib); })) D = S.draft = CU.blank();
+    var L = CU.LIMITS;
     var errBox = h('div', { role: 'alert', class: 'errs', tabindex: '-1' });
     function keep() { save(); }
     function redo(focusId) { save(); render(); if (focusId) { var el = document.getElementById(focusId); if (el) el.focus(); } }
@@ -425,28 +478,45 @@
       for (var k in attrs) a[k] = attrs[k];
       return h('span', { class: 'field' }, h('label', { for: id }, label), h('input', a));
     }
-    var used = {};
-    D.traits.forEach(function (t) { if (t.type && t.type !== 'looks') used[t.type] = true; });
+    // a preview scenario so allele letters match what the student will see later
+    var preview = { traits: D.traits.map(function (t, i) { var lib = CU.libById(t.lib); return { id: 't' + i, name: lib.name, variants: lib.variants, inherit: t.mode === 'series' ? { mode: 'series', order: t.order } : { mode: t.mode } }; }) };
+    var taken = {}, groups = {};
+    D.traits.forEach(function (t) { var lib = CU.libById(t.lib); taken[lib.id] = true; groups[lib.group] = lib.name; });
 
     var traitCards = D.traits.map(function (t, i) {
-      var ty = CU.typeById(t.type);
-      var typeSel = h('select', { id: 'tt-' + i, onchange: function (e) { t.type = e.target.value; redo('tt-' + i); } },
-        h('option', { value: '' }, 'Choose a type…'),
-        CU.TYPES.map(function (x) { return h('option', { value: x.id, selected: x.id === t.type, disabled: !x.many && used[x.id] && x.id !== t.type }, x.name + ' (' + x.what + ')'); }));
-      var vars = t.variants.map(function (v, j) {
-        var lab = j === 0 && ty ? 'Variant 1 (' + ty.lo + ')' : j === t.variants.length - 1 && ty ? 'Variant ' + (j + 1) + ' (' + ty.hi + ')' : 'Variant ' + (j + 1);
-        return text('tv-' + i + '-' + j, lab, v, function (x) { t.variants[j] = x; });
-      });
-      return h('fieldset', { class: 'traitcard' }, h('legend', null, 'Trait ' + (i + 1) + (t.name ? ': ' + t.name : '')),
-        h('div', { class: 'row' }, text('tn-' + i, 'Trait name', t.name, function (x) { t.name = x; }, { placeholder: 'e.g. Fur length' }),
-          h('span', { class: 'field' }, h('label', { for: 'tt-' + i }, 'What type of trait is it?'), typeSel)),
-        ty ? h('p', { class: 'small' }, ty.many ? ty.note + ' Variants can be in any order.' : 'Put the variants in order, from ' + ty.lo + ' to ' + ty.hi + '. ' + ty.note) : null,
-        h('div', { class: 'vars' }, vars),
-        h('div', { class: 'row' },
-          t.variants.length < L.variantsMax ? btn('+ Add a variant', function () { t.variants.push(''); redo('tv-' + i + '-' + (t.variants.length - 1)); }, 'btn--small') : null,
-          t.variants.length > L.variantsMin ? btn('− Remove last variant', function () { t.variants.pop(); redo('tn-' + i); }, 'btn--small btn--quiet') : null,
-          D.traits.length > L.traitsMin ? btn('Remove this trait', function () { D.traits.splice(i, 1); redo('add-trait'); }, 'btn--small btn--quiet') : null));
+      var lib = CU.libById(t.lib), n = lib.variants.length, modes = E.modesFor(n, lib.codom);
+      var modeBox = h('fieldset', { class: 'inh' }, h('legend', null, 'How is it inherited?'), h('div', { class: 'radios' }, modes.map(function (m) {
+        return h('label', { class: 'radio' }, h('input', { type: 'radio', name: 'm-' + i, value: m, checked: t.mode === m, id: 'm-' + i + '-' + m,
+          onchange: function () { t.mode = m; if (m === 'series' && !t.order) t.order = CU.defaultOrder(lib); redo('m-' + i + '-' + m); } }), CU.LABELS.mode[m]);
+      })));
+      var orderBox = null;
+      if (t.mode === 'series') {
+        orderBox = h('div', null, h('p', { class: 'small', style: 'margin:.25rem 0' }, 'Dominance order, from most dominant to most recessive:'),
+          h('ol', { class: 'domorder' }, t.order.map(function (v, r) {
+            var label = r === 0 ? ' (dominant)' : r === n - 1 ? ' (recessive)' : '';
+            return h('li', null, h('span', null, h('strong', null, lib.variants[v]), label), ' ',
+              btn('↑', function () { var o = t.order; o.splice(r, 1); o.splice(r - 1, 0, v); redo('up-' + i + '-' + (r - 1)); }, 'btn--small', { id: 'up-' + i + '-' + r, 'aria-label': 'Make ' + lib.variants[v] + ' more dominant', disabled: r === 0 }),
+              btn('↓', function () { var o = t.order; o.splice(r, 1); o.splice(r + 1, 0, v); redo('dn-' + i + '-' + (r + 1)); }, 'btn--small', { id: 'dn-' + i + '-' + r, 'aria-label': 'Make ' + lib.variants[v] + ' more recessive', disabled: r === n - 1 }));
+          })));
+      }
+      return h('fieldset', { class: 'traitcard' }, h('legend', null, lib.name),
+        h('p', null, h('span', { class: 'chips' }, lib.variants.map(function (v, j) { return h('span', { class: 'chip chip--v' }, h('span', { html: '<svg viewBox="0 0 16 16" aria-hidden="true" width="14" height="14">' + shape(j, 8, 8, 5, 'c' + j) + '</svg>' }), v); }))),
+        h('p', { class: 'small' }, lib.note, lib.in ? ' (Also in: ' + lib.in + '.)' : ''),
+        modeBox, orderBox,
+        h('details', { class: 'small' }, h('summary', null, 'Genotypes'), h('p', null, inheritText(preview, i)), genoTable(preview, i)),
+        h('div', { class: 'row' }, btn('Remove ' + lib.name, function () { D.traits.splice(i, 1); redo('add-sel'); }, 'btn--small btn--quiet')));
     });
+
+    var noteEl = h('p', { class: 'small', 'aria-live': 'polite' });
+    var addSel = h('select', { id: 'add-sel', onchange: function () { var lib = CU.libById(addSel.value); noteEl.textContent = lib ? lib.variants.join(' · ') + '. ' + lib.note : ''; } },
+      h('option', { value: '' }, 'Choose a trait…'),
+      CU.CATS.map(function (c) {
+        return h('optgroup', { label: c.name }, CU.LIBRARY.filter(function (x) { return x.cat === c.id; }).map(function (x) {
+          var why = taken[x.id] ? ' (added)' : groups[x.group] ? ' (you have ' + groups[x.group] + ')' : '';
+          return h('option', { value: x.id, disabled: !!why }, x.name + ' — ' + x.variants.length + ' variants' + why);
+        }));
+      }));
+    var full = D.traits.length >= L.traitsMax;
 
     var hab = CU.habById(D.habitat);
     var cov = hab ? CU.coverage(D) : [];
@@ -458,8 +528,8 @@
 
     add(main, [
       h('h1', null, 'Make your own scenario'),
-      h('p', null, 'Invent an organism, give it traits, and choose where it lives. You decide what your organism is like. ', h('strong', null, 'You don\'t decide which traits help: '),
-        'that comes from each trait\'s type and the habitat, using the same rules as the other scenarios.'),
+      h('p', null, 'Invent an organism, choose its traits from the trait list, decide how each trait is inherited, and choose where it lives. ', h('strong', null, 'You don\'t decide which variants help: '),
+        'that is built into each trait and habitat, using the same rules as the other scenarios.'),
       h('div', { class: 'row' }, btn('Fill in an example', function () { ask('Replace your design with an example?', 'This replaces everything on this page with a ready-made example you can change.', 'Use the example', function () { S.draft = CU.example(); redo(); }); }, 'btn--small'),
         btn('Start over', function () { ask('Start over?', 'This clears everything on this page.', 'Start over', function () { S.draft = CU.blank(); redo(); }); }, 'btn--small btn--quiet')),
 
@@ -469,10 +539,19 @@
         h('p', { class: 'small' }, 'Use made-up names, not real people\'s names. Nothing you type here leaves this browser tab.')),
 
       h('section', { 'aria-labelledby': 'b2' }, h('h2', { id: 'b2' }, '2. Its traits (' + L.traitsMin + ' to ' + L.traitsMax + ')'),
-        h('p', null, 'Each trait has ' + L.variantsMin + ' to ' + L.variantsMax + ' variants. Every ' + (D.name || 'organism') + ' has one variant of each trait, inherited from its parents, and keeps it for life.'),
-        h('p', { class: 'small' }, 'Tip: the lab puts each variant in front of the trait\'s name, like "long antennae" or "no paddle feet". Name variants so that reads well.'),
-        traitCards,
-        D.traits.length < L.traitsMax ? btn('+ Add a trait', function () { D.traits.push({ name: '', type: '', variants: ['', '', ''] }); redo('tn-' + (D.traits.length - 1)); }, '', { id: 'add-trait' }) : h('span', { id: 'add-trait', tabindex: '-1' })),
+        h('p', null, 'Every ' + (D.name || 'organism') + ' has two alleles for each trait, one from each parent. Its alleles (its genotype) decide which variant it shows (its phenotype). For each trait, choose how that works:'),
+        h('ul', { class: 'small' },
+          h('li', null, h('strong', null, 'Dominant and recessive: '), 'one allele hides the other. You choose the dominance order.'),
+          h('li', null, h('strong', null, 'Incomplete dominance: '), 'neither allele is dominant. One of each gives a blend in between.'),
+          h('li', null, h('strong', null, 'Codominance: '), 'both alleles show at once, like a roan coat with red and white hairs. Only some traits can do this.')),
+        h('div', { class: 'card addtrait' },
+          h('div', { class: 'row' }, h('span', { class: 'field' }, h('label', { for: 'add-sel' }, full ? 'You have ' + L.traitsMax + ' traits (the most)' : 'Add a trait (' + D.traits.length + ' of ' + L.traitsMax + ' chosen)'), addSel),
+            btn('Add', function () {
+              var id = addSel.value; if (!id || full) { addSel.focus(); return; }
+              D.traits.push(CU.pick(id)); redo('add-sel');
+            }, 'btn--primary', { disabled: full })),
+          noteEl),
+        traitCards),
 
       h('section', { class: 'card', 'aria-labelledby': 'b3' }, h('h2', { id: 'b3' }, '3. Its habitat'),
         h('div', { class: 'habs' }, CU.HABITATS.map(function (x) {
@@ -573,6 +652,7 @@
       steps('found'), h('h1', null, 'Found your population'),
       coach(s, 'found'),
       h('p', null, 'You\'re starting a population of ' + s.founders + ' ' + s.organisms + '. For each trait, choose which variants are in it and how common each one is. A mix gives the population ', h('strong', null, 'variation'), '.'),
+      h('p', { class: 'small' }, 'You choose phenotypes (what the founders look like). The lab gives each founder a genotype that shows that variant. Founders that show a dominant variant may carry a hidden recessive allele, so recessive variants can turn up in later generations.'),
       h('div', { class: 'card' }, rows),
       h('fieldset', null, h('legend', null, 'Type of run'),
         h('div', { class: 'radios' },
@@ -680,9 +760,9 @@
           h('h2', { class: 'h3' }, 'Population size'), popEl),
         expEl),
       h('details', { class: 'card' }, h('summary', null, h('strong', null, 'See every ' + s.organism)),
-        h('p', { class: 'small' }, 'Each shape is one ' + s.organism + ', showing the trait you picked above. A ring means it was born earlier and survived. A dashed ring means it just arrived as a migrant.'),
+        h('p', { class: 'small' }, 'Each shape is one ' + s.organism + ', showing the trait you picked above. A ring means it was born earlier and survived. A dashed ring means it just arrived as a migrant. Click any ' + s.organism + ' to see its genotype and phenotype.'),
         legendEl, iconsEl,
-        h('div', { class: 'row' }, btn('Follow one ' + s.organism, function () { pickFollow(); update(); }, 'btn--small')), followEl),
+        h('div', { class: 'row' }, btn('Follow a random ' + s.organism, function () { pickFollow(); update(); }, 'btn--small')), followEl),
       h('details', { class: 'card' }, h('summary', null, h('strong', null, 'Show all the numbers as a table')), tableEl),
       h('p', { class: 'small' }, 'Seed ' + run.seed + (run.control ? ' · Control run (no actions)' : ''))
     ]);
@@ -691,8 +771,14 @@
       if (!run.pop.length) return;
       var alive = run.pop.filter(function (i) { return !follow || i.id !== follow.id; });
       var ind = alive[Math.floor(Math.random() * alive.length)] || run.pop[0];
-      follow = { id: ind.id, g: ind.g.slice(), since: run.gen, scId: s.id, born: ind.born };
+      setFollow(ind);
     }
+    function setFollow(ind) { follow = { id: ind.id, g: ind.g.slice(), a: ind.a ? ind.a.map(function (p) { return p.slice(); }) : null, since: run.gen, scId: s.id, born: ind.born, mom: ind.mom, dad: ind.dad }; }
+    iconsEl.addEventListener('click', function (e) {
+      var gEl = e.target.closest && e.target.closest('[data-id]'); if (!gEl) return;
+      var id = +gEl.getAttribute('data-id'), ind = run.pop.filter(function (x) { return x.id === id; })[0];
+      if (ind) { setFollow(ind); update(); }
+    });
 
     function update() {
       var H = run.history, last = H[H.length - 1], t = s.traits[showTrait];
@@ -730,10 +816,16 @@
       tabs.forEach(function (b, i) { b.setAttribute('aria-selected', i === showTrait ? 'true' : 'false'); b.tabIndex = i === showTrait ? 0 : -1; });
       traitEl.setAttribute('aria-labelledby', 'tab-' + showTrait);
       traitEl.innerHTML = '';
-      add(traitEl, [h('div', { class: 'row row--between' }, h('h2', { class: 'h3' }, 'How common each ' + (t.noun || t.name.toLowerCase()) + ' variant is'), legend(t)),
-        h('div', { html: traitChart(run, s, showTrait, false, sel) }),
-        stackBar(E.freqPct(H[sel], showTrait), t),
-        h('p', { class: 'small' }, 'Shaded bands are events. Click the chart to look at one ' + s.stepName.toLowerCase() + '.')]);
+      var AL = S.chartAlleles && !!H[sel].ac, an = allelesOf(s)[showTrait];
+      var aLabels = an.names.map(function (a) { return 'allele ' + a; });
+      var viewBtns = h('div', { class: 'seg', role: 'group', 'aria-label': 'Show' },
+        btn('Variants', function () { S.chartAlleles = false; save(); update(); }, 'btn--small', { 'aria-pressed': AL ? 'false' : 'true' }),
+        btn('Alleles', function () { S.chartAlleles = true; save(); update(); }, 'btn--small', { 'aria-pressed': AL ? 'true' : 'false' }));
+      add(traitEl, [h('div', { class: 'row row--between' }, h('h2', { class: 'h3' }, AL ? 'How common each ' + (t.noun || t.name.toLowerCase()) + ' allele is' : 'How common each ' + (t.noun || t.name.toLowerCase()) + ' variant is'), viewBtns),
+        legend(t, AL ? aLabels : null),
+        h('div', { html: traitChart(run, s, showTrait, false, sel, AL) }),
+        AL ? stackBar(E.alleleFreq(H[sel], showTrait), { variants: aLabels }) : stackBar(E.freqPct(H[sel], showTrait), t),
+        h('p', { class: 'small' }, AL ? 'Each ' + s.organism + ' carries two alleles. ' + inheritText(s, showTrait) : 'Shaded bands are events. Click the chart to look at one ' + s.stepName.toLowerCase() + '.')]);
       popEl.innerHTML = popChart(run, s, sel);
       // explorer
       renderExplorer(sel);
@@ -746,17 +838,28 @@
         if (ind.migrant && ind.age === 0 && ind.born === run.gen) svg += '<circle cx="' + cx + '" cy="' + cy + '" r="11" fill="none" stroke="var(--ink)" stroke-dasharray="3 2"/>';
         else if (ind.age > 0) svg += '<circle cx="' + cx + '" cy="' + cy + '" r="11" fill="none" stroke="var(--ink-soft)" stroke-width="1.5"/>';
         if (follow && ind.id === follow.id) svg += '<circle cx="' + cx + '" cy="' + cy + '" r="12.5" fill="none" stroke="var(--focus)" stroke-width="3"/>';
-        svg += shape(v, cx, cy, 6.5, 'c' + v);
+        svg += '<g data-id="' + ind.id + '" class="pick"><rect x="' + (cx - cell / 2) + '" y="' + (cy - cell / 2) + '" width="' + cell + '" height="' + cell + '" fill="transparent"/>' + shape(v, cx, cy, 6.5, 'c' + v) + '</g>';
       });
       var counts = last.counts[showTrait];
       iconsEl.innerHTML = '<svg viewBox="0 0 ' + (cols * cell) + ' ' + (rows * cell) + '" role="img" aria-label="' + esc(n + ' individuals. ' + t.variants.map(function (vn, v) { return vn + ': ' + counts[v]; }).join(', ')) + '">' + svg + '</svg>';
       followEl.innerHTML = '';
       if (follow && follow.scId === s.id) {
         var still = run.pop.filter(function (i) { return i.id === follow.id; })[0];
-        var traitsTxt = s.traits.map(function (tt, ti) { return tt.name.toLowerCase() + ': ' + tt.variants[follow.g[ti]]; }).join(', ');
-        add(followEl, h('p', { class: 'callout', style: 'margin:.5rem 0 0' }, still
-          ? 'Following #' + follow.id + ' (blue ring), age ' + still.age + '. Its traits: ' + traitsTxt + '. ' + (run.gen > follow.since ? 'Same as when you started following it. Individuals don\'t change their traits.' : '')
-          : '#' + follow.id + ' is no longer alive. Its traits stayed the same its whole life: ' + traitsTxt + '.'));
+        var ans = allelesOf(s);
+        var rowsF = s.traits.map(function (tt, ti) {
+          var pair = follow.a && follow.a[ti];
+          return h('tr', null, h('th', { scope: 'row' }, tt.name),
+            h('td', null, h('span', { class: 'geno' }, pair ? E.genoText(tt, ans[ti], pair) : '?'), pair ? h('span', { class: 'small', style: 'display:block' }, zyg(pair)) : null),
+            h('td', null, tt.variants[follow.g[ti]]));
+        });
+        var family = follow.born > 0 && follow.mom ? 'Born in ' + genLabel(s, follow.born).toLowerCase() + ' to #' + follow.mom + ' and #' + follow.dad + '. It got one allele for each trait from each parent. ' : follow.born === 0 ? 'One of the founders. ' : '';
+        add(followEl, h('div', { class: 'callout', style: 'margin:.5rem 0 0' },
+          h('p', { style: 'margin-top:0' }, still
+            ? 'Following #' + follow.id + ' (blue ring), age ' + still.age + '. ' + family + (run.gen > follow.since ? 'Its genes and traits are the same as when you started following it. Individuals don\'t change.' : '')
+            : '#' + follow.id + ' is no longer alive. Its genes and traits stayed the same its whole life. ' + family),
+          h('div', { class: 'tablewrap' }, h('table', { class: 'small' }, h('caption', { class: 'sr-only' }, 'Genotype and phenotype of #' + follow.id),
+            h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Trait'), h('th', { scope: 'col' }, 'Genotype (alleles)'), h('th', { scope: 'col' }, 'Phenotype (variant)'))),
+            h('tbody', null, rowsF)))));
       }
       tableEl.innerHTML = ''; add(tableEl, dataTable(run, s, showTrait));
       // buttons

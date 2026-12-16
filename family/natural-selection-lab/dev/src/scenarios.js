@@ -86,7 +86,7 @@
       realFacts: 'The dark form was first recorded near Manchester in 1848. By the 1890s about 98% of moths there were dark. After clean-air laws in the 1950s, the dark form became rare again. In real moths dark color is dominant; this model skips that and gives each baby the color of one parent.',
       defaultMix: 'even',
       traits: [
-        { id: 'color', name: 'Wing color', variants: ['pale', 'speckled', 'dark'], note: 'Moths that match the bark are harder for birds to spot.' },
+        { id: 'color', name: 'Wing color', sym: 'C', variants: ['pale', 'speckled', 'dark'], inherit: { mode: 'series', order: [2, 1, 0] }, note: 'Moths that match the bark are harder for birds to spot.', gnote: 'Real peppered moths work this way: dark (carbonaria) is dominant over speckled (insularia), which is dominant over pale (typica).' },
         { id: 'size', name: 'Body size', variants: ['small', 'medium', 'large'], note: 'Large moths lay more eggs, but their caterpillars need more food.' },
         { id: 'emerge', name: 'Emergence time', noun: 'emergence', variants: ['early', 'mid', 'late'], note: 'When adults come out in spring. Timing affects weather risks.' },
         { id: 'hearing', name: 'Hearing', variants: ['dull', 'average', 'keen'], note: 'Moths can hear bat calls. Keen-eared moths hide at every sound, which cuts into mating time.' },
@@ -138,7 +138,7 @@
       traits: [
         { id: 'fur', name: 'Fur thickness', noun: 'fur', variants: ['thin', 'medium', 'thick'], note: 'Thick fur keeps heat in, and can overheat an animal in a warm spell.' },
         { id: 'size', name: 'Body size', variants: ['small', 'medium', 'large'], note: 'Large bodies lose heat slowly and dig well. Small ones hide easily.' },
-        { id: 'coat', name: 'Coat shade', noun: 'coat', variants: ['dark', 'medium', 'pale'], note: 'Dark blends with bare ground; pale blends with snow.' },
+        { id: 'coat', name: 'Coat shade', noun: 'coat', variants: ['dark', 'medium', 'pale'], inherit: { mode: 'series', order: [0, 1, 2] }, note: 'Dark blends with bare ground; pale blends with snow.' },
         { id: 'claws', name: 'Claw size', noun: 'claws', variants: ['small', 'medium', 'large'], note: 'Big claws dig through hard, icy snow, but take energy to grow.' },
         { id: 'fat', name: 'Fat reserves', variants: ['low', 'medium', 'high'], note: 'Fat gets an animal through deep cold, but makes it slower.' },
         { id: 'litter', name: 'Litter size', variants: ['small', 'medium', 'large'], note: 'Large litters mean more babies, but mothers struggle to feed them in hard times.' }
@@ -189,7 +189,7 @@
         { id: 'kidney', name: 'Water-saving kidneys', noun: 'water saving', variants: ['low', 'medium', 'high'], note: 'Highly efficient kidneys save water, but cost energy.' },
         { id: 'hearing', name: 'Hearing chambers', variants: ['small', 'medium', 'large'], note: 'Large chambers hear the low sounds of a striking snake. They cost energy to build.' },
         { id: 'size', name: 'Body size', variants: ['small', 'medium', 'large'], note: 'Small bodies shed heat and need less water; large bodies hold heat on cold nights.' },
-        { id: 'fur', name: 'Fur shade', noun: 'fur', variants: ['sandy', 'tan', 'dark'], note: 'Fur that matches the ground is harder for predators to see.' },
+        { id: 'fur', name: 'Fur shade', noun: 'fur', variants: ['sandy', 'tan', 'dark'], inherit: { mode: 'series', order: [2, 1, 0] }, gnote: 'In real rock pocket mice, dark fur is dominant.', note: 'Fur that matches the ground is harder for predators to see.' },
         { id: 'legs', name: 'Hind leg length', noun: 'hind legs', variants: ['short', 'medium', 'long'], note: 'Long legs leap away from snake strikes, but cost energy to build.' }
       ],
       conditions: {
@@ -244,7 +244,7 @@
         { id: 'climb', name: 'Climbing ability', noun: 'climbing', variants: ['poor', 'fair', 'good'], note: 'Good climbers escape high water up grass stems, where hawks can see them.' },
         { id: 'salt', name: 'Salt tolerance', variants: ['low', 'medium', 'high'], note: 'Some kidneys can handle salty water. That costs energy when fresh water is around.' },
         { id: 'size', name: 'Body size', variants: ['small', 'medium', 'large'], note: 'Big bodies have stamina and stay warm; small ones hide easily.' },
-        { id: 'fur', name: 'Fur shade', noun: 'fur', variants: ['light', 'brown', 'dark'], note: 'Brown blends with marsh grass; light blends with snow.' }
+        { id: 'fur', name: 'Fur shade', noun: 'fur', variants: ['light', 'brown', 'dark'], inherit: { mode: 'series', order: [1, 2, 0] }, note: 'Brown blends with marsh grass; light blends with snow.' }
       ],
       conditions: {
         normal: { name: 'Normal', s: { swim: ['0', '0', '-'], salt: ['0', '0', '-'], fur: ['-', '0', '0'] } },

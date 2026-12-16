@@ -239,3 +239,17 @@ dialog.shop { width: min(40rem, calc(100vw - 1.5rem)); max-width: none; max-heig
 .radio.hab span { display: block; }
 .errs:not(:empty) { border-left: 4px solid var(--danger); background: var(--surface-2); padding: .75rem 1rem; border-radius: 0 var(--r) var(--r) 0; margin-top: 1rem; }
 .errs ul { margin: .25rem 0 0; }
+.geno { font-family: var(--display); font-size: 1.1em; font-weight: 700; color: var(--ink); letter-spacing: .03em; white-space: nowrap; }
+.genos { list-style: none; padding: 0; margin: .25rem 0; display: grid; gap: .2rem; }
+.inherit details { margin-bottom: .5rem; }
+.inherit summary { cursor: pointer; min-height: var(--tap); display: flex; align-items: center; flex-wrap: wrap; gap: .25rem; }
+.domorder { margin: .25rem 0 .5rem; padding-left: 1.5rem; }
+.domorder li { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; margin-bottom: .25rem; }
+.domorder li > span:first-child { min-width: 9rem; }
+.chip--v { display: inline-flex; align-items: center; gap: .3rem; margin: 0 .25rem .25rem 0; }
+.addtrait select { min-height: var(--tap); }
+.inh { margin: .5rem 0; }
+.seg { display: inline-flex; gap: .25rem; }
+.seg .btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.icons .pick { cursor: pointer; }
+.traitcard details > summary { min-height: var(--tap); display: flex; align-items: center; cursor: pointer; }

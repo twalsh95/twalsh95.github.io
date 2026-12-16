@@ -126,6 +126,115 @@
   function zeros(t) { var a = []; for (var i = 0; i < nv(t); i++) a.push(0); return a; }
   function evenMix(t) { return zeros(t).map(function () { return 1; }); }
 
+  /* ---------- genetics ----------
+     Every individual carries two alleles per trait (one from each parent). Its variant (phenotype) comes from the pair.
+     t.inherit = { mode, order }:
+       'series'     complete dominance: one allele per variant; the animal shows the most dominant allele it carries.
+                    order lists variant indexes from most dominant to most recessive.
+       'incomplete' neither allele dominant; one of each gives a blend. 3 variants: 2 alleles. 5 variants: 3 alleles (additive).
+       'codominant' both alleles show. 3 variants: 2 alleles, the middle variant is "both".
+                    4 variants: like blood types: allele 0 recessive (variant 0); alleles 1 and 2 codominant (variant 3 = both).
+     Alleles are numbered; allele x is homozygous-shown as variant home[x]. */
+  var GCACHE = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function defaultInherit(t) { var n = nv(t); return n === 3 || n === 5 ? { mode: 'incomplete' } : { mode: 'series' }; }
+  function makeGenetics(n, inh) {
+    var mode = inh && inh.mode || (n === 3 || n === 5 ? 'incomplete' : 'series'), k, home, table = [];
+    var i, j;
+    if (mode === 'series') {
+      var order = inh && inh.order && inh.order.length === n ? inh.order.slice() : Array.from({ length: n }, function (_, x) { return x; });
+      k = n; home = Array.from({ length: n }, function (_, x) { return x; });
+      for (i = 0; i < k; i++) { table.push([]); for (j = 0; j < k; j++) table[i].push(order.indexOf(i) <= order.indexOf(j) ? i : j); }
+      return { mode: mode, k: k, home: home, table: table, order: order, n: n };
+    }
+    if ((mode === 'incomplete' || mode === 'codominant') && n === 3) {
+      k = 2; home = [0, 2]; table = [[0, 1], [1, 2]];
+    } else if (mode === 'incomplete' && n === 5) {
+      k = 3; home = [0, 2, 4];
+      for (i = 0; i < k; i++) { table.push([]); for (j = 0; j < k; j++) table[i].push(i + j); }
+    } else if (mode === 'codominant' && n === 4) {
+      k = 3; home = [0, 1, 2]; table = [[0, 1, 2], [1, 1, 3], [2, 3, 2]];
+    } else return makeGenetics(n, { mode: 'series' });
+    return { mode: mode, k: k, home: home, table: table, n: n };
+  }
+  function genetics(t) {
+    var g = GCACHE && GCACHE.get(t);
+    if (g) return g;
+    g = makeGenetics(nv(t), t.inherit || defaultInherit(t));
+    // genotypes (allele pairs, low index first) that show each variant
+    g.genos = Array.from({ length: g.n }, function () { return []; });
+    for (var x = 0; x < g.k; x++) for (var y = x; y < g.k; y++) g.genos[g.table[x][y]].push([x, y]);
+    if (GCACHE) GCACHE.set(t, g);
+    return g;
+  }
+  /* Which inheritance patterns fit a trait with n variants. */
+  function modesFor(n, canCodom) {
+    var m = ['series'];
+    if (n === 3 || n === 5) m.push('incomplete');
+    if (canCodom && (n === 3 || n === 4)) m.push('codominant');
+    return m;
+  }
+  function pheno(t, pair) { return genetics(t).table[pair[0]][pair[1]]; }
+  /* A random genotype that shows variant v. */
+  function genoFor(t, v, rand) { var gs = genetics(t).genos[v]; return gs[Math.floor(rand() * gs.length)].slice(); }
+  function makeInd(sc, run, pairs, extra) {
+    var ind = { id: run.nextId++, a: pairs, g: sc.traits.map(function (t, ti) { return pheno(t, pairs[ti]); }), age: 0, born: run.gen };
+    for (var k in extra) ind[k] = extra[k];
+    return ind;
+  }
+  function alleleTally(sc, list) {
+    return sc.traits.map(function (t, ti) {
+      var c = []; for (var i = 0; i < genetics(t).k; i++) c.push(0);
+      list.forEach(function (ind) { if (ind.a) { c[ind.a[ti][0]]++; c[ind.a[ti][1]]++; } });
+      return c;
+    });
+  }
+  /* Allele names for a scenario: dominant = capital letter, recessive = small letter; middle alleles in a dominance
+     series and blending/codominant alleles get a superscript from their variant's name (like Cᵐ, Bˢ). */
+  var SUPS = { a: 'ᵃ', b: 'ᵇ', c: 'ᶜ', d: 'ᵈ', e: 'ᵉ', f: 'ᶠ', g: 'ᵍ', h: 'ʰ', i: 'ⁱ', j: 'ʲ', k: 'ᵏ', l: 'ˡ', m: 'ᵐ', n: 'ⁿ', o: 'ᵒ', p: 'ᵖ', r: 'ʳ', s: 'ˢ', t: 'ᵗ', u: 'ᵘ', v: 'ᵛ', w: 'ʷ', x: 'ˣ', y: 'ʸ', z: 'ᶻ', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵' };
+  function supText(str) { return str.toLowerCase().split('').map(function (c) { return SUPS[c] || c; }).join(''); }
+  function tagsFor(t, idxs) {
+    var words = idxs.map(function (v) { return (t.variants[v] || '').toLowerCase().replace(/[^a-z]/g, '') || 'x' + v; });
+    var tags = words.map(function (w) { return w.charAt(0); });
+    if (tags.every(function (x, i) { return tags.indexOf(x) === i; })) return tags;
+    return idxs.map(function (v, i) { return String(i + 1); });   // first letters clash: number them instead
+  }
+  function alleleNames(sc) {
+    var used = {};
+    return sc.traits.map(function (t) {
+      var initials = t.name.split(/[^A-Za-z]+/).filter(Boolean).map(function (w) { return w.charAt(0); }).reverse().join('');
+      var cands = ((t.sym || '') + t.name.charAt(0) + initials + t.name + 'ABCDEFGHJKMNPRSTUWXYZ').toUpperCase().replace(/[^A-Z]/g, '').split('');
+      var L = cands.filter(function (c) { return !used[c] && c !== 'O' && c !== 'I' && c !== 'Q' && c !== 'V'; })[0] || 'G';
+      used[L] = true;
+      var l = L.toLowerCase(), g = genetics(t), names = [];
+      if (g.mode === 'series') {
+        var mid = g.order.slice(1, -1), tags = tagsFor(t, mid);
+        for (var x = 0; x < g.k; x++) {
+          var r = g.order.indexOf(x);
+          names.push(r === 0 ? L : r === g.k - 1 ? l : l + supText(tags[mid.indexOf(x)]));
+        }
+      } else if (g.mode === 'codominant' && g.n === 4) {
+        var t2 = tagsFor(t, [1, 2]);
+        names = [l, L + supText(t2[0]), L + supText(t2[1])];
+      } else {
+        var t3 = tagsFor(t, g.home);
+        names = g.home.map(function (v, i) { return L + supText(t3[i]); });
+      }
+      return { letter: L, names: names };
+    });
+  }
+  /* A genotype as text, dominant allele first: 'Cc', 'BˢBˡ'. */
+  function genoText(t, an, pair) {
+    var g = genetics(t), p = pair.slice();
+    if (g.mode === 'series') p.sort(function (x, y) { return g.order.indexOf(x) - g.order.indexOf(y); });
+    else if (g.mode === 'codominant' && g.n === 4) p.sort(function (x, y) { return (x === 0) - (y === 0) || x - y; });
+    return an.names[p[0]] + an.names[p[1]];
+  }
+  function alleleFreq(h, ti) {
+    var c = h.ac && h.ac[ti]; if (!c) return null;
+    var n = c.reduce(function (a, b) { return a + b; }, 0);
+    return c.map(function (x) { return n ? x / n : 0; });
+  }
+
   /* Founding counts per trait from tenths, e.g. [6,2,2] of 40 -> [24,8,8]. Exact, not random. */
   function foundingCounts(n, w) {
     var tot = w.reduce(function (a, b) { return a + b; }, 0);
@@ -161,12 +270,11 @@
       var w = opts.mix[t.id] && opts.mix[t.id].length === nv(t) ? opts.mix[t.id] : evenMix(t);
       var counts = foundingCounts(n, w), list = [];
       counts.forEach(function (c, v) { for (var k = 0; k < c; k++) list.push(v); });
-      return shuffle(list, rand);
+      // each founder gets a genotype that shows its variant (dominant variants may hide a recessive allele)
+      return shuffle(list, rand).map(function (v) { return genoFor(t, v, rand); });
     });
-    for (var i = 0; i < n; i++) {
-      run.pop.push({ id: run.nextId++, g: cols.map(function (l) { return l[i]; }), age: 0, born: 0 });
-    }
-    run.history.push({ gen: 0, n: n, counts: tally(sc, run.pop), conds: ['normal'], density: density(sc, n), migrants: 0 });
+    for (var i = 0; i < n; i++) run.pop.push(makeInd(sc, run, cols.map(function (l) { return l[i]; })));
+    run.history.push({ gen: 0, n: n, counts: tally(sc, run.pop), ac: alleleTally(sc, run.pop), conds: ['normal'], density: density(sc, n), migrants: 0 });
     return run;
   }
 
@@ -179,14 +287,19 @@
   function pushMigrants(run, n, traitIndex, variant) {
     var sc = run.sc;
     for (var k = 0; k < n; k++) {
-      var g = sc.traits.map(function (t, ti) { return ti === traitIndex ? variant : Math.floor(rngNext(run) * nv(t)); });
-      run.pop.push({ id: run.nextId++, g: g, age: 0, born: run.gen, migrant: true });
+      var rand = function () { return rngNext(run); };
+      var pairs = sc.traits.map(function (t, ti) {
+        if (ti === traitIndex) return genoFor(t, variant, rand);
+        var k = genetics(t).k, x = Math.floor(rand() * k), y = Math.floor(rand() * k);
+        return x <= y ? [x, y] : [y, x];
+      });
+      run.pop.push(makeInd(sc, run, pairs, { migrant: true }));
     }
   }
   function refreshLast(run, migrants) {
     var sc = run.sc, last = run.history[run.history.length - 1];
     last.migrants = (last.migrants || 0) + migrants;
-    last.n = run.pop.length; last.counts = tally(sc, run.pop); last.density = density(sc, run.pop.length);
+    last.n = run.pop.length; last.counts = tally(sc, run.pop); last.ac = alleleTally(sc, run.pop); last.density = density(sc, run.pop.length);
   }
 
   /* Gene flow: add migrants who all carry one chosen variant. Other traits are random. */
@@ -280,7 +393,7 @@
       surv.forEach(function (ind) { delete ind.captive; });
       run.pop = surv;
       run.over = true; run.extinct = true; run.survived = run.gen - 1;
-      base.n = surv.length; base.counts = sv; base.births = 0; base.bc = sc.traits.map(zeros);
+      base.n = surv.length; base.counts = sv; base.ac = alleleTally(sc, surv); base.births = 0; base.bc = sc.traits.map(zeros);
       base.oldAge = 0; base.extinct = true;
       run.history.push(base);
       return base;
@@ -299,15 +412,16 @@
       var exp = births * (fertility(sc, a.g, conds) + fertility(sc, b.g, conds)) / 2;
       var k = Math.floor(exp); if (rand() < exp - k) k++;
       for (var j = 0; j < k; j++) {
-        var g = a.g.map(function (x, ti) {
-          var v = rand() < 0.5 ? x : b.g[ti];
-          if (rand() < sc.mutation) { // shift to a neighboring variant
-            var top = nv(sc.traits[ti]) - 1;
-            v = v === 0 ? 1 : v === top ? top - 1 : (rand() < 0.5 ? v - 1 : v + 1);
-          }
-          return v;
+        // one allele from each parent, chosen at random (Mendel's law of segregation)
+        var pairs = sc.traits.map(function (t, ti) {
+          var top = genetics(t).k - 1;
+          var p = [a.a[ti][rand() < 0.5 ? 0 : 1], b.a[ti][rand() < 0.5 ? 0 : 1]].map(function (x) {
+            if (rand() < sc.mutation / 2) x = x === 0 ? 1 : x === top ? top - 1 : (rand() < 0.5 ? x - 1 : x + 1); // rare mutation to a neighboring allele
+            return x;
+          });
+          return p[0] <= p[1] ? p : [p[1], p[0]];
         });
-        kids.push({ id: 0, g: g, age: 0, born: run.gen, mom: a.id, dad: b.id });
+        kids.push({ id: 0, a: pairs, g: sc.traits.map(function (t, ti) { return pheno(t, pairs[ti]); }), age: 0, born: run.gen, mom: a.id, dad: b.id });
       }
     }
     var adults = [], oldAge = 0;
@@ -320,7 +434,7 @@
     run.pop = adults.concat(kids);
     var steps = run.steps || sc.steps;
     if (run.gen >= steps) { run.over = true; run.survived = steps; }
-    base.n = run.pop.length; base.counts = tally(sc, run.pop); base.births = kids.length; base.bc = tally(sc, kids); base.oldAge = oldAge;
+    base.n = run.pop.length; base.counts = tally(sc, run.pop); base.ac = alleleTally(sc, run.pop); base.births = kids.length; base.bc = tally(sc, kids); base.oldAge = oldAge;
     if (G) { base.earned = GAME.earn[density(sc, run.pop.length)]; G.points += base.earned; }
     run.history.push(base);
     return base;
@@ -399,7 +513,8 @@
   var api = {
     PTS: PTS, STEP: STEP, P_MIN: P_MIN, P_MAX: P_MAX, makeRng: makeRng, schedule: schedule, activeConds: activeConds,
     density: density, densityConds: densityConds, cond: cond,
-    survivalChance: survivalChance, foundingCounts: foundingCounts, nv: nv, evenMix: evenMix, createRun: createRun, attach: attach,
+    survivalChance: survivalChance, foundingCounts: foundingCounts, nv: nv, evenMix: evenMix,
+    genetics: genetics, makeGenetics: makeGenetics, alleleNames: alleleNames, genoText: genoText, modesFor: modesFor, pheno: pheno, alleleFreq: alleleFreq, createRun: createRun, attach: attach,
     canAct: canAct, addMigrants: addMigrants, step: step, GAME: GAME, gameSteps: gameSteps, gameActions: gameActions, buy: buy, gameScore: gameScore, cards: cards, freqPct: freqPct, traitEffects: traitEffects,
     analyze: analyze, simulate: simulate
   };

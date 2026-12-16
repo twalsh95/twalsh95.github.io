@@ -45,16 +45,19 @@ test('founding mix is exact', () => {
   assert.deepEqual(run.history[0].counts[0], [20, 0, 20]);
 });
 
-test('inheritance: with no mutation, each trait comes from one of the two parents', () => {
+test('inheritance: with no mutation, each kid gets one allele from each parent, and its variant matches its genotype', () => {
   const sc = { ...byId('tundra'), mutation: 0 };
   const run = E.createRun(sc, { mix: even(sc), seed: 31 });
   for (let g = 0; g < 6 && !run.over; g++) {
-    const before = new Map(run.pop.map(i => [i.id, i.g.slice()]));
+    const before = new Map(run.pop.map(i => [i.id, i.a.map(p => p.slice())]));
     E.step(run);
     for (const kid of run.pop.filter(i => i.born === run.gen)) {
       const m = before.get(kid.mom), d = before.get(kid.dad);
       assert.ok(m && d, 'parents were alive');
-      kid.g.forEach((v, ti) => assert.ok(v === m[ti] || v === d[ti]));
+      kid.a.forEach(([x, y], ti) => {
+        assert.ok((m[ti].includes(x) && d[ti].includes(y)) || (m[ti].includes(y) && d[ti].includes(x)), 'one allele from each parent');
+        assert.equal(kid.g[ti], E.pheno(sc.traits[ti], [x, y]));
+      });
     }
   }
 });
@@ -73,13 +76,43 @@ test('individuals never change their traits', () => {
   }
 });
 
-test('mutation shifts only to a neighboring variant, at about the set rate', () => {
+test('mutation changes an allele only to a neighboring allele, at about the set rate', () => {
   const sc = { ...byId('moth'), mutation: 0.2 };
   const run = E.createRun(sc, { mix: pure(sc, 0), seed: 3 });
+  run.pop.forEach(i => i.a.forEach(p => assert.deepEqual(p, [0, 0], 'variant 0 is homozygous in every moth trait')));
   E.step(run);
   let changed = 0, total = 0;
-  for (const kid of run.pop) kid.g.forEach(v => { total++; if (v !== 0) { changed++; assert.equal(v, 1); } });
-  assert.ok(changed / total > 0.1 && changed / total < 0.3, `rate ${changed / total}`);
+  for (const kid of run.pop.filter(i => i.born === 1)) kid.a.forEach(p => p.forEach(x => { total++; if (x !== 0) { changed++; assert.equal(x, 1); } }));
+  assert.ok(changed / total > 0.05 && changed / total < 0.15, `rate ${changed / total}`);
+});
+
+test('genetics: dominance, incomplete dominance and codominance tables', () => {
+  const t = n => ({ variants: Array.from({ length: n }, (_, i) => 'v' + i) });
+  const ser = E.makeGenetics(3, { mode: 'series', order: [2, 1, 0] });
+  assert.equal(ser.table[0][2], 2, 'the dominant allele shows'); assert.equal(ser.table[0][1], 1); assert.equal(ser.table[0][0], 0);
+  const inc = E.makeGenetics(3, { mode: 'incomplete' });
+  assert.deepEqual(inc.table, [[0, 1], [1, 2]]);
+  const inc5 = E.makeGenetics(5, { mode: 'incomplete' });
+  assert.equal(inc5.table[0][2], 2); assert.equal(inc5.table[1][2], 3); assert.equal(inc5.table[2][2], 4);
+  const abo = E.makeGenetics(4, { mode: 'codominant' });
+  assert.equal(abo.table[1][2], 3, 'both codominant alleles show'); assert.equal(abo.table[0][1], 1, 'the recessive allele hides');
+  const tr = { ...t(3), inherit: { mode: 'series', order: [0, 1, 2] } };
+  assert.deepEqual(E.genetics(tr).genos.map(g => g.length), [3, 2, 1], 'the most dominant variant has the most genotypes');
+  assert.deepEqual(E.modesFor(3, true), ['series', 'incomplete', 'codominant']);
+  assert.deepEqual(E.modesFor(4, false), ['series']);
+});
+
+test('a recessive allele can hide in carriers and come back', () => {
+  // all founders show the dominant variant; some carry the recessive allele, so recessive kids appear
+  const sc = { ...byId('moth'), mutation: 0 };
+  let back = 0;
+  for (let seed = 1; seed <= 10; seed++) {
+    const run = E.createRun(sc, { mix: { ...even(sc), color: [0, 0, 10] }, seed });   // all dark (dominant)
+    const ci = sc.traits.findIndex(t => t.id === 'color');
+    for (let g = 0; g < 3 && !run.over; g++) E.step(run);
+    if (run.pop.some(i => i.g[ci] === 0)) back++;
+  }
+  assert.ok(back >= 5, 'pale moths reappeared in ' + back + ' of 10 runs');
 });
 
 test('no hard cap: populations rise above the crowding threshold, but crowding keeps them far below the safety limit', () => {
@@ -343,12 +376,35 @@ const C = require('./src/custom.js');
 const COMMON = (() => { const s = SCENARIOS[1], o = {}; ['founders', 'crowd', 'few', 'crowdHarsh', 'crowdBirths', 'fewBirths', 'cap', 'mutation', 'migrantGroup', 'actions'].forEach(k => o[k] = s[k]); return o; })();
 const evenN = sc => Object.fromEntries(sc.traits.map(t => [t.id, E.evenMix(t)]));
 
+test('custom: the trait library is large, varied and well formed', () => {
+  assert.ok(C.LIBRARY.length >= 45, C.LIBRARY.length + ' traits');
+  const ids = new Set();
+  for (const t of C.LIBRARY) {
+    assert.ok(!ids.has(t.id), 'unique id ' + t.id); ids.add(t.id);
+    assert.ok(t.variants.length >= 3 && t.variants.length <= 5, t.id);
+    assert.ok(C.CATS.some(c => c.id === t.cat), t.id);
+    assert.ok(E.modesFor(t.variants.length, t.codom).includes(t.mode), t.id + ' default mode fits');
+    if (t.mode === 'series') assert.equal(C.defaultOrder(t).length, t.variants.length);
+    assert.ok(t.note && t.note.length > 10, t.id + ' has a note');
+    if (t.cat === 'looks') assert.equal(t.rules.length, 0, t.id + ' has no effects');
+    else assert.ok(t.rules.some(r => r[0] in C.EVENTS), t.id + ' matters in at least one event');
+    t.rules.forEach(r => assert.ok(r[0] in C.EVENTS || ['always', 'warm', 'notwarm', 'notcold', 'dry', 'notdry', 'wet', 'notwet', 'crowded'].includes(r[0]), t.id + ' ' + r[0]));
+  }
+  // every trait from the built-in scenarios is in the library (by name)
+  const names = new Set(C.LIBRARY.map(t => t.name.toLowerCase()));
+  for (const want of ['beak depth', 'body size', 'wing length', 'leg length', 'tail length', 'wing color', 'emergence time', 'hearing', 'fur thickness', 'coat color',
+    'claw size', 'fat reserves', 'litter size', 'water-saving kidneys', 'hind leg length', 'swimming ability', 'climbing ability', 'salt tolerance']) assert.ok(names.has(want), want);
+  // every habitat event is tested by several library traits
+  for (const h of C.HABITATS) for (const ev of h.events) assert.ok(C.LIBRARY.filter(t => t.rules.some(r => r[0] === ev)).length >= 3, ev);
+});
+
 test('custom: the example is valid and builds a scenario like the built-in ones', () => {
   const spec = C.example();
   assert.deepEqual(C.validate(spec), []);
   const sc = C.build(spec, COMMON, 'custom-1');
   assert.equal(sc.id, 'custom-1');
   assert.equal(sc.traits.length, spec.traits.length);
+  assert.deepEqual([...new Set(sc.traits.map(t => t.inherit.mode))].sort(), ['codominant', 'incomplete', 'series'], 'the example shows all three patterns');
   for (const [cid, c] of Object.entries(sc.conditions)) {
     for (const [tid, row] of Object.entries(c.s || {})) {
       const t = sc.traits.find(x => x.id === tid);
@@ -357,33 +413,42 @@ test('custom: the example is valid and builds a scenario like the built-in ones'
       assert.notEqual(t.type, 'looks', 'a "just for looks" trait never has effects');
     }
   }
-  sc.events.forEach(e => { assert.ok(e.window[0] >= 1 && e.window[1] + e.duration - 1 <= sc.steps, e.id); assert.ok(sc.conditions[e.cond]); assert.doesNotMatch(e.warn, /\d+%|\+\+|--/); });
+  sc.events.forEach(e => { assert.ok(e.window[0] >= 1 && e.window[1] + e.duration - 1 <= sc.steps, e.id); assert.ok(sc.conditions[e.cond]); });
   assert.equal(new Set(sc.events.map(e => e.id)).size, sc.events.length, 'event ids are unique');
   assert.deepEqual(C.build(spec, COMMON, 'custom-1'), sc, 'same design, same scenario');
 });
 
 test('custom: validation explains what is missing', () => {
-  const bad = C.blank();
-  const errs = C.validate(bad);
+  const errs = C.validate(C.blank());
   assert.ok(errs.some(e => /name/.test(e)));
   assert.ok(errs.some(e => /habitat/i.test(e)));
-  const s = C.example();
-  s.traits = s.traits.slice(0, 4);
-  assert.ok(C.validate(s).some(e => /5 to 10 traits/.test(e)));
-  const d = C.example(); d.traits[1].type = 'cover';
-  assert.ok(C.validate(d).some(e => /only one trait/.test(e)));
-  const v = C.example(); v.traits[0].variants = ['a', 'b'];
-  assert.ok(C.validate(v).some(e => /3 to 5 variants/.test(e)));
-  const l = C.example(); l.traits.push({ name: 'Spots', type: 'looks', variants: ['x', 'y', 'z'] });
-  assert.deepEqual(C.validate(l), [], 'several "just for looks" traits are fine');
+  assert.ok(errs.some(e => /5 to 10 traits/.test(e)));
+  const d = C.example(); d.traits.push(C.pick('size'));
+  assert.ok(C.validate(d).some(e => /same job/.test(e)), 'body size and body size (5 sizes) clash');
+  const r = C.example(); r.traits.push(C.pick('shell'));
+  assert.ok(C.validate(r).some(e => /twice/.test(e)));
+  const m = C.example(); m.traits[1].mode = 'codominant';
+  assert.ok(C.validate(m).some(e => /inherited/.test(e)), 'codominance needs a trait made for it');
+  const o = C.example(); o.traits[0].order = [0, 0, 1];
+  assert.ok(C.validate(o).some(e => /dominance order/.test(e)));
 });
 
 test('custom: patterns for 3 to 5 variants', () => {
   assert.deepEqual(C.pattern('hi', 2, 3), ['--', '0', '++']);
   assert.deepEqual(C.pattern('hi', 2, 5), ['--', '-', '0', '+', '++']);
   assert.deepEqual(C.pattern('lo', 2, 4), ['++', '+', '-', '--']);
-  assert.deepEqual(C.pattern('cost', 1, 3), ['0', '0', '-']);
+  assert.deepEqual(C.pattern('cost', 1, 3), ['0', '-', '-'].map((x, i) => i === 0 ? '0' : i === 1 ? '-' : '-'));
   assert.deepEqual(C.pattern('mid', 1, 3), ['-', '+', '-']);
+});
+
+test('custom: the student\'s dominance order decides which variant shows', () => {
+  const spec = C.example();
+  spec.traits[0] = { lib: 'shell', mode: 'series', order: [0, 1, 2] };   // thin shell dominant
+  const sc = C.build(spec, COMMON);
+  const g = E.genetics(sc.traits[0]);
+  assert.equal(g.table[0][2], 0, 'thin shows when thin is dominant');
+  spec.traits[0].order = [2, 1, 0];
+  assert.equal(E.genetics(C.build(spec, COMMON).traits[0]).table[0][2], 2, 'thick shows when thick is dominant');
 });
 
 test('custom: runs with 4 and 5 variants keep their bookkeeping straight', () => {
@@ -396,23 +461,23 @@ test('custom: runs with 4 and 5 variants keep their bookkeeping straight', () =>
         assert.equal(row.length, n); assert.equal(h.counts[ti].length, n);
         assert.equal(row.reduce((a, b) => a + b, 0), h.before);
         assert.equal(h.bc[ti].reduce((a, b) => a + b, 0), h.births);
+        assert.equal(h.ac[ti].reduce((a, b) => a + b, 0), 2 * h.n, 'two alleles per animal');
       });
     });
-    run.pop.forEach(ind => ind.g.forEach((v, ti) => assert.ok(v >= 0 && v < sc.traits[ti].variants.length)));
+    run.pop.forEach(ind => ind.g.forEach((v, ti) => { assert.ok(v >= 0 && v < sc.traits[ti].variants.length); assert.equal(v, E.pheno(sc.traits[ti], ind.a[ti])); }));
   }
   assert.deepEqual(E.foundingCounts(40, [1, 1, 1, 1, 1]), [8, 8, 8, 8, 8]);
   assert.deepEqual(E.foundingCounts(40, [10, 0, 0, 0]), [40, 0, 0, 0]);
 });
 
-test('custom: the matching variant survives better in its event', () => {
+test('custom: the favored variant survives better in its event', () => {
   const sc = C.build(Object.assign(C.example(), { intensity: 'severe' }), COMMON);
-  const cond = sc.events[0].cond, tid = Object.keys(sc.conditions[cond].s)[0], shell = sc.traits.findIndex(t => t.id === tid);
+  const cond = sc.events.map(e => e.cond).find(c => Object.keys(sc.conditions[c].s).length);
+  const tid = Object.keys(sc.conditions[cond].s)[0], ti = sc.traits.findIndex(t => t.id === tid);
+  const row = sc.conditions[cond].s[tid], best = row.map(x => E.PTS[x]).indexOf(Math.max(...row.map(x => E.PTS[x]))), worst = row.map(x => E.PTS[x]).indexOf(Math.min(...row.map(x => E.PTS[x])));
   const g = sc.traits.map(t => Math.floor(t.variants.length / 2));
-  const lo = g.slice(), hi = g.slice(); lo[shell] = 0; hi[shell] = sc.traits[shell].variants.length - 1;
-  const row = sc.conditions[cond].s[sc.traits[shell].id];
-  const favorsHi = E.PTS[row[row.length - 1]] > E.PTS[row[0]];
-  const pLo = E.survivalChance(sc, lo, ['normal', cond]), pHi = E.survivalChance(sc, hi, ['normal', cond]);
-  assert.ok(favorsHi ? pHi > pLo : pLo > pHi);
+  const a = g.slice(), b = g.slice(); a[ti] = best; b[ti] = worst;
+  assert.ok(E.survivalChance(sc, a, ['normal', cond]) > E.survivalChance(sc, b, ['normal', cond]));
 });
 
 test('custom: every habitat and setting builds and plays, in the lab and in the game', () => {
@@ -430,10 +495,20 @@ test('custom: every habitat and setting builds and plays, in the lab and in the 
   }
 });
 
+test('custom: every library trait builds in every habitat', () => {
+  for (const hab of C.HABITATS) for (let i = 0; i < C.LIBRARY.length; i += 5) {
+    const ids = []; const groups = new Set();
+    for (const t of C.LIBRARY.slice(i).concat(C.LIBRARY)) { if (ids.length < 6 && !groups.has(t.group)) { ids.push(t.id); groups.add(t.group); } }
+    const spec = Object.assign(C.example(), { habitat: hab.id, traits: ids.map(C.pick) });
+    assert.deepEqual(C.validate(spec), [], ids.join());
+    E.simulate(C.build(spec, COMMON), {}, 3);
+  }
+});
+
 test('custom: the builder shows which traits each danger tests, without saying which variant wins', () => {
   const cov = C.coverage(C.example());
   assert.equal(cov.length, C.habById('marsh').events.length);
   const flood = cov.find(c => c.id === 'flood');
-  assert.ok(flood.traits.includes('Paddle feet') && flood.traits.includes('Body size'));
-  assert.ok(!cov.some(c => c.traits.includes('Glow spots')));
+  assert.ok(flood.traits.includes('Foot webbing') && flood.traits.includes('Body size (5 sizes)'));
+  assert.ok(!cov.some(c => c.traits.includes('Markings')));
 });

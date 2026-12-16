@@ -9,11 +9,13 @@ const r = E.makeRng(2024);
 const pick = a => a[Math.floor(r() * a.length)];
 
 function randomSpec(over) {
-  const types = C.TYPES.filter(t => !t.many).map(t => t.id).sort(() => r() - 0.5);
-  const nT = 5 + Math.floor(r() * 6), traits = [];
-  for (let i = 0; i < nT; i++) {
-    const type = r() < 0.15 ? 'looks' : types.pop() || 'looks', n = 3 + Math.floor(r() * 3);
-    traits.push({ name: 'T' + i, type, variants: Array.from({ length: n }, (_, j) => 'v' + j) });
+  const lib = C.LIBRARY.slice().sort(() => r() - 0.5), nT = 5 + Math.floor(r() * 6), traits = [], groups = new Set();
+  for (const t of lib) {
+    if (traits.length >= nT || groups.has(t.group)) continue;
+    groups.add(t.group);
+    const modes = E.modesFor(t.variants.length, t.codom), mode = pick(modes);
+    const order = t.variants.map((_, i) => i).sort(() => r() - 0.5);
+    traits.push({ lib: t.id, mode, order });
   }
   return Object.assign({ name: 'blob' + Math.floor(r() * 1e6), habitat: pick(C.HABITATS).id, length: pick(['short', 'standard', 'long']),
     frequency: pick(['rare', 'normal', 'frequent']), intensity: pick(['mild', 'moderate', 'severe']), traits }, over);

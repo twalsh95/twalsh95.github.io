@@ -79,10 +79,12 @@ Practices: constructing explanations (CER), using mathematical and computational
    A poorly suited one usually dies, but not always.
 3. **Reproduction.** Survivors pair up at random. Each pair has babies. The scenario sets the average number,
    and some events and traits change it (for example, a drought means fewer or no babies).
-4. **Inheritance.** For **each trait**, a baby gets that trait's variant from **one parent or the other** (a coin flip per trait).
-   So a baby can get its fur from one parent and its body size from the other.
-5. **Mutation.** About 1 time in 100, a baby's variant for a trait shifts to a neighboring variant (thin ↔ medium ↔ thick),
-   in a random direction. This is the only way a variant that is missing from the population can reappear on its own.
+4. **Inheritance (revision 3: Mendelian genetics).** Every individual has **two alleles per trait**, its genotype.
+   A baby gets one allele from each parent, picked at random (law of segregation), separately for each trait (independent assortment).
+   The genotype decides the variant it shows, its phenotype, by the trait's inheritance pattern (see section 11).
+   Survival and effects work on phenotypes, as before. A recessive allele can hide in heterozygous carriers and reappear later.
+5. **Mutation.** About 1 time in 200 per allele (so about 1 in 100 per trait per baby), an allele changes to a neighboring
+   allele, in a random direction.
 6. **Aging.** Adults that have reached the species' lifespan in the model die after breeding.
    (Moths: 1 generation. Lemmings, kangaroo rats, voles: 2. Finches: 4.)
 7. **Crowding is checked at the start of each generation** (step 1), using the population size then, and it applies
@@ -581,14 +583,18 @@ so its score is clearly higher. Doing nothing usually fails in the main scenario
 **Questions for Mom about the game:** Is captive breeding framed well for LS4-5? Should the game be open from the start, or only after
 a student has finished one lab run? Are the habitat actions realistic enough?
 
-## 10. Make your own scenario (built, for review)
+## 10. Make your own scenario (built, for review; revision 3)
 
 Students invent an organism and a habitat. The lab turns that into a scenario with the same shape and rules as the five built-in ones, so it plays in the lab (field biologist and control runs) and in Field Station. Code: `src/custom.js`. Designs live in sessionStorage with the rest of the student's work and are wiped by "Clear my work".
 
 **What the student chooses**
 
 - A name, plus an optional plural (up to 30 characters each).
-- 5 to 10 traits. Each trait gets a name, a **trait type**, and 3 to 5 variants, entered in order from least to most (for example, thinnest to thickest covering).
+- **5 to 10 traits from the trait library** (58 traits in 8 groups). Each trait comes with fixed variants (3 to 5), a note, and built-in effects. Traits that do the same job can't be combined: one body size, one body color, one armor (shell or spines), one body covering (fur or feathers), one mouth (beak or jaws).
+- **How each trait is inherited**, from the patterns that fit it:
+  - **Dominant and recessive** (any trait): the student sets the dominance order with ↑/↓ buttons.
+  - **Incomplete dominance** (traits with 3 or 5 variants).
+  - **Codominance** (only traits built for it, where a middle variant means "both": roan coat, checkered scales, black-and-white tail tip, and dotted-and-banded markings, which work like ABO blood types).
 - A habitat: Desert, Tundra, Wetlands, Salt Marsh, Plains, Highlands, Forest, Rainforest or Tropical Basin.
 - The settings:
 
@@ -596,56 +602,97 @@ Students invent an organism and a habitat. The lab turns that into a scenario wi
   |---|---|
   | Length | 12 / 20 / 30 generations |
   | How often events happen | rare / normal / frequent (about 1 event per 8 / 5 / 3.5 generations) |
-  | How harsh events are | mild / moderate / severe |
+  | How harsh events are | mild / moderate / severe (harshness −25 / −40 / −50) |
 
-**What the student does not choose:** which variants help. That comes from the trait type and the habitat, using the same + / − symbols and point values as the built-in scenarios. The builder shows which of the student's traits each danger in the habitat tests (for example, "Flood: Paddle feet, Body size"). It never says which variant does well.
+**What the student does not choose:** which variants help. Every library trait carries its own rules: what helps or hurts it every day (by climate, dry or wet, ground color, open or dappled cover, crowding) and in each kind of event. The builder shows which of the student's traits each danger in the habitat tests (for example, "Flood: Foot webbing, Body size (5 sizes)"). It never says which variant does well.
 
-**Trait types and their everyday costs**
+**The trait library** (variants listed least to most)
 
-| Type | Everyday cost or benefit (the "Normal" row) | Events that test it |
-|---|---|---|
-| Body covering | Costly when warm, helps when cold | Deep cold, heat wave, early thaw, big storm |
-| Body size | Only costly when crowded | Heat, drought, food shortage (small wins); cold, snow, ice, flood, storm, hard food (big wins) |
-| Color or pattern | Matching the ground helps (light, middle or dark ground per habitat) | Predator boom (match the ground), heavy snow (light), wildfire and early thaw (dark) |
-| Water saving | Costs energy, except in the desert | Drought, saltwater tides |
-| Legs or speed | Costs energy | Wildfire, predator boom |
-| Senses | Costs energy | Predator boom |
-| Jaws or beak | Costs energy | Hard-food years |
-| Swimming | Costs energy, except in wet habitats | Flood, saltwater tides |
-| Claws or grip | None | Ice crust, flood, big storm |
-| Fat reserves | Costly when warm, helps when cold | Deep cold (helps), heat (hurts), food shortage (helps) |
-| Number of young | More babies per pair (×0.7 to ×1.3); costly when crowded | Food shortage (fewer is better) |
-| Just for looks | None, ever. Can be used on several traits, to show change by chance | None |
+| Group | Traits |
+|---|---|
+| Body | Body size (3 or 5 sizes), Fur thickness, Feather fluffiness, Fat reserves, Ear size, Tail length, Shell or armor, Neck length, Body shape |
+| Color and pattern | Coat color (3 or 5 shades), Wing color, Roan coat\*, Scale color\*, Spottiness, Stripes, Countershading |
+| Moving | Leg length, Hind leg length, Wing length, Swimming ability, Foot webbing, Climbing ability, Claw size, Foot grip, Stamina, Digging skill |
+| Senses | Hearing, Eyesight, Night vision, Sense of smell, Whisker length |
+| Eating | Beak depth, Jaw strength, Tongue length, Digestion of tough plants, Metabolism |
+| Survival skills | Water-saving kidneys, Salt tolerance, Heat tolerance, Disease resistance, Bad taste, Spines, Winter sleep, Boldness, Active time, Nest height |
+| Babies and timing | Litter size, Breeding season, Emergence time, Egg shell thickness |
+| Just for looks | Eye color (4), Glow spots, Crest, Markings\* (4, ABO-style), Tail tip\*, Ear tufts |
 
-Only "Just for looks" can be used more than once. Results screens rank a "Just for looks" trait last, so a change that happened by chance is never named as an event's biggest change.
+\* can be codominant. Every trait from the five built-in scenarios is in the library. The full rules for each trait are in `src/custom.js`. A new event, **Disease outbreak**, was added to Wetlands, Plains, Forest, Rainforest and Tropical Basin.
 
 **How the scenario is built**
 
-- Base survival is 72 and brood size 3. Animals live 2 generations, with 40 founders and the same crowding thresholds as the other scenarios.
-- Events come from the habitat's list of 6 dangers. They are spread evenly through the run, and the order depends on the organism's name and habitat, so the same design always gets the same scenario. Timing within each window comes from the run's seed, as in the built-in scenarios.
-- Harshness for mild / moderate / severe is −30 / −40 / −50. Mild events last 1 generation with a 1-generation warning. Moderate and severe events last 2 generations with 2 generations' warning.
+- Base survival is 82 and brood size 3. Animals live 2 generations, with 40 founders and the same crowding thresholds as the other scenarios.
+- Events come from the habitat's list of 6–7 dangers. They are spread evenly through the run, and the order depends on the organism's name and habitat, so the same design always gets the same scenario. Timing within each window comes from the run's seed, as in the built-in scenarios.
+- Mild events last 1 generation with a 1-generation warning. Moderate and severe events last 2 generations with 2 generations' warning.
 - Field Station shop: one "prepare for this danger" habitat action (3 points, 4 generations, +15) for each event type in the scenario (up to 4), plus "Plant more food plants".
 
-**Balance** (`node dev/custom-balance.cjs`, 300 random student designs per setting)
+**Balance** (`node dev/custom-balance.cjs`, 300 random student designs per setting, random traits and random inheritance choices)
 
 | Lab run | mild | moderate | severe |
 |---|---|---|---|
-| Random founding choices | 76% | 40% | 18% |
-| Even founding mix | 96% | 49% | 34% |
-| Even mix, acts on warnings | 97% | 56% | 39% |
+| Random founding choices | 71% | 36% | 24% |
+| Even founding mix | 85% | 46% | 30% |
+| Even mix, acts on warnings | 84% | 54% | 31% |
 
-In 92% of event generations that touch one of the student's traits, the trait chart shows a clear survival gap (25+ points). So students who designed relevant traits will see selection happen.
+In 88% of event generations that touch one of the student's traits, the trait chart shows a clear survival gap (25+ points).
 
 Field Station (`node dev/game-balance.cjs 360 custom`, the example design in all 9 habitats):
 
 | Game habit | mild | moderate | severe |
 |---|---|---|---|
-| Does nothing | 100% | 70% | 38% |
-| Reads warnings, protects variation | 100% | 99% | 93% |
+| Does nothing | 100% | 61% | 17% |
+| Reads warnings, protects variation | 100% | 99% | 90% |
 
 **Questions for Mom**
 
-1. Mild is very forgiving: populations nearly always survive, and in the game they survive even if the student does nothing. Is that fine as a "first try" setting, or should mild be harder?
-2. Are the trait types the right ones for 8th grade? Anything missing (camouflage pattern vs. color, venom, burrowing...)?
-3. Should students be able to see the effects table for their own scenario before running it (since they designed it), or keep it hidden until the end like the others?
-4. Custom scenarios can't be sent by a teacher link (`?s=`) because they live only in the student's tab. Is that OK, or would you want a teacher to be able to share one design with the class?
+1. Mild is very forgiving: in the game, populations survive even if the student does nothing. Is that fine as a "first try" setting?
+2. Is the trait library right for 8th grade? Anything to add or cut?
+3. Should students see the effects table for their own scenario before running it, or keep it hidden until the end like the others?
+4. Custom scenarios can't be sent by a teacher link (`?s=`) because they live only in the student's tab. Is that OK?
+
+## 11. Genetics: genotypes and phenotypes (revision 3)
+
+Every individual carries two alleles per trait. Its **genotype** (the pair) decides its **phenotype** (the variant it shows). Effects, survival and the effects table all use phenotypes, exactly as before; genetics only changes how variants are passed on.
+
+**Patterns**
+
+| Pattern | Alleles | Example (3 variants) |
+|---|---|---|
+| Dominant and recessive | one per variant, in a dominance order | Wing color: C (dark) > cˢ (speckled) > c (pale). CC, Cc, Ccˢ are dark; cˢcˢ, cˢc are speckled; only cc is pale. |
+| Incomplete dominance | 2 (3 variants) or 3 (5 variants, additive) | Beak depth: BˢBˢ shallow, BˢBᵈ medium, BᵈBᵈ deep. |
+| Codominance | 2 (3 variants) or 3 (4 variants, like ABO) | Roan coat: white, roan (red and white hairs), red. Markings: Mᵈ and Mᵇ codominant, m recessive. |
+
+Allele names: dominant = capital letter, recessive = small letter. Middle alleles in a dominance order, and blending or codominant alleles, get a superscript from their variant's first letter (numbers ¹ ² when first letters clash).
+
+**Built-in scenarios**
+
+- **Peppered moth wing color:** dark > speckled > pale (true for the real moth: carbonaria > insularia > typica).
+- **Desert fur shade:** dark > tan > sandy (in real rock pocket mice, dark fur is dominant).
+- **Tundra coat shade:** dark > medium > pale.
+- **Salt marsh fur shade:** brown > dark > light.
+- **Every other built-in trait:** incomplete dominance. In real animals, traits like body size are controlled by many genes; the model treats each as one gene so students can follow it.
+
+**Founding and migrants:** students choose phenotypes. Each founder or migrant gets a random genotype that shows that variant, so founders with a dominant variant may be carriers.
+
+**What students see**
+
+- The intro for every scenario has a "How the traits are inherited" section: the pattern in words and every genotype for every variant (homozygous or heterozygous). The trait table has an Inheritance column.
+- On the simulation screen, any animal in "See every …" can be clicked to show its genotype and phenotype for every trait, whether it is homozygous or heterozygous, and its parents' numbers.
+- The trait chart has a **Variants / Alleles** switch, so students can watch allele frequencies change alongside variant frequencies.
+
+**Balance after adding genetics** (1,000 runs each; survived every generation)
+
+| Lab | Finch | Moth | Tundra | Desert | Marsh |
+|---|---|---|---|---|---|
+| Random choices | 92% | 56% | 24% | 22% | 27% |
+| Reads guide + acts on warnings | 100% | 74% | 83% | 68% | 67% |
+
+These are within a few points of revision 2. Game balance also stayed about the same.
+
+**Questions for Mom**
+
+5. Is the allele notation (C / cˢ / c, Bˢ / Bᵈ) the one your class uses, or do you use something else (for example RR / RW / WW for incomplete dominance)?
+6. Should the built-in scenarios use more dominant/recessive traits, or is "color is dominant/recessive, the rest blend" a good mix?
+7. Would a Punnett square for two chosen parents be useful on the "look closer" screen?
