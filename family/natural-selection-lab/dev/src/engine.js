@@ -121,19 +121,24 @@
     return b;
   }
 
+  /* Traits have 3 to 5 variants (the built-in scenarios all use 3). */
+  function nv(t) { return t.variants.length; }
+  function zeros(t) { var a = []; for (var i = 0; i < nv(t); i++) a.push(0); return a; }
+  function evenMix(t) { return zeros(t).map(function () { return 1; }); }
+
   /* Founding counts per trait from tenths, e.g. [6,2,2] of 40 -> [24,8,8]. Exact, not random. */
   function foundingCounts(n, w) {
-    var tot = w[0] + w[1] + w[2];
+    var tot = w.reduce(function (a, b) { return a + b; }, 0);
     var counts = w.map(function (x) { return Math.floor(n * x / tot); });
-    var left = n - counts[0] - counts[1] - counts[2];
-    var order = [0, 1, 2].sort(function (a, b) { return (n * w[b] / tot - counts[b]) - (n * w[a] / tot - counts[a]); });
-    for (var i = 0; left > 0; i = (i + 1) % 3) { if (w[order[i]] > 0) { counts[order[i]]++; left--; } }
+    var left = n - counts.reduce(function (a, b) { return a + b; }, 0);
+    var order = w.map(function (x, i) { return i; }).sort(function (a, b) { return (n * w[b] / tot - counts[b]) - (n * w[a] / tot - counts[a]); });
+    for (var i = 0; left > 0; i = (i + 1) % w.length) { if (w[order[i]] > 0) { counts[order[i]]++; left--; } }
     return counts;
   }
 
   function tally(sc, list) {
     return sc.traits.map(function (t, ti) {
-      var c = [0, 0, 0];
+      var c = zeros(t);
       list.forEach(function (ind) { c[ind.g[ti]]++; });
       return c;
     });
@@ -153,7 +158,7 @@
     var n = sc.founders;
     var rand = function () { return rngNext(run); };
     var cols = sc.traits.map(function (t) {
-      var w = opts.mix[t.id] || [1, 1, 1];
+      var w = opts.mix[t.id] && opts.mix[t.id].length === nv(t) ? opts.mix[t.id] : evenMix(t);
       var counts = foundingCounts(n, w), list = [];
       counts.forEach(function (c, v) { for (var k = 0; k < c; k++) list.push(v); });
       return shuffle(list, rand);
@@ -174,7 +179,7 @@
   function pushMigrants(run, n, traitIndex, variant) {
     var sc = run.sc;
     for (var k = 0; k < n; k++) {
-      var g = sc.traits.map(function (t, ti) { return ti === traitIndex ? variant : Math.floor(rngNext(run) * 3); });
+      var g = sc.traits.map(function (t, ti) { return ti === traitIndex ? variant : Math.floor(rngNext(run) * nv(t)); });
       run.pop.push({ id: run.nextId++, g: g, age: 0, born: run.gen, migrant: true });
     }
   }
@@ -218,7 +223,7 @@
     var G = run.game; if (!G || run.over) return false;
     var opt = gameActions(run).filter(function (x) { return x.kind === a.kind && (a.kind !== 'hab' || x.id === a.id); })[0];
     if (!opt || !opt.can) return false;
-    if ((a.kind === 'migrants' || a.kind === 'captive') && !(a.trait >= 0 && a.trait < run.sc.traits.length && a.variant >= 0 && a.variant <= 2)) return false;
+    if ((a.kind === 'migrants' || a.kind === 'captive') && !(a.trait >= 0 && a.trait < run.sc.traits.length && a.variant >= 0 && a.variant < nv(run.sc.traits[a.trait]))) return false;
     G.points -= opt.cost;
     var rec = { gen: run.gen, kind: a.kind, cost: opt.cost };
     if (a.kind === 'hab') {
@@ -238,7 +243,7 @@
 
   /* Score for a game: generations survived, and how much variation is left (variants at 5% or more). */
   function gameScore(run) {
-    var last = run.history[run.history.length - 1], kept = 0, total = run.sc.traits.length * 3;
+    var last = run.history[run.history.length - 1], kept = 0, total = run.sc.traits.reduce(function (a, t) { return a + nv(t); }, 0);
     if (!run.extinct) run.sc.traits.forEach(function (t, ti) { freqPct(last, ti).forEach(function (f) { if (f >= 0.05) kept++; }); });
     return { survived: run.over ? run.survived : run.gen, steps: run.steps, kept: kept, total: total,
       points: (run.over ? run.survived : run.gen) * 10 + kept * 5 };
@@ -275,7 +280,7 @@
       surv.forEach(function (ind) { delete ind.captive; });
       run.pop = surv;
       run.over = true; run.extinct = true; run.survived = run.gen - 1;
-      base.n = surv.length; base.counts = sv; base.births = 0; base.bc = sc.traits.map(function () { return [0, 0, 0]; });
+      base.n = surv.length; base.counts = sv; base.births = 0; base.bc = sc.traits.map(zeros);
       base.oldAge = 0; base.extinct = true;
       run.history.push(base);
       return base;
@@ -296,7 +301,10 @@
       for (var j = 0; j < k; j++) {
         var g = a.g.map(function (x, ti) {
           var v = rand() < 0.5 ? x : b.g[ti];
-          if (rand() < sc.mutation) v = v === 1 ? (rand() < 0.5 ? 0 : 2) : 1; // shift to a neighbor
+          if (rand() < sc.mutation) { // shift to a neighboring variant
+            var top = nv(sc.traits[ti]) - 1;
+            v = v === 0 ? 1 : v === top ? top - 1 : (rand() < 0.5 ? v - 1 : v + 1);
+          }
           return v;
         });
         kids.push({ id: 0, g: g, age: 0, born: run.gen, mom: a.id, dad: b.id });
@@ -332,8 +340,8 @@
   }
 
   function freqPct(h, ti) {
-    var c = h.counts[ti], n = c[0] + c[1] + c[2];
-    return n ? c.map(function (x) { return x / n; }) : [0, 0, 0];
+    var c = h.counts[ti], n = c.reduce(function (a, b) { return a + b; }, 0);
+    return n ? c.map(function (x) { return x / n; }) : c.map(function () { return 0; });
   }
 
   /* For one generation: survival rate of each variant of each trait, and how big the gap was.
@@ -367,9 +375,9 @@
       var shifts = sc.traits.map(function (t, ti) {
         var a = freqPct(pre, ti), b = freqPct(last, ti);
         var best = 0, bv = 0;
-        for (var v = 0; v < 3; v++) { if (Math.abs(b[v] - a[v]) > Math.abs(best)) { best = b[v] - a[v]; bv = v; } }
-        return { trait: ti, variant: bv, change: best, from: a[bv], to: b[bv] };
-      }).sort(function (x, y) { return Math.abs(y.change) - Math.abs(x.change); });
+        for (var v = 0; v < a.length; v++) { if (Math.abs(b[v] - a[v]) > Math.abs(best)) { best = b[v] - a[v]; bv = v; } }
+        return { trait: ti, variant: bv, change: best, from: a[bv], to: b[bv], neutral: t.type === 'looks' };
+      }).sort(function (x, y) { return (x.neutral - y.neutral) || Math.abs(y.change) - Math.abs(x.change); }); // chance-only traits last
       return { id: e.id, start: e.start, end: e.end, before: pre.n, lowest: low, survivalRate: lowRate, drop: 1 - lowRate, shifts: shifts };
     });
     var worst = hits.slice().sort(function (a, b) { return b.drop - a.drop; })[0] || null;
@@ -391,7 +399,7 @@
   var api = {
     PTS: PTS, STEP: STEP, P_MIN: P_MIN, P_MAX: P_MAX, makeRng: makeRng, schedule: schedule, activeConds: activeConds,
     density: density, densityConds: densityConds, cond: cond,
-    survivalChance: survivalChance, foundingCounts: foundingCounts, createRun: createRun, attach: attach,
+    survivalChance: survivalChance, foundingCounts: foundingCounts, nv: nv, evenMix: evenMix, createRun: createRun, attach: attach,
     canAct: canAct, addMigrants: addMigrants, step: step, GAME: GAME, gameSteps: gameSteps, gameActions: gameActions, buy: buy, gameScore: gameScore, cards: cards, freqPct: freqPct, traitEffects: traitEffects,
     analyze: analyze, simulate: simulate
   };

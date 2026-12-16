@@ -1,7 +1,7 @@
 /* Natural Selection Lab: the page. All simulation math is in engine.js. */
 (function () {
   'use strict';
-  var E = window.NSEngine, SCN = window.NS_SCENARIOS, REPORT = window.NS_REPORT;
+  var E = window.NSEngine, SCN = window.NS_SCENARIOS, REPORT = window.NS_REPORT, CU = window.NS_CUSTOM;
   var KEY = 'natural-selection-lab:work', PREFS = 'natural-selection-lab:prefs';
   var main = document.getElementById('main'), live = document.getElementById('live');
 
@@ -23,6 +23,18 @@
   function sSet(k, v) { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage off: work stays in memory */ } }
   function sDel(k) { try { sessionStorage.removeItem(k); } catch (e) { /* ignore */ } }
 
+  /* Built-in scenarios, plus the student's own ("custom-1", "custom-2"...), built from their saved designs. */
+  var COMMON = (function () { var o = {}; ['founders', 'crowd', 'few', 'crowdHarsh', 'crowdBirths', 'fewBirths', 'cap', 'mutation', 'migrantGroup', 'actions'].forEach(function (k) { o[k] = SCN[1][k]; }); return o; })();
+  var customCache = {};
+  function scById(id) {
+    for (var i = 0; i < SCN.length; i++) if (SCN[i].id === id) return SCN[i];
+    var spec = S && S.customs && S.customs[id];
+    if (!spec) return null;
+    var key = JSON.stringify(spec);
+    if (!customCache[id] || customCache[id].key !== key) customCache[id] = { key: key, sc: CU.build(spec, COMMON, id) };
+    return customCache[id].sc;
+  }
+  function customList() { return Object.keys((S && S.customs) || {}).map(scById).filter(Boolean); }
   function fresh() { return { view: 'home', scId: null, predictions: {}, setup: {}, runs: [], report: { answers: {}, include: {}, cites: [] }, live: null, nextRun: 1 }; }
   var S = sGet(KEY) || fresh();
   var prefs = sGet(PREFS) || { scale: 0, speak: false, motion: false };
@@ -41,7 +53,6 @@
     S.live = labRun; S.liveGame = gameRun; sSet(KEY, S);
   }
 
-  function scById(id) { for (var i = 0; i < SCN.length; i++) if (SCN[i].id === id) return SCN[i]; return null; }
   function sc() { return scById(S.scId); }
 
   /* ---------- helpers ---------- */
@@ -119,7 +130,7 @@
   document.getElementById('pref-motion').addEventListener('change', function (e) { prefs.motion = e.target.checked; sSet(PREFS, prefs); applyPrefs(); });
   document.getElementById('clear-work').addEventListener('click', function () {
     document.querySelector('.menu').open = false;
-    ask('Clear my work?', 'This removes all of your predictions, runs and report answers from this tab. It can\'t be undone.', 'Clear my work', function () {
+    ask('Clear my work?', 'This removes all of your predictions, runs, report answers and scenario designs from this tab. It can\'t be undone.', 'Clear my work', function () {
       stopPlay(); sDel(KEY); S = fresh(); run = labRun = gameRun = null; nameField = '';
       go(LOCK.s ? 'intro' : 'home', LOCK.s);
       toast('Your work was cleared.');
@@ -144,12 +155,16 @@
   })();
 
   /* ---------- SVG drawing ---------- */
-  var DASH = ['', '7 4', '2 3'];
+  var DASH = ['', '7 4', '2 3', '9 3 2 3', '1 5'];
   function shape(v, x, y, r, cls, extra) {
     extra = extra || '';
     if (v === 0) return '<circle class="' + cls + '" cx="' + x + '" cy="' + y + '" r="' + r + '"' + extra + '/>';
     if (v === 1) return '<polygon class="' + cls + '" points="' + [x, y - r * 1.2, x + r * 1.2, y, x, y + r * 1.2, x - r * 1.2, y].join(' ') + '"' + extra + '/>';
-    return '<polygon class="' + cls + '" points="' + [x, y - r * 1.2, x + r * 1.15, y + r * .9, x - r * 1.15, y + r * .9].join(' ') + '"' + extra + '/>';
+    if (v === 2) return '<polygon class="' + cls + '" points="' + [x, y - r * 1.2, x + r * 1.15, y + r * .9, x - r * 1.15, y + r * .9].join(' ') + '"' + extra + '/>';
+    if (v === 3) return '<rect class="' + cls + '" x="' + (x - r * .9) + '" y="' + (y - r * .9) + '" width="' + (r * 1.8) + '" height="' + (r * 1.8) + '"' + extra + '/>';
+    var pts = [];
+    for (var k = 0; k < 10; k++) { var a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? r * .55 : r * 1.3; pts.push((x + rr * Math.cos(a)).toFixed(1), (y + rr * Math.sin(a)).toFixed(1)); }
+    return '<polygon class="' + cls + '" points="' + pts.join(' ') + '"' + extra + '/>';
   }
   function legend(t) {
     return h('div', { class: 'legend' }, t.variants.map(function (name, v) {
@@ -199,7 +214,7 @@
   function bandsFor(r, s) { return r.events.map(function (e) { return { start: e.start, end: e.end, label: evDef(s, e.id).title }; }); }
   function traitChart(r, s, ti, small, sel) {
     var H = r.history, t = s.traits[ti];
-    var lines = [0, 1, 2].map(function (v) { return { v: v, vals: H.map(function (hh) { return E.freqPct(hh, ti)[v]; }) }; });
+    var lines = t.variants.map(function (_, v) { return { v: v, vals: H.map(function (hh) { return E.freqPct(hh, ti)[v]; }) }; });
     var now = E.freqPct(H[H.length - 1], ti);
     var desc = t.name + ' over time. Now: ' + t.variants.map(function (n, v) { return n + ' ' + pct(now[v]); }).join(', ') + '.';
     return chartSVG({ lines: lines, steps: r.steps || s.steps, yMax: 1, pct: true, bands: bandsFor(r, s), upTo: r.gen, xLabel: function (g) { return genShort(s, g); }, desc: desc, h: small ? 130 : 170, sel: sel });
@@ -231,7 +246,7 @@
     var rows = [];
     s.traits.forEach(function (t) {
       t.variants.forEach(function (vn, v) {
-        rows.push(h('tr', null, v === 0 ? h('th', { scope: 'rowgroup', rowspan: '3' }, t.name) : null, h('td', null, vn),
+        rows.push(h('tr', null, v === 0 ? h('th', { scope: 'rowgroup', rowspan: String(t.variants.length) }, t.name) : null, h('td', null, vn),
           condIds.map(function (c) {
             var cond = s.conditions[c], row = cond.s && cond.s[t.id];
             var cell = symCell(row ? row[v] : '0');
@@ -281,7 +296,7 @@
     main.innerHTML = '';
     var v = S.view;
     if (v === 'teacher' && !TEACHER) v = 'home';
-    var views = { home: viewHome, teacher: viewTeacher, intro: viewIntro, predict: viewPredict, found: viewFound, sim: viewSim, post: viewPost, report: viewReport, gamestart: viewGameStart, gamepost: viewGamePost };
+    var views = { home: viewHome, teacher: viewTeacher, intro: viewIntro, predict: viewPredict, found: viewFound, sim: viewSim, post: viewPost, report: viewReport, gamestart: viewGameStart, gamepost: viewGamePost, build: viewBuild };
     (views[v] || viewHome)();
   }
 
@@ -307,9 +322,23 @@
           s.tutorial ? h('span', null, ' ', h('span', { class: 'badge' }, 'Start here')) : null,
           done ? h('span', { class: 'small', style: 'display:block' }, done + (done === 1 ? ' run' : ' runs') + ' so far') : null)], function () { go('intro', s.id); }, 'scen');
       })),
+      LOCK.s ? null : customCard(),
       S.runs.length ? h('p', { style: 'margin-top:1rem' }, btn('Go to my lab report', function () { go('report'); }, 'btn--primary')) : null,
-      LOCK.nogame ? null : gameCard(list)
+      LOCK.nogame ? null : gameCard(LOCK.s ? list : list.concat(customList()))
     ]);
+  }
+  function customCard() {
+    var mine = customList();
+    return h('section', { class: 'card customcard', 'aria-labelledby': 'cc-h' },
+      h('h2', { id: 'cc-h' }, 'Make your own scenario'),
+      h('p', null, 'Invent an organism, give it traits, choose its habitat, and see what natural selection does to it. Your scenario works in the lab and in the game.'),
+      mine.length ? h('ul', { class: 'mine' }, mine.map(function (sc2) {
+        var done = S.runs.filter(function (r) { return r.scenarioId === sc2.id; }).length;
+        return h('li', null, h('strong', null, sc2.title), h('span', { class: 'small' }, ' ' + sc2.traits.length + ' traits' + (done ? ' · ' + done + (done === 1 ? ' run' : ' runs') : '')), ' ',
+          btn('Open in the lab', function () { go('intro', sc2.id); }, 'btn--small btn--primary'),
+          btn('Edit a copy', function () { S.draft = JSON.parse(JSON.stringify(S.customs[sc2.id])); go('build'); }, 'btn--small'));
+      })) : null,
+      h('p', null, btn(S.draft ? 'Keep working on my design' : 'Start designing', function () { if (!S.draft) S.draft = CU.blank(); go('build'); }, mine.length ? '' : 'btn--primary')));
   }
   function gameCard(list) {
     return h('section', { class: 'card gamecard', 'aria-labelledby': 'gc-h' },
@@ -376,11 +405,107 @@
       h('p', null, 'Each ' + s.organism + ' has one variant of each trait, inherited from its parents. It keeps that variant its whole life.'),
       h('div', { class: 'tablewrap' }, h('table', null,
         h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Trait'), h('th', { scope: 'col' }, 'Variants'), h('th', { scope: 'col' }, 'What it does'))),
-        h('tbody', null, s.traits.map(function (t) { return h('tr', null, h('th', { scope: 'row' }, t.name), h('td', null, t.variants.join(' / ')), h('td', null, t.note)); })))),
+        h('tbody', null, s.traits.map(function (t) { return h('tr', null, h('th', { scope: 'row' }, t.name), h('td', null, t.variants.join(' / ')), h('td', null, s.custom ? h('span', null, h('strong', null, t.typeName + '. '), t.note) : t.note)); })))),
       LOCK.table ? h('div', { class: 'card' }, h('h2', null, 'Effects table (shown by your teacher)'), effectsTable(s)) : null,
       h('div', { class: 'row', style: 'margin-top:1rem' },
         LOCK.s && !TEACHER ? null : btn('Back', function () { go('home'); }),
+        s.custom ? btn('Edit a copy of this design', function () { S.draft = JSON.parse(JSON.stringify(s.spec)); go('build'); }) : null,
         btn('Next: make predictions', function () { go('predict'); }, 'btn--primary'))
+    ]);
+  }
+
+  /* ---------- make your own scenario ---------- */
+  function viewBuild() {
+    var D = S.draft || (S.draft = CU.blank()), L = CU.LIMITS;
+    var errBox = h('div', { role: 'alert', class: 'errs', tabindex: '-1' });
+    function keep() { save(); }
+    function redo(focusId) { save(); render(); if (focusId) { var el = document.getElementById(focusId); if (el) el.focus(); } }
+    function text(id, label, val, set, attrs) {
+      var a = { id: id, type: 'text', value: val || '', maxlength: String(L.name), autocomplete: 'off', oninput: function (e) { set(e.target.value); keep(); } };
+      for (var k in attrs) a[k] = attrs[k];
+      return h('span', { class: 'field' }, h('label', { for: id }, label), h('input', a));
+    }
+    var used = {};
+    D.traits.forEach(function (t) { if (t.type && t.type !== 'looks') used[t.type] = true; });
+
+    var traitCards = D.traits.map(function (t, i) {
+      var ty = CU.typeById(t.type);
+      var typeSel = h('select', { id: 'tt-' + i, onchange: function (e) { t.type = e.target.value; redo('tt-' + i); } },
+        h('option', { value: '' }, 'Choose a type…'),
+        CU.TYPES.map(function (x) { return h('option', { value: x.id, selected: x.id === t.type, disabled: !x.many && used[x.id] && x.id !== t.type }, x.name + ' (' + x.what + ')'); }));
+      var vars = t.variants.map(function (v, j) {
+        var lab = j === 0 && ty ? 'Variant 1 (' + ty.lo + ')' : j === t.variants.length - 1 && ty ? 'Variant ' + (j + 1) + ' (' + ty.hi + ')' : 'Variant ' + (j + 1);
+        return text('tv-' + i + '-' + j, lab, v, function (x) { t.variants[j] = x; });
+      });
+      return h('fieldset', { class: 'traitcard' }, h('legend', null, 'Trait ' + (i + 1) + (t.name ? ': ' + t.name : '')),
+        h('div', { class: 'row' }, text('tn-' + i, 'Trait name', t.name, function (x) { t.name = x; }, { placeholder: 'e.g. Fur length' }),
+          h('span', { class: 'field' }, h('label', { for: 'tt-' + i }, 'What type of trait is it?'), typeSel)),
+        ty ? h('p', { class: 'small' }, ty.many ? ty.note + ' Variants can be in any order.' : 'Put the variants in order, from ' + ty.lo + ' to ' + ty.hi + '. ' + ty.note) : null,
+        h('div', { class: 'vars' }, vars),
+        h('div', { class: 'row' },
+          t.variants.length < L.variantsMax ? btn('+ Add a variant', function () { t.variants.push(''); redo('tv-' + i + '-' + (t.variants.length - 1)); }, 'btn--small') : null,
+          t.variants.length > L.variantsMin ? btn('− Remove last variant', function () { t.variants.pop(); redo('tn-' + i); }, 'btn--small btn--quiet') : null,
+          D.traits.length > L.traitsMin ? btn('Remove this trait', function () { D.traits.splice(i, 1); redo('add-trait'); }, 'btn--small btn--quiet') : null));
+    });
+
+    var hab = CU.habById(D.habitat);
+    var cov = hab ? CU.coverage(D) : [];
+    function radios(name, key, labels) {
+      return h('fieldset', null, h('legend', null, name), h('div', { class: 'radios' }, Object.keys(labels).map(function (k) {
+        return h('label', { class: 'radio' }, h('input', { type: 'radio', name: 'b-' + key, value: k, checked: D[key] === k, onchange: function () { D[key] = k; keep(); } }), labels[k]);
+      })));
+    }
+
+    add(main, [
+      h('h1', null, 'Make your own scenario'),
+      h('p', null, 'Invent an organism, give it traits, and choose where it lives. You decide what your organism is like. ', h('strong', null, 'You don\'t decide which traits help: '),
+        'that comes from each trait\'s type and the habitat, using the same rules as the other scenarios.'),
+      h('div', { class: 'row' }, btn('Fill in an example', function () { ask('Replace your design with an example?', 'This replaces everything on this page with a ready-made example you can change.', 'Use the example', function () { S.draft = CU.example(); redo(); }); }, 'btn--small'),
+        btn('Start over', function () { ask('Start over?', 'This clears everything on this page.', 'Start over', function () { S.draft = CU.blank(); redo(); }); }, 'btn--small btn--quiet')),
+
+      h('section', { class: 'card', 'aria-labelledby': 'b1' }, h('h2', { id: 'b1' }, '1. Your organism'),
+        h('div', { class: 'row' }, text('b-name', 'Name (one of them)', D.name, function (x) { D.name = x; }, { placeholder: 'e.g. glimmerbug' }),
+          text('b-plural', 'Name for more than one (optional)', D.plural, function (x) { D.plural = x; }, { placeholder: 'e.g. glimmerbugs' })),
+        h('p', { class: 'small' }, 'Use made-up names, not real people\'s names. Nothing you type here leaves this browser tab.')),
+
+      h('section', { 'aria-labelledby': 'b2' }, h('h2', { id: 'b2' }, '2. Its traits (' + L.traitsMin + ' to ' + L.traitsMax + ')'),
+        h('p', null, 'Each trait has ' + L.variantsMin + ' to ' + L.variantsMax + ' variants. Every ' + (D.name || 'organism') + ' has one variant of each trait, inherited from its parents, and keeps it for life.'),
+        h('p', { class: 'small' }, 'Tip: the lab puts each variant in front of the trait\'s name, like "long antennae" or "no paddle feet". Name variants so that reads well.'),
+        traitCards,
+        D.traits.length < L.traitsMax ? btn('+ Add a trait', function () { D.traits.push({ name: '', type: '', variants: ['', '', ''] }); redo('tn-' + (D.traits.length - 1)); }, '', { id: 'add-trait' }) : h('span', { id: 'add-trait', tabindex: '-1' })),
+
+      h('section', { class: 'card', 'aria-labelledby': 'b3' }, h('h2', { id: 'b3' }, '3. Its habitat'),
+        h('div', { class: 'habs' }, CU.HABITATS.map(function (x) {
+          return h('label', { class: 'radio hab' + (x.id === D.habitat ? ' hab--on' : '') }, h('input', { type: 'radio', name: 'b-hab', value: x.id, checked: x.id === D.habitat, onchange: function () { D.habitat = x.id; redo(); } }),
+            h('span', null, h('strong', null, x.name), h('span', { class: 'small' }, ' ' + x.guide[0])));
+        })),
+        hab ? h('div', { class: 'callout' }, h('strong', null, 'Dangers in the ' + hab.name.toLowerCase() + ' and which of your traits they test'),
+          h('ul', null, cov.map(function (c) { return h('li', null, h('strong', null, c.name + ': '), c.traits.length ? c.traits.join(', ') : h('em', null, 'none of your traits. Only luck will matter.')); })),
+          h('p', { class: 'small' }, 'Not every danger will happen in every run. It doesn\'t say which variant does best: that\'s for you to find out.')) : null),
+
+      h('section', { class: 'card', 'aria-labelledby': 'b4' }, h('h2', { id: 'b4' }, '4. Settings'),
+        radios('How long', 'length', CU.LABELS.length),
+        radios('How often dangerous events happen', 'frequency', CU.LABELS.frequency),
+        radios('How harsh the events are', 'intensity', CU.LABELS.intensity),
+        h('p', { class: 'small' }, 'Harsh, frequent events make the population more likely to die out.')),
+
+      errBox,
+      h('div', { class: 'row', style: 'margin-top:1rem' },
+        btn('Back', function () { go('home'); }),
+        btn('Create my scenario', function () {
+          var errs = CU.validate(D);
+          errBox.innerHTML = '';
+          if (errs.length) {
+            add(errBox, [h('strong', null, 'A few things to fix:'), h('ul', null, errs.map(function (e) { return h('li', null, e); }))]);
+            errBox.focus(); return;
+          }
+          S.customs = S.customs || {}; S.customNext = S.customNext || 1;
+          var id = 'custom-' + (S.customNext++);
+          S.customs[id] = JSON.parse(JSON.stringify(D));
+          S.draft = null;
+          go('intro', id);
+          toast('Your scenario is ready.');
+        }, 'btn--primary'))
     ]);
   }
 
@@ -408,20 +533,22 @@
   }
 
   function presets(t) {
-    var v = t.variants, out = [];
-    [0, 1, 2].forEach(function (i) { var w = [0, 0, 0]; w[i] = 10; out.push({ w: w, label: 'All ' + v[i] }); });
-    [0, 1, 2].forEach(function (i) { var w = [2, 2, 2]; w[i] = 6; out.push({ w: w, label: 'Mostly ' + v[i] + ', some of each' }); });
-    out.push({ w: [5, 5, 0], label: 'Half ' + v[0] + ', half ' + v[1] });
-    out.push({ w: [0, 5, 5], label: 'Half ' + v[1] + ', half ' + v[2] });
-    out.push({ w: [5, 0, 5], label: 'Half ' + v[0] + ', half ' + v[2] });
-    out.push({ w: [1, 1, 1], label: 'Even mix (about a third each)' });
+    var v = t.variants, n = v.length, out = [];
+    var fill = function (x) { return v.map(function () { return x; }); };
+    v.forEach(function (_, i) { var w = fill(0); w[i] = 10; out.push({ w: w, label: 'All ' + v[i] }); });
+    v.forEach(function (_, i) { var w = fill(2); w[i] = 6; out.push({ w: w, label: 'Mostly ' + v[i] + ', some of each' }); });
+    var pairs = [];
+    for (var i = 0; i + 1 < n; i++) pairs.push([i, i + 1]);
+    pairs.push([0, n - 1]);
+    pairs.forEach(function (pr) { var w = fill(0); w[pr[0]] = 5; w[pr[1]] = 5; out.push({ w: w, label: 'Half ' + v[pr[0]] + ', half ' + v[pr[1]] }); });
+    out.push({ w: fill(1), label: n === 3 ? 'Even mix (about a third each)' : 'Even mix (equal amounts of each)' });
     return out;
   }
   function setupFor(s) {
     var st = S.setup[s.id];
     if (!st) {
       st = S.setup[s.id] = { mix: {}, seed: LOCK.seed || newSeed(), control: false };
-      s.traits.forEach(function (t) { st.mix[t.id] = [1, 1, 1]; });
+      s.traits.forEach(function (t) { st.mix[t.id] = E.evenMix(t); });
     }
     if (LOCK.seed) st.seed = LOCK.seed;
     return st;
@@ -857,7 +984,7 @@
   function gameSetup(s) {
     S.gameSetup = S.gameSetup || {};
     var st = S.gameSetup[s.id];
-    if (!st) { st = S.gameSetup[s.id] = { mix: {}, seed: newSeed() }; s.traits.forEach(function (t) { st.mix[t.id] = [1, 1, 1]; }); }
+    if (!st) { st = S.gameSetup[s.id] = { mix: {}, seed: newSeed() }; s.traits.forEach(function (t) { st.mix[t.id] = E.evenMix(t); }); }
     return st;
   }
   function viewGameStart() {
@@ -1045,7 +1172,7 @@
           para('Result: ' + sum.result); para('Founding mix: ' + sum.mix.join('; ')); para('Events: ' + sum.events); para('Migrants: ' + sum.actions);
           // compact data table: population and the most-changed trait
           var A = E.analyze(E.attach(r, s)), big = A.traitChanges.slice().sort(function (x, y) { return mx(y) - mx(x); })[0], t = s.traits[big.trait];
-          function mx(tc) { return Math.max.apply(null, [0, 1, 2].map(function (v) { return Math.abs(tc.end[v] - tc.start[v]); })); }
+          function mx(tc) { return Math.max.apply(null, tc.end.map(function (x, v) { return Math.abs(x - tc.start[v]); })); }
           var rows = r.history.map(function (hh) { return [genShort(s, hh.gen), hh.extinct ? 0 : hh.n].concat(E.freqPct(hh, big.trait).map(pct)); });
           var head = [s.stepName, 'Population'].concat(t.variants.map(function (v) { return v + ' ' + t.name.toLowerCase(); }));
           line(head.join(' | ')); rows.forEach(function (rw) { line(rw.join(' | ')); });

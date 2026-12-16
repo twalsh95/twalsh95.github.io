@@ -2,7 +2,7 @@
 //   node family/natural-selection-lab/dev/build.cjs
 const fs = require('fs'), path = require('path');
 const src = f => fs.readFileSync(path.join(__dirname, 'src', f), 'utf8');
-const scripts = ['engine.js', 'scenarios.js', 'report-config.js', 'app.js'].map(src).join('\n');
+const scripts = ['engine.js', 'scenarios.js', 'custom.js', 'report-config.js', 'app.js'].map(src).join('\n');
 if (/<\/script/i.test(scripts)) throw new Error('A script contains </script>');
 const html = src('shell.html')
   .replace('/*INLINE:app.css*/', () => src('app.css'))

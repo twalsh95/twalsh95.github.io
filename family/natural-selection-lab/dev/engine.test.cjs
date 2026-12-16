@@ -337,3 +337,103 @@ test('game: same seed and same purchases give the same game', () => {
   const s = E.gameScore(play());
   assert.ok(s.kept <= s.total && s.points >= 0);
 });
+
+/* ---------- Make your own scenario ---------- */
+const C = require('./src/custom.js');
+const COMMON = (() => { const s = SCENARIOS[1], o = {}; ['founders', 'crowd', 'few', 'crowdHarsh', 'crowdBirths', 'fewBirths', 'cap', 'mutation', 'migrantGroup', 'actions'].forEach(k => o[k] = s[k]); return o; })();
+const evenN = sc => Object.fromEntries(sc.traits.map(t => [t.id, E.evenMix(t)]));
+
+test('custom: the example is valid and builds a scenario like the built-in ones', () => {
+  const spec = C.example();
+  assert.deepEqual(C.validate(spec), []);
+  const sc = C.build(spec, COMMON, 'custom-1');
+  assert.equal(sc.id, 'custom-1');
+  assert.equal(sc.traits.length, spec.traits.length);
+  for (const [cid, c] of Object.entries(sc.conditions)) {
+    for (const [tid, row] of Object.entries(c.s || {})) {
+      const t = sc.traits.find(x => x.id === tid);
+      assert.equal(row.length, t.variants.length, cid + ' ' + tid);
+      row.forEach(sym => assert.ok(sym in E.PTS, sym));
+      assert.notEqual(t.type, 'looks', 'a "just for looks" trait never has effects');
+    }
+  }
+  sc.events.forEach(e => { assert.ok(e.window[0] >= 1 && e.window[1] + e.duration - 1 <= sc.steps, e.id); assert.ok(sc.conditions[e.cond]); assert.doesNotMatch(e.warn, /\d+%|\+\+|--/); });
+  assert.equal(new Set(sc.events.map(e => e.id)).size, sc.events.length, 'event ids are unique');
+  assert.deepEqual(C.build(spec, COMMON, 'custom-1'), sc, 'same design, same scenario');
+});
+
+test('custom: validation explains what is missing', () => {
+  const bad = C.blank();
+  const errs = C.validate(bad);
+  assert.ok(errs.some(e => /name/.test(e)));
+  assert.ok(errs.some(e => /habitat/i.test(e)));
+  const s = C.example();
+  s.traits = s.traits.slice(0, 4);
+  assert.ok(C.validate(s).some(e => /5 to 10 traits/.test(e)));
+  const d = C.example(); d.traits[1].type = 'cover';
+  assert.ok(C.validate(d).some(e => /only one trait/.test(e)));
+  const v = C.example(); v.traits[0].variants = ['a', 'b'];
+  assert.ok(C.validate(v).some(e => /3 to 5 variants/.test(e)));
+  const l = C.example(); l.traits.push({ name: 'Spots', type: 'looks', variants: ['x', 'y', 'z'] });
+  assert.deepEqual(C.validate(l), [], 'several "just for looks" traits are fine');
+});
+
+test('custom: patterns for 3 to 5 variants', () => {
+  assert.deepEqual(C.pattern('hi', 2, 3), ['--', '0', '++']);
+  assert.deepEqual(C.pattern('hi', 2, 5), ['--', '-', '0', '+', '++']);
+  assert.deepEqual(C.pattern('lo', 2, 4), ['++', '+', '-', '--']);
+  assert.deepEqual(C.pattern('cost', 1, 3), ['0', '0', '-']);
+  assert.deepEqual(C.pattern('mid', 1, 3), ['-', '+', '-']);
+});
+
+test('custom: runs with 4 and 5 variants keep their bookkeeping straight', () => {
+  const sc = C.build(C.example(), COMMON);
+  for (let seed = 1; seed <= 20; seed++) {
+    const run = E.simulate(sc, evenN(sc), seed, [{ gen: 1, trait: 1, variant: 4 }]);
+    run.history.slice(1).forEach(h => {
+      h.bf.forEach((row, ti) => {
+        const n = sc.traits[ti].variants.length;
+        assert.equal(row.length, n); assert.equal(h.counts[ti].length, n);
+        assert.equal(row.reduce((a, b) => a + b, 0), h.before);
+        assert.equal(h.bc[ti].reduce((a, b) => a + b, 0), h.births);
+      });
+    });
+    run.pop.forEach(ind => ind.g.forEach((v, ti) => assert.ok(v >= 0 && v < sc.traits[ti].variants.length)));
+  }
+  assert.deepEqual(E.foundingCounts(40, [1, 1, 1, 1, 1]), [8, 8, 8, 8, 8]);
+  assert.deepEqual(E.foundingCounts(40, [10, 0, 0, 0]), [40, 0, 0, 0]);
+});
+
+test('custom: the matching variant survives better in its event', () => {
+  const sc = C.build(Object.assign(C.example(), { intensity: 'severe' }), COMMON);
+  const cond = sc.events[0].cond, tid = Object.keys(sc.conditions[cond].s)[0], shell = sc.traits.findIndex(t => t.id === tid);
+  const g = sc.traits.map(t => Math.floor(t.variants.length / 2));
+  const lo = g.slice(), hi = g.slice(); lo[shell] = 0; hi[shell] = sc.traits[shell].variants.length - 1;
+  const row = sc.conditions[cond].s[sc.traits[shell].id];
+  const favorsHi = E.PTS[row[row.length - 1]] > E.PTS[row[0]];
+  const pLo = E.survivalChance(sc, lo, ['normal', cond]), pHi = E.survivalChance(sc, hi, ['normal', cond]);
+  assert.ok(favorsHi ? pHi > pLo : pLo > pHi);
+});
+
+test('custom: every habitat and setting builds and plays, in the lab and in the game', () => {
+  for (const hab of C.HABITATS) for (const length of ['short', 'standard', 'long']) for (const frequency of ['rare', 'normal', 'frequent']) for (const intensity of ['mild', 'moderate', 'severe']) {
+    const spec = Object.assign(C.example(), { habitat: hab.id, length, frequency, intensity });
+    assert.deepEqual(C.validate(spec), []);
+    const sc = C.build(spec, COMMON);
+    assert.equal(sc.steps, C.SETTINGS.length[length]);
+    const run = E.simulate(sc, evenN(sc), 5);
+    assert.ok(run.over);
+    const g = E.createRun(sc, { mix: evenN(sc), seed: 5, game: true });
+    assert.ok(sc.game.habitat.length >= 2);
+    g.game.points = 99; assert.ok(E.buy(g, { kind: 'hab', id: sc.game.habitat[0].id }));
+    while (!g.over) E.step(g);
+  }
+});
+
+test('custom: the builder shows which traits each danger tests, without saying which variant wins', () => {
+  const cov = C.coverage(C.example());
+  assert.equal(cov.length, C.habById('marsh').events.length);
+  const flood = cov.find(c => c.id === 'flood');
+  assert.ok(flood.traits.includes('Paddle feet') && flood.traits.includes('Body size'));
+  assert.ok(!cov.some(c => c.traits.includes('Glow spots')));
+});

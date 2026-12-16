@@ -16,7 +16,7 @@
   --bg: #fbf6ee; --surface: #fff; --surface-2: #f3ebdd; --ink: #2b211c; --ink-soft: #5e5048; --line: #e3d6c2;
   --accent: #255c45; --accent-ink: #fff; --warn-bg: #fff4d6; --warn-line: #b07a1c; --danger: #a3262f; --focus: #1f5fbf;
   /* Okabe-Ito colors: safe for common color-blindness; shapes and dashes carry the meaning too */
-  --v0: #0072B2; --v1: #D55E00; --v2: #7B5AA6; --band: #8a7a6a;
+  --v0: #0072B2; --v1: #D55E00; --v2: #7B5AA6; --v3: #007A5A; --v4: #8A6D00; --band: #8a7a6a;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   --r: 14px; --tap: 44px; --max: 64rem; --scale: 1;
@@ -25,7 +25,7 @@
 @media (prefers-color-scheme: dark) {
   :root { --bg: #1b1614; --surface: #251e1b; --surface-2: #2f2622; --ink: #f5ece2; --ink-soft: #c9b9aa; --line: #3d322c;
     --accent: #7fc4a3; --accent-ink: #10231a; --warn-bg: #3a2e14; --warn-line: #e0b050; --danger: #ff8a8a; --focus: #8ab4ff;
-    --v0: #56B4E9; --v1: #E69F00; --v2: #CC79A7; --band: #b8a898; }
+    --v0: #56B4E9; --v1: #E69F00; --v2: #CC79A7; --v3: #3FC1A0; --v4: #F0E442; --band: #b8a898; }
 }
 * { box-sizing: border-box; }
 html { font-size: calc(100% * var(--scale)); -webkit-text-size-adjust: 100%; }
@@ -109,9 +109,11 @@ td.sym { text-align: center; font-weight: 700; white-space: nowrap; }
 @media (min-width: 640px) { .mixrow { grid-template-columns: 11rem 1fr 14rem; align-items: center; } }
 .stack { display: flex; height: 1.6rem; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); background: var(--surface-2); }
 .stack span { display: flex; align-items: center; justify-content: center; font-size: .75rem; font-weight: 700; color: #fff; overflow: hidden; white-space: nowrap; }
-.stack .s0 { background: var(--v0); } .stack .s1 { background: var(--v1); } .stack .s2 { background: var(--v2); }
+.stack .s0 { background: var(--v0); } .stack .s1 { background: var(--v1); } .stack .s2 { background: var(--v2); } .stack .s3 { background: var(--v3); } .stack .s4 { background: var(--v4); }
 .stack .s1 { background-image: repeating-linear-gradient(45deg, transparent 0 4px, rgb(255 255 255 / .25) 4px 6px); }
 .stack .s2 { background-image: radial-gradient(rgb(255 255 255 / .3) 1px, transparent 1.5px); background-size: 6px 6px; }
+.stack .s3 { background-image: repeating-linear-gradient(90deg, transparent 0 5px, rgb(255 255 255 / .25) 5px 7px); }
+.stack .s4 { background-image: repeating-linear-gradient(-45deg, transparent 0 3px, rgb(0 0 0 / .2) 3px 5px); }
 @media (prefers-color-scheme: dark) { .stack span { color: #111; } }
 
 /* simulation */
@@ -179,7 +181,7 @@ details.card > summary { cursor: pointer; min-height: var(--tap); display: flex;
 .chart h3 { font-family: var(--font); font-size: .95rem; margin: 0; }
 .chart svg { width: 100%; height: auto; display: block; }
 svg text { fill: var(--ink-soft); font: 10px var(--font); }
-.c0 { stroke: var(--v0); fill: var(--v0); } .c1 { stroke: var(--v1); fill: var(--v1); } .c2 { stroke: var(--v2); fill: var(--v2); } .cn { stroke: var(--ink); fill: var(--ink); }
+.c0 { stroke: var(--v0); fill: var(--v0); } .c1 { stroke: var(--v1); fill: var(--v1); } .c2 { stroke: var(--v2); fill: var(--v2); } .c3 { stroke: var(--v3); fill: var(--v3); } .c4 { stroke: var(--v4); fill: var(--v4); } .cn { stroke: var(--ink); fill: var(--ink); }
 .follow { border: 2px dashed var(--accent); }
 .done { border: 2px solid var(--accent); }
 .bad { border-color: var(--danger); }
@@ -205,7 +207,7 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
   #print-out h1 { font-size: 18pt; } #print-out h2 { font-size: 14pt; margin-top: 14pt; border-bottom: 1px solid #999; }
   #print-out table { font-size: 9.5pt; } #print-out svg { max-width: 100%; height: auto; }
   #print-out svg text { fill: #333; }
-  .c0 { stroke: #0072B2; fill: #0072B2; } .c1 { stroke: #D55E00; fill: #D55E00; } .c2 { stroke: #7B5AA6; fill: #7B5AA6; }
+  .c0 { stroke: #0072B2; fill: #0072B2; } .c1 { stroke: #D55E00; fill: #D55E00; } .c2 { stroke: #7B5AA6; fill: #7B5AA6; } .c3 { stroke: #007A5A; fill: #007A5A; } .c4 { stroke: #8A6D00; fill: #8A6D00; }
   #print-out .avoid { break-inside: avoid; }
 }
 
@@ -236,6 +238,21 @@ dialog.shop { width: min(40rem, calc(100vw - 1.5rem)); max-width: none; max-heig
 .scoreboard { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin: .5rem 0 1rem; }
 .scoreboard > div { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: .6rem; text-align: center; display: flex; flex-direction: column; }
 .scoreboard .big { font-family: var(--display); font-size: 1.8rem; font-weight: 700; }
+
+/* ---------- make your own scenario ---------- */
+.customcard { margin-top: 1.25rem; border: 2px solid var(--accent); }
+.customcard .mine { list-style: none; padding: 0; margin: 0 0 .75rem; display: grid; gap: .5rem; }
+.customcard .mine li { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.field { display: flex; flex-direction: column; gap: .2rem; flex: 1 1 14rem; min-width: 0; }
+.field input, .field select { width: 100%; min-height: var(--tap); }
+.traitcard .vars { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr)); gap: .5rem; margin: .5rem 0; }
+.traitcard .vars label { font-weight: 500; font-size: .9rem; }
+.habs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: .5rem; margin-bottom: 1rem; }
+.radio.hab { align-items: flex-start; padding: .6rem; }
+.radio.hab input { margin-top: .25rem; }
+.radio.hab span { display: block; }
+.errs:not(:empty) { border-left: 4px solid var(--danger); background: var(--surface-2); padding: .75rem 1rem; border-radius: 0 var(--r) var(--r) 0; margin-top: 1rem; }
+.errs ul { margin: .25rem 0 0; }
 </style>
 </head>
 <body>
@@ -406,19 +423,24 @@ dialog.shop { width: min(40rem, calc(100vw - 1.5rem)); max-width: none; max-heig
     return b;
   }
 
+  /* Traits have 3 to 5 variants (the built-in scenarios all use 3). */
+  function nv(t) { return t.variants.length; }
+  function zeros(t) { var a = []; for (var i = 0; i < nv(t); i++) a.push(0); return a; }
+  function evenMix(t) { return zeros(t).map(function () { return 1; }); }
+
   /* Founding counts per trait from tenths, e.g. [6,2,2] of 40 -> [24,8,8]. Exact, not random. */
   function foundingCounts(n, w) {
-    var tot = w[0] + w[1] + w[2];
+    var tot = w.reduce(function (a, b) { return a + b; }, 0);
     var counts = w.map(function (x) { return Math.floor(n * x / tot); });
-    var left = n - counts[0] - counts[1] - counts[2];
-    var order = [0, 1, 2].sort(function (a, b) { return (n * w[b] / tot - counts[b]) - (n * w[a] / tot - counts[a]); });
-    for (var i = 0; left > 0; i = (i + 1) % 3) { if (w[order[i]] > 0) { counts[order[i]]++; left--; } }
+    var left = n - counts.reduce(function (a, b) { return a + b; }, 0);
+    var order = w.map(function (x, i) { return i; }).sort(function (a, b) { return (n * w[b] / tot - counts[b]) - (n * w[a] / tot - counts[a]); });
+    for (var i = 0; left > 0; i = (i + 1) % w.length) { if (w[order[i]] > 0) { counts[order[i]]++; left--; } }
     return counts;
   }
 
   function tally(sc, list) {
     return sc.traits.map(function (t, ti) {
-      var c = [0, 0, 0];
+      var c = zeros(t);
       list.forEach(function (ind) { c[ind.g[ti]]++; });
       return c;
     });
@@ -438,7 +460,7 @@ dialog.shop { width: min(40rem, calc(100vw - 1.5rem)); max-width: none; max-heig
     var n = sc.founders;
     var rand = function () { return rngNext(run); };
     var cols = sc.traits.map(function (t) {
-      var w = opts.mix[t.id] || [1, 1, 1];
+      var w = opts.mix[t.id] && opts.mix[t.id].length === nv(t) ? opts.mix[t.id] : evenMix(t);
       var counts = foundingCounts(n, w), list = [];
       counts.forEach(function (c, v) { for (var k = 0; k < c; k++) list.push(v); });
       return shuffle(list, rand);
@@ -459,7 +481,7 @@ dialog.shop { width: min(40rem, calc(100vw - 1.5rem)); max-width: none; max-heig
   function pushMigrants(run, n, traitIndex, variant) {
     var sc = run.sc;
     for (var k = 0; k < n; k++) {
-      var g = sc.traits.map(function (t, ti) { return ti === traitIndex ? variant : Math.floor(rngNext(run) * 3); });
+      var g = sc.traits.map(function (t, ti) { return ti === traitIndex ? variant : Math.floor(rngNext(run) * nv(t)); });
       run.pop.push({ id: run.nextId++, g: g, age: 0, born: run.gen, migrant: true });
     }
   }
@@ -503,7 +525,7 @@ dialog.shop { width: min(40rem, calc(100vw - 1.5rem)); max-width: none; max-heig
     var G = run.game; if (!G || run.over) return false;
     var opt = gameActions(run).filter(function (x) { return x.kind === a.kind && (a.kind !== 'hab' || x.id === a.id); })[0];
     if (!opt || !opt.can) return false;
-    if ((a.kind === 'migrants' || a.kind === 'captive') && !(a.trait >= 0 && a.trait < run.sc.traits.length && a.variant >= 0 && a.variant <= 2)) return false;
+    if ((a.kind === 'migrants' || a.kind === 'captive') && !(a.trait >= 0 && a.trait < run.sc.traits.length && a.variant >= 0 && a.variant < nv(run.sc.traits[a.trait]))) return false;
     G.points -= opt.cost;
     var rec = { gen: run.gen, kind: a.kind, cost: opt.cost };
     if (a.kind === 'hab') {
@@ -523,7 +545,7 @@ dialog.shop { width: min(40rem, calc(100vw - 1.5rem)); max-width: none; max-heig
 
   /* Score for a game: generations survived, and how much variation is left (variants at 5% or more). */
   function gameScore(run) {
-    var last = run.history[run.history.length - 1], kept = 0, total = run.sc.traits.length * 3;
+    var last = run.history[run.history.length - 1], kept = 0, total = run.sc.traits.reduce(function (a, t) { return a + nv(t); }, 0);
     if (!run.extinct) run.sc.traits.forEach(function (t, ti) { freqPct(last, ti).forEach(function (f) { if (f >= 0.05) kept++; }); });
     return { survived: run.over ? run.survived : run.gen, steps: run.steps, kept: kept, total: total,
       points: (run.over ? run.survived : run.gen) * 10 + kept * 5 };
@@ -560,7 +582,7 @@ dialog.shop { width: min(40rem, calc(100vw - 1.5rem)); max-width: none; max-heig
       surv.forEach(function (ind) { delete ind.captive; });
       run.pop = surv;
       run.over = true; run.extinct = true; run.survived = run.gen - 1;
-      base.n = surv.length; base.counts = sv; base.births = 0; base.bc = sc.traits.map(function () { return [0, 0, 0]; });
+      base.n = surv.length; base.counts = sv; base.births = 0; base.bc = sc.traits.map(zeros);
       base.oldAge = 0; base.extinct = true;
       run.history.push(base);
       return base;
@@ -581,7 +603,10 @@ dialog.shop { width: min(40rem, calc(100vw - 1.5rem)); max-width: none; max-heig
       for (var j = 0; j < k; j++) {
         var g = a.g.map(function (x, ti) {
           var v = rand() < 0.5 ? x : b.g[ti];
-          if (rand() < sc.mutation) v = v === 1 ? (rand() < 0.5 ? 0 : 2) : 1; // shift to a neighbor
+          if (rand() < sc.mutation) { // shift to a neighboring variant
+            var top = nv(sc.traits[ti]) - 1;
+            v = v === 0 ? 1 : v === top ? top - 1 : (rand() < 0.5 ? v - 1 : v + 1);
+          }
           return v;
         });
         kids.push({ id: 0, g: g, age: 0, born: run.gen, mom: a.id, dad: b.id });
@@ -617,8 +642,8 @@ dialog.shop { width: min(40rem, calc(100vw - 1.5rem)); max-width: none; max-heig
   }
 
   function freqPct(h, ti) {
-    var c = h.counts[ti], n = c[0] + c[1] + c[2];
-    return n ? c.map(function (x) { return x / n; }) : [0, 0, 0];
+    var c = h.counts[ti], n = c.reduce(function (a, b) { return a + b; }, 0);
+    return n ? c.map(function (x) { return x / n; }) : c.map(function () { return 0; });
   }
 
   /* For one generation: survival rate of each variant of each trait, and how big the gap was.
@@ -652,9 +677,9 @@ dialog.shop { width: min(40rem, calc(100vw - 1.5rem)); max-width: none; max-heig
       var shifts = sc.traits.map(function (t, ti) {
         var a = freqPct(pre, ti), b = freqPct(last, ti);
         var best = 0, bv = 0;
-        for (var v = 0; v < 3; v++) { if (Math.abs(b[v] - a[v]) > Math.abs(best)) { best = b[v] - a[v]; bv = v; } }
-        return { trait: ti, variant: bv, change: best, from: a[bv], to: b[bv] };
-      }).sort(function (x, y) { return Math.abs(y.change) - Math.abs(x.change); });
+        for (var v = 0; v < a.length; v++) { if (Math.abs(b[v] - a[v]) > Math.abs(best)) { best = b[v] - a[v]; bv = v; } }
+        return { trait: ti, variant: bv, change: best, from: a[bv], to: b[bv], neutral: t.type === 'looks' };
+      }).sort(function (x, y) { return (x.neutral - y.neutral) || Math.abs(y.change) - Math.abs(x.change); }); // chance-only traits last
       return { id: e.id, start: e.start, end: e.end, before: pre.n, lowest: low, survivalRate: lowRate, drop: 1 - lowRate, shifts: shifts };
     });
     var worst = hits.slice().sort(function (a, b) { return b.drop - a.drop; })[0] || null;
@@ -676,7 +701,7 @@ dialog.shop { width: min(40rem, calc(100vw - 1.5rem)); max-width: none; max-heig
   var api = {
     PTS: PTS, STEP: STEP, P_MIN: P_MIN, P_MAX: P_MAX, makeRng: makeRng, schedule: schedule, activeConds: activeConds,
     density: density, densityConds: densityConds, cond: cond,
-    survivalChance: survivalChance, foundingCounts: foundingCounts, createRun: createRun, attach: attach,
+    survivalChance: survivalChance, foundingCounts: foundingCounts, nv: nv, evenMix: evenMix, createRun: createRun, attach: attach,
     canAct: canAct, addMigrants: addMigrants, step: step, GAME: GAME, gameSteps: gameSteps, gameActions: gameActions, buy: buy, gameScore: gameScore, cards: cards, freqPct: freqPct, traitEffects: traitEffects,
     analyze: analyze, simulate: simulate
   };
@@ -963,6 +988,282 @@ dialog.shop { width: min(40rem, calc(100vw - 1.5rem)); max-width: none; max-heig
   if (typeof module !== 'undefined' && module.exports) module.exports = SCENARIOS; else root.NS_SCENARIOS = SCENARIOS;
 })(this);
 
+/* Natural Selection Lab: "Make your own scenario".
+   A student describes a made-up organism (5-10 traits, 3-5 variants each, each trait given a TYPE),
+   picks a habitat and a few settings, and build() turns that into a scenario object with the same
+   shape as the built-in ones in scenarios.js. The engine and every screen then treat it like any other.
+
+   How effects are decided: the student never writes + or -. Each trait type has a direction
+   (from least to most: thin to thick covering, small to large body...). Habitats and events act on
+   trait types, with the same symbols and points as the built-in scenarios. So the results are not
+   chosen by the student, and the same choices always give the same scenario. */
+(function (root) {
+  'use strict';
+
+  var LIMITS = { name: 30, traitsMin: 5, traitsMax: 10, variantsMin: 3, variantsMax: 5 };
+
+  /* Trait types. lo/hi describe the order the student enters variants in. */
+  var TYPES = [
+    { id: 'cover', name: 'Body covering', what: 'fur, feathers, scales or skin', lo: 'thinnest', hi: 'thickest', note: 'Thick coverings keep warmth in. They are hot and heavy when it\'s warm.' },
+    { id: 'size', name: 'Body size', what: 'how big the body is', lo: 'smallest', hi: 'largest', note: 'Big bodies hold heat and win fights, but need more food.' },
+    { id: 'color', name: 'Color or pattern', what: 'how light or dark it is', lo: 'lightest', hi: 'darkest', note: 'Colors that match the ground are harder for predators to see.' },
+    { id: 'water', name: 'Water saving', what: 'how well the body saves water', lo: 'least saving', hi: 'most saving', note: 'Saving water helps in dry times, but costs energy.' },
+    { id: 'speed', name: 'Legs or speed', what: 'how fast it can move', lo: 'slowest', hi: 'fastest', note: 'Speed helps escape danger, but long legs cost energy to grow.' },
+    { id: 'senses', name: 'Senses', what: 'hearing, sight or smell', lo: 'dullest', hi: 'keenest', note: 'Keen senses notice danger early, but cost energy.' },
+    { id: 'jaws', name: 'Jaws or beak', what: 'how strong the bite is', lo: 'weakest', hi: 'strongest', note: 'Strong jaws or beaks can eat hard food. They cost energy to grow.' },
+    { id: 'swim', name: 'Swimming', what: 'how well it swims', lo: 'weakest swimmer', hi: 'strongest swimmer', note: 'Strong swimmers survive floods, but swimming muscles cost energy.' },
+    { id: 'grip', name: 'Claws or grip', what: 'how well it climbs, digs or holds on', lo: 'weakest grip', hi: 'strongest grip', note: 'A strong grip helps on ice, in storms and in trees.' },
+    { id: 'fat', name: 'Fat reserves', what: 'how much fat it stores', lo: 'least fat', hi: 'most fat', note: 'Fat helps in cold and hungry times. It is a burden in the heat.' },
+    { id: 'young', name: 'Number of young', what: 'how many babies it has at a time', lo: 'fewest', hi: 'most', note: 'More babies at a time, but big families go hungry when food is short.' },
+    { id: 'looks', name: 'Just for looks', what: 'a trait with no effect on survival', lo: 'first', hi: 'last', note: 'In this model, this trait doesn\'t affect survival.', many: true }
+  ];
+
+  /* Event types. e: [type, direction, strength] where direction is hi (most is best), lo (least is best),
+     mid (middle is best) or ground (the color that matches this habitat's ground). */
+  var EVENTS = {
+    drought: { name: 'Drought', births: 0.5, e: [['water', 'hi', 2], ['size', 'lo', 1]],
+      warn: 'The rainy season is late, and the ground is cracking.', now: 'Drought. Water and plants are scarce, and fewer babies are born.',
+      hint: 'Which bodies need less water and food?', guide: 'Some years bring drought.', act: ['Build rain catchers', 'Small tanks catch rain and keep plants alive. Helps during a drought.'] },
+    heat: { name: 'Heat wave', e: [['size', 'lo', 2], ['cover', 'lo', 1], ['fat', 'lo', 1]],
+      warn: 'The days are getting hotter and hotter.', now: 'Heat wave. Animals that can\'t shed heat suffer.',
+      hint: 'Which bodies lose heat easily?', guide: 'Summers can be very hot.', act: ['Plant shade trees', 'Shade gives animals a cool place to rest. Helps in a heat wave.'] },
+    cold: { name: 'Deep cold', e: [['cover', 'hi', 2], ['fat', 'hi', 1], ['size', 'hi', 1]],
+      warn: 'The nights are getting colder, and the first hard frost came early.', now: 'Deep cold. Animals that can\'t hold in heat suffer.',
+      hint: 'Which bodies hold heat best?', guide: 'Winters can be bitterly cold.', act: ['Build windbreaks', 'Walls of brush block the wind. Helps in deep cold.'] },
+    thaw: { name: 'Early thaw', e: [['cover', 'lo', 2], ['color', 'hi', 1]],
+      warn: 'The snow is softening weeks early.', now: 'Early thaw. The snow melts, and it\'s warm and muddy.',
+      hint: 'Which coverings are too hot when it warms up? Which colors stand out on bare ground?', guide: 'Spring sometimes comes very early.', act: ['Keep melt ponds clear', 'Clear ponds give animals water and a place to cool off. Helps in an early thaw.'] },
+    snow: { name: 'Heavy snow', e: [['color', 'lo', 2], ['size', 'hi', 1]],
+      warn: 'Gray clouds are piling up in the north.', now: 'Heavy snow covers everything in white.',
+      hint: 'Which colors stand out against snow?', guide: 'Some winters bring deep snow.', act: ['Pile brush shelters', 'Brush piles give hiding places in the snow. Helps in heavy snow.'] },
+    ice: { name: 'Ice crust', e: [['grip', 'hi', 2], ['size', 'hi', 1]],
+      warn: 'Rain is falling on the snow. It may freeze.', now: 'Ice crust. A hard layer of ice covers the food underneath.',
+      hint: 'Which animals could break through ice to reach food?', guide: 'Rain on snow can freeze into a hard crust.', act: ['Break up the ice', 'Rangers break the crust in feeding areas. Helps during an ice crust.'] },
+    flood: { name: 'Flood', e: [['swim', 'hi', 2], ['grip', 'hi', 1], ['size', 'hi', 1]],
+      warn: 'Heavy rain upstream. The water is rising.', now: 'Flood. Water covers the low ground.',
+      hint: 'Which animals could get through deep water or hold on to something high?', guide: 'Heavy rains can flood the low ground.', act: ['Restore the floodplain', 'Wetland plants soak up extra water. Helps in a flood.'] },
+    tide: { name: 'Saltwater tides', e: [['water', 'hi', 2], ['swim', 'hi', 1]],
+      warn: 'The tides are rising higher every week.', now: 'Saltwater tides. Salt water covers the low ground.',
+      hint: 'Which bodies can handle salty water?', guide: 'Very high tides can push salt water inland.', act: ['Open a freshwater channel', 'Fresh water washes the salt out. Helps during saltwater tides.'] },
+    fire: { name: 'Wildfire', e: [['speed', 'hi', 2], ['color', 'hi', 1]],
+      warn: 'It has been dry and windy. Smoke is on the horizon.', now: 'Wildfire. Animals must outrun the flames, and the ground is black with ash.',
+      hint: 'Which animals could escape a fire? Which colors hide on burnt ground?', guide: 'Dry, windy seasons can bring fire.', act: ['Clear firebreaks', 'Strips of bare ground stop a fire from spreading. Helps in a wildfire.'] },
+    predators: { name: 'Predator boom', e: [['color', 'ground', 2], ['senses', 'hi', 2], ['speed', 'hi', 1]],
+      warn: 'More hunters have been seen nearby.', now: 'Predator boom. Hunters are everywhere.',
+      hint: 'Which animals could hide, notice danger or get away?', guide: 'Predators hunt here by sight.', act: ['Plant thick cover', 'Thick plants give animals places to hide. Helps in a predator boom.'] },
+    hardfood: { name: 'Hard-food years', e: [['jaws', 'hi', 2], ['size', 'hi', 1]],
+      warn: 'The soft foods are running out early this year.', now: 'Hard-food years. Only tough nuts, seeds and roots are left.',
+      hint: 'Which animals could eat hard food?', guide: 'In some years only hard food is left.', act: ['Plant soft-fruit bushes', 'Bushes with soft fruit give easy food. Helps in hard-food years.'] },
+    famine: { name: 'Food shortage', e: [['size', 'lo', 2], ['fat', 'hi', 1], ['young', 'lo', 2]],
+      warn: 'The plants look thin this year.', now: 'Food shortage. There isn\'t enough food to go around.',
+      hint: 'Which animals need less food, or have stored some? Which families were too big to feed?', guide: 'Some years there isn\'t enough food.', act: ['Set up feeding stations', 'Extra food is put out in winter. Helps in a food shortage.'] },
+    storm: { name: 'Big storm', e: [['grip', 'hi', 2], ['size', 'hi', 1], ['cover', 'hi', 1]],
+      warn: 'A big storm is building out at sea.', now: 'Big storm. Wind and rain batter the habitat.',
+      hint: 'Which animals could hold on and stay warm in wind and rain?', guide: 'Storms can be strong here.', act: ['Plant hedge rows', 'Hedges block the wind. Helps in a big storm.'] }
+  };
+
+  /* Habitats. ground: which color matches (lo light, mid, hi dark). climate: warm, cold or mild.
+     wet: swimming has no everyday cost. dry: water saving helps every day. */
+  var HABITATS = [
+    { id: 'desert', name: 'Desert', ground: 'lo', climate: 'warm', dry: true, events: ['drought', 'heat', 'predators', 'fire', 'cold', 'famine'],
+      guide: ['A hot, dry place with pale sand and rock.', 'Water is hard to find.'] },
+    { id: 'tundra', name: 'Tundra', ground: 'lo', climate: 'cold', events: ['cold', 'thaw', 'ice', 'predators', 'famine', 'snow'],
+      guide: ['A cold, treeless place covered in snow much of the year.', 'Summers are short.'] },
+    { id: 'wetlands', name: 'Wetlands', ground: 'hi', climate: 'mild', wet: true, events: ['flood', 'drought', 'predators', 'cold', 'famine', 'heat'],
+      guide: ['Ponds, swamps and dark mud.', 'Water levels rise and fall.'] },
+    { id: 'marsh', name: 'Salt Marsh', ground: 'mid', climate: 'mild', wet: true, events: ['flood', 'tide', 'predators', 'storm', 'heat', 'snow'],
+      guide: ['Grassy marsh where a river meets the sea.', 'Tides come in and out every day.'] },
+    { id: 'plains', name: 'Plains', ground: 'mid', climate: 'mild', events: ['drought', 'fire', 'predators', 'cold', 'famine', 'storm'],
+      guide: ['Wide, open grassland with few places to hide.', 'Weather can change fast.'] },
+    { id: 'highlands', name: 'Highlands', ground: 'mid', climate: 'cold', events: ['cold', 'snow', 'ice', 'storm', 'predators', 'famine'],
+      guide: ['Rocky hills and mountain meadows.', 'High up, it is cold and windy.'] },
+    { id: 'forest', name: 'Forest', ground: 'hi', climate: 'mild', events: ['fire', 'cold', 'predators', 'hardfood', 'storm', 'famine'],
+      guide: ['A shady forest with a dark floor of leaves.', 'Food changes with the seasons.'] },
+    { id: 'rainforest', name: 'Rainforest', ground: 'hi', climate: 'warm', wet: true, events: ['flood', 'heat', 'predators', 'hardfood', 'storm', 'famine'],
+      guide: ['A hot, wet, dark forest.', 'It rains almost every day.'] },
+    { id: 'basin', name: 'Tropical Basin', ground: 'mid', climate: 'warm', wet: true, events: ['flood', 'drought', 'heat', 'predators', 'famine', 'tide'],
+      guide: ['A hot, low river basin.', 'The wet season floods it; the dry season bakes it.'] }
+  ];
+
+  var SETTINGS = {
+    length: { short: 12, standard: 20, long: 30 },
+    frequency: { rare: 1 / 8, normal: 1 / 5, frequent: 1 / 3.5 },
+    intensity: {
+      mild: { harsh: -30, strength: 1, duration: 1 },
+      moderate: { harsh: -40, strength: 1, duration: 2 },
+      severe: { harsh: -45, strength: 1, duration: 2, extra: -5 }
+    }
+  };
+  var LABELS = {
+    length: { short: 'Short (12 generations)', standard: 'Standard (20 generations)', long: 'Long (30 generations)' },
+    frequency: { rare: 'Rare', normal: 'Normal', frequent: 'Frequent' },
+    intensity: { mild: 'Mild', moderate: 'Moderate', severe: 'Severe' }
+  };
+
+  function typeById(id) { for (var i = 0; i < TYPES.length; i++) if (TYPES[i].id === id) return TYPES[i]; return null; }
+  function habById(id) { for (var i = 0; i < HABITATS.length; i++) if (HABITATS[i].id === id) return HABITATS[i]; return null; }
+
+  var SYM = { '3': '+++', '2': '++', '1': '+', '0': '0', '-1': '-', '-2': '--', '-3': '---' };
+  /* Symbols for n variants ordered least -> most. */
+  function pattern(dir, strength, n) {
+    return Array.from({ length: n }, function (_, i) {
+      var p = n === 1 ? 0.5 : i / (n - 1), x;
+      if (dir === 'hi') x = strength * (2 * p - 1);
+      else if (dir === 'lo') x = strength * (1 - 2 * p);
+      else if (dir === 'mid') x = strength * (1 - 2 * Math.abs(2 * p - 1));
+      else if (dir === 'cost') x = -strength * p;              // only the most costs
+      x = Math.round(x) || 0;
+      return SYM[String(Math.max(-3, Math.min(3, x)))];
+    });
+  }
+  function clean(s, max) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, max || LIMITS.name); }
+
+  /* Everyday (normal) effects for a habitat. */
+  function normalRow(hab, traits) {
+    var s = {}, f = {};
+    traits.forEach(function (t) {
+      var n = t.variants.length, k = t.type, row = null;
+      if (k === 'cover' || k === 'fat') row = hab.climate === 'warm' ? pattern('cost', 1, n) : hab.climate === 'cold' ? pattern('hi', 1, n) : null;
+      else if (k === 'water') row = hab.dry ? null : pattern('cost', 1, n);
+      else if (k === 'swim') row = hab.wet ? null : pattern('cost', 1, n);
+      else if (k === 'speed' || k === 'senses' || k === 'jaws') row = pattern('cost', 1, n);
+      else if (k === 'color') row = pattern(hab.ground === 'mid' ? 'mid' : hab.ground, 1, n);
+      else if (k === 'young') f[t.id] = t.variants.map(function (_, i) { return +(0.7 + 0.6 * i / (n - 1)).toFixed(2); });
+      if (row && row.some(function (x) { return x !== '0'; })) s[t.id] = row;
+    });
+    var out = { name: 'Normal', s: s };
+    if (Object.keys(f).length) out.f = f;
+    return out;
+  }
+
+  function conditionFor(type, hab, traits, set) {
+    var ev = EVENTS[type], s = {};
+    ev.e.forEach(function (x) {
+      traits.forEach(function (t) {
+        if (t.type !== x[0]) return;
+        var dir = x[1] === 'ground' ? (hab.ground === 'mid' ? 'mid' : hab.ground) : x[1];
+        s[t.id] = pattern(dir, Math.min(3, x[2] * set.strength), t.variants.length);
+      });
+    });
+    var c = { name: ev.name, harsh: set.harsh + (set.extra || 0), s: s };
+    if (ev.births != null) c.births = ev.births;
+    return c;
+  }
+
+  /* Check a spec. Returns a list of problems in plain words (empty = OK). */
+  function validate(spec) {
+    var errs = [];
+    if (!spec || typeof spec !== 'object') return ['Nothing to check yet.'];
+    if (!clean(spec.name)) errs.push('Give your organism a name.');
+    var traits = Array.isArray(spec.traits) ? spec.traits : [];
+    if (traits.length < LIMITS.traitsMin || traits.length > LIMITS.traitsMax) errs.push('Give it ' + LIMITS.traitsMin + ' to ' + LIMITS.traitsMax + ' traits (it has ' + traits.length + ').');
+    var names = {}, types = {};
+    traits.forEach(function (t, i) {
+      var label = clean(t.name) || 'Trait ' + (i + 1);
+      if (!clean(t.name)) errs.push('Trait ' + (i + 1) + ' needs a name.');
+      else if (names[label.toLowerCase()]) errs.push('Two traits are called "' + label + '". Give each one its own name.');
+      names[label.toLowerCase()] = true;
+      var ty = typeById(t.type);
+      if (!ty) errs.push(label + ': choose what type of trait it is.');
+      else if (!ty.many && types[ty.id]) errs.push(label + ': only one trait can be "' + ty.name + '". Pick another type, or "Just for looks".');
+      if (ty) types[ty.id] = true;
+      var vs = Array.isArray(t.variants) ? t.variants.map(function (v) { return clean(v); }) : [];
+      if (vs.length < LIMITS.variantsMin || vs.length > LIMITS.variantsMax) errs.push(label + ': give it ' + LIMITS.variantsMin + ' to ' + LIMITS.variantsMax + ' variants.');
+      if (vs.some(function (v) { return !v; })) errs.push(label + ': one of its variants has no name.');
+      var seen = {};
+      vs.forEach(function (v) { if (v && seen[v.toLowerCase()]) errs.push(label + ': two variants are both called "' + v + '".'); seen[v.toLowerCase()] = true; });
+    });
+    if (!habById(spec.habitat)) errs.push('Choose a habitat.');
+    ['length', 'frequency', 'intensity'].forEach(function (k) { if (!SETTINGS[k][spec[k]]) errs.push('Choose the ' + k + ' setting.'); });
+    return errs;
+  }
+
+  /* Which of the habitat's dangers each trait type responds to (shown in the builder, no directions). */
+  function coverage(spec) {
+    var hab = habById(spec.habitat); if (!hab) return [];
+    var have = {};
+    (spec.traits || []).forEach(function (t) { if (t.type && t.type !== 'looks') have[t.type] = clean(t.name) || typeById(t.type).name; });
+    return hab.events.map(function (id) {
+      var ev = EVENTS[id];
+      return { id: id, name: ev.name, traits: ev.e.map(function (x) { return have[x[0]]; }).filter(Boolean) };
+    });
+  }
+
+  /* A simple hash so the same spec always gets the same event order. */
+  function hash(str) { var h = 2166136261; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+
+  /* Build a scenario object from a valid spec. common: shared settings from the built-in scenarios. */
+  function build(spec, common, id) {
+    var hab = habById(spec.habitat), set = SETTINGS.intensity[spec.intensity];
+    var steps = SETTINGS.length[spec.length];
+    var org = clean(spec.name), orgs = clean(spec.plural) || (/(s|x|z|ch|sh)$/i.test(org) ? org + 'es' : org + 's');
+    var traits = spec.traits.map(function (t, i) {
+      var ty = typeById(t.type);
+      return { id: 't' + i, name: clean(t.name), type: ty.id, variants: t.variants.map(function (v) { return clean(v); }),
+        note: ty.note, typeName: ty.name };
+    });
+    var conditions = { normal: normalRow(hab, traits) };
+    var crowdS = {};
+    traits.forEach(function (t) {
+      if (t.type === 'size') crowdS[t.id] = pattern('cost', 1, t.variants.length);
+      if (t.type === 'young') crowdS[t.id] = pattern('cost', 1, t.variants.length);
+    });
+    conditions.crowded = { name: 'Crowded', text: 'Too many ' + orgs + ' for the food in the ' + hab.name.toLowerCase() + '. Big bodies and big families need the most.', s: crowdS };
+
+    // events: count from frequency, evenly spaced windows, types cycled from the habitat's list
+    var count = Math.max(2, Math.round(steps * SETTINGS.frequency[spec.frequency]));
+    var pool = hab.events.slice(), rot = hash(org + '|' + spec.habitat) % pool.length;
+    pool = pool.slice(rot).concat(pool.slice(0, rot));
+    var slot = Math.floor((steps - 2) / count), events = [];
+    for (var i = 0; i < count; i++) {
+      var type = pool[i % pool.length], ev = EVENTS[type];
+      var dur = Math.min(set.duration, Math.max(1, slot - 1));
+      var lo = 2 + i * slot, hi = Math.max(lo, Math.min(lo + slot - dur - 1, steps - dur + 1));
+      conditions[type] = conditions[type] || conditionFor(type, hab, traits, set);
+      events.push({ id: type + (i >= pool.length ? '-' + i : ''), cond: type, window: [lo, hi], duration: dur, warning: dur > 1 ? 2 : 1,
+        title: ev.name, warn: ev.warn, now: ev.now, hint: ev.hint });
+    }
+    var used = events.map(function (e) { return e.cond; }).filter(function (c, j, a) { return a.indexOf(c) === j; });
+    var sc = {};
+    for (var k in common) sc[k] = common[k];
+    var guide = hab.guide.concat(used.map(function (c) { return EVENTS[c].guide; }));
+    Object.assign(sc, {
+      id: id || 'custom', custom: true, spec: spec,
+      title: orgs.charAt(0).toUpperCase() + orgs.slice(1) + ' of the ' + hab.name,
+      subtitle: 'Your own scenario · ' + hab.name + ' · ' + LABELS.intensity[spec.intensity] + ', ' + LABELS.frequency[spec.frequency].toLowerCase() + ' events',
+      organism: org, organisms: orgs, place: 'the ' + hab.name.toLowerCase(),
+      stepName: 'Generation', stepPlural: 'generations', steps: steps, base: 72, brood: 3, maxAge: 2,
+      accuracy: 'A made-up organism in a made-up place. It follows the same rules as the other scenarios. How each trait matters comes from the trait types you chose, not from you.',
+      intro: 'Your ' + orgs + ' live in the ' + hab.name.toLowerCase() + '. You designed them. Now the environment decides who survives.',
+      guide: guide, realFacts: null, tips: null, traits: traits, conditions: conditions, events: events,
+      game: { habitat: used.slice(0, 4).map(function (c) { return { id: 'prep-' + c, name: EVENTS[c].act[0], cost: 3, gens: 4, when: c, harsh: 15, text: EVENTS[c].act[1] }; })
+        .concat([{ id: 'food', name: 'Plant more food plants', cost: 2, gens: 3, births: 1.3, text: 'More food means more babies per pair.', side: 'More babies means the population gets crowded sooner.' }]) }
+    });
+    return sc;
+  }
+
+  /* A ready-made example for "Fill in an example". */
+  function example() {
+    return { name: 'glimmerbug', plural: 'glimmerbugs', habitat: 'marsh', length: 'standard', frequency: 'normal', intensity: 'moderate',
+      traits: [
+        { name: 'Shell thickness', type: 'cover', variants: ['paper-thin', 'thin', 'medium', 'thick'] },
+        { name: 'Body size', type: 'size', variants: ['tiny', 'small', 'medium', 'large', 'huge'] },
+        { name: 'Shell color', type: 'color', variants: ['cream', 'tan', 'brown', 'black'] },
+        { name: 'Paddle feet', type: 'swim', variants: ['no', 'small', 'large'] },
+        { name: 'Antennae', type: 'senses', variants: ['short', 'medium', 'long'] },
+        { name: 'Glow spots', type: 'looks', variants: ['no', 'a few', 'many'] }
+      ] };
+  }
+  function blank() {
+    return { name: '', plural: '', habitat: '', length: 'standard', frequency: 'normal', intensity: 'moderate',
+      traits: [0, 1, 2, 3, 4].map(function () { return { name: '', type: '', variants: ['', '', ''] }; }) };
+  }
+
+  var api = { LIMITS: LIMITS, TYPES: TYPES, EVENTS: EVENTS, HABITATS: HABITATS, SETTINGS: SETTINGS, LABELS: LABELS,
+    typeById: typeById, habById: habById, pattern: pattern, validate: validate, coverage: coverage, build: build, example: example, blank: blank };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NS_CUSTOM = api;
+})(this);
+
 /* Natural Selection Lab: lab report structure. Change the sections, questions and sentence
    starters here; the app builds the report screen, the copied text and the printout from this list.
    kind: 'prediction' | 'data' | 'questions' */
@@ -1005,7 +1306,7 @@ dialog.shop { width: min(40rem, calc(100vw - 1.5rem)); max-width: none; max-heig
 /* Natural Selection Lab: the page. All simulation math is in engine.js. */
 (function () {
   'use strict';
-  var E = window.NSEngine, SCN = window.NS_SCENARIOS, REPORT = window.NS_REPORT;
+  var E = window.NSEngine, SCN = window.NS_SCENARIOS, REPORT = window.NS_REPORT, CU = window.NS_CUSTOM;
   var KEY = 'natural-selection-lab:work', PREFS = 'natural-selection-lab:prefs';
   var main = document.getElementById('main'), live = document.getElementById('live');
 
@@ -1027,6 +1328,18 @@ dialog.shop { width: min(40rem, calc(100vw - 1.5rem)); max-width: none; max-heig
   function sSet(k, v) { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage off: work stays in memory */ } }
   function sDel(k) { try { sessionStorage.removeItem(k); } catch (e) { /* ignore */ } }
 
+  /* Built-in scenarios, plus the student's own ("custom-1", "custom-2"...), built from their saved designs. */
+  var COMMON = (function () { var o = {}; ['founders', 'crowd', 'few', 'crowdHarsh', 'crowdBirths', 'fewBirths', 'cap', 'mutation', 'migrantGroup', 'actions'].forEach(function (k) { o[k] = SCN[1][k]; }); return o; })();
+  var customCache = {};
+  function scById(id) {
+    for (var i = 0; i < SCN.length; i++) if (SCN[i].id === id) return SCN[i];
+    var spec = S && S.customs && S.customs[id];
+    if (!spec) return null;
+    var key = JSON.stringify(spec);
+    if (!customCache[id] || customCache[id].key !== key) customCache[id] = { key: key, sc: CU.build(spec, COMMON, id) };
+    return customCache[id].sc;
+  }
+  function customList() { return Object.keys((S && S.customs) || {}).map(scById).filter(Boolean); }
   function fresh() { return { view: 'home', scId: null, predictions: {}, setup: {}, runs: [], report: { answers: {}, include: {}, cites: [] }, live: null, nextRun: 1 }; }
   var S = sGet(KEY) || fresh();
   var prefs = sGet(PREFS) || { scale: 0, speak: false, motion: false };
@@ -1045,7 +1358,6 @@ dialog.shop { width: min(40rem, calc(100vw - 1.5rem)); max-width: none; max-heig
     S.live = labRun; S.liveGame = gameRun; sSet(KEY, S);
   }
 
-  function scById(id) { for (var i = 0; i < SCN.length; i++) if (SCN[i].id === id) return SCN[i]; return null; }
   function sc() { return scById(S.scId); }
 
   /* ---------- helpers ---------- */
@@ -1123,7 +1435,7 @@ dialog.shop { width: min(40rem, calc(100vw - 1.5rem)); max-width: none; max-heig
   document.getElementById('pref-motion').addEventListener('change', function (e) { prefs.motion = e.target.checked; sSet(PREFS, prefs); applyPrefs(); });
   document.getElementById('clear-work').addEventListener('click', function () {
     document.querySelector('.menu').open = false;
-    ask('Clear my work?', 'This removes all of your predictions, runs and report answers from this tab. It can\'t be undone.', 'Clear my work', function () {
+    ask('Clear my work?', 'This removes all of your predictions, runs, report answers and scenario designs from this tab. It can\'t be undone.', 'Clear my work', function () {
       stopPlay(); sDel(KEY); S = fresh(); run = labRun = gameRun = null; nameField = '';
       go(LOCK.s ? 'intro' : 'home', LOCK.s);
       toast('Your work was cleared.');
@@ -1148,12 +1460,16 @@ dialog.shop { width: min(40rem, calc(100vw - 1.5rem)); max-width: none; max-heig
   })();
 
   /* ---------- SVG drawing ---------- */
-  var DASH = ['', '7 4', '2 3'];
+  var DASH = ['', '7 4', '2 3', '9 3 2 3', '1 5'];
   function shape(v, x, y, r, cls, extra) {
     extra = extra || '';
     if (v === 0) return '<circle class="' + cls + '" cx="' + x + '" cy="' + y + '" r="' + r + '"' + extra + '/>';
     if (v === 1) return '<polygon class="' + cls + '" points="' + [x, y - r * 1.2, x + r * 1.2, y, x, y + r * 1.2, x - r * 1.2, y].join(' ') + '"' + extra + '/>';
-    return '<polygon class="' + cls + '" points="' + [x, y - r * 1.2, x + r * 1.15, y + r * .9, x - r * 1.15, y + r * .9].join(' ') + '"' + extra + '/>';
+    if (v === 2) return '<polygon class="' + cls + '" points="' + [x, y - r * 1.2, x + r * 1.15, y + r * .9, x - r * 1.15, y + r * .9].join(' ') + '"' + extra + '/>';
+    if (v === 3) return '<rect class="' + cls + '" x="' + (x - r * .9) + '" y="' + (y - r * .9) + '" width="' + (r * 1.8) + '" height="' + (r * 1.8) + '"' + extra + '/>';
+    var pts = [];
+    for (var k = 0; k < 10; k++) { var a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? r * .55 : r * 1.3; pts.push((x + rr * Math.cos(a)).toFixed(1), (y + rr * Math.sin(a)).toFixed(1)); }
+    return '<polygon class="' + cls + '" points="' + pts.join(' ') + '"' + extra + '/>';
   }
   function legend(t) {
     return h('div', { class: 'legend' }, t.variants.map(function (name, v) {
@@ -1203,7 +1519,7 @@ dialog.shop { width: min(40rem, calc(100vw - 1.5rem)); max-width: none; max-heig
   function bandsFor(r, s) { return r.events.map(function (e) { return { start: e.start, end: e.end, label: evDef(s, e.id).title }; }); }
   function traitChart(r, s, ti, small, sel) {
     var H = r.history, t = s.traits[ti];
-    var lines = [0, 1, 2].map(function (v) { return { v: v, vals: H.map(function (hh) { return E.freqPct(hh, ti)[v]; }) }; });
+    var lines = t.variants.map(function (_, v) { return { v: v, vals: H.map(function (hh) { return E.freqPct(hh, ti)[v]; }) }; });
     var now = E.freqPct(H[H.length - 1], ti);
     var desc = t.name + ' over time. Now: ' + t.variants.map(function (n, v) { return n + ' ' + pct(now[v]); }).join(', ') + '.';
     return chartSVG({ lines: lines, steps: r.steps || s.steps, yMax: 1, pct: true, bands: bandsFor(r, s), upTo: r.gen, xLabel: function (g) { return genShort(s, g); }, desc: desc, h: small ? 130 : 170, sel: sel });
@@ -1235,7 +1551,7 @@ dialog.shop { width: min(40rem, calc(100vw - 1.5rem)); max-width: none; max-heig
     var rows = [];
     s.traits.forEach(function (t) {
       t.variants.forEach(function (vn, v) {
-        rows.push(h('tr', null, v === 0 ? h('th', { scope: 'rowgroup', rowspan: '3' }, t.name) : null, h('td', null, vn),
+        rows.push(h('tr', null, v === 0 ? h('th', { scope: 'rowgroup', rowspan: String(t.variants.length) }, t.name) : null, h('td', null, vn),
           condIds.map(function (c) {
             var cond = s.conditions[c], row = cond.s && cond.s[t.id];
             var cell = symCell(row ? row[v] : '0');
@@ -1285,7 +1601,7 @@ dialog.shop { width: min(40rem, calc(100vw - 1.5rem)); max-width: none; max-heig
     main.innerHTML = '';
     var v = S.view;
     if (v === 'teacher' && !TEACHER) v = 'home';
-    var views = { home: viewHome, teacher: viewTeacher, intro: viewIntro, predict: viewPredict, found: viewFound, sim: viewSim, post: viewPost, report: viewReport, gamestart: viewGameStart, gamepost: viewGamePost };
+    var views = { home: viewHome, teacher: viewTeacher, intro: viewIntro, predict: viewPredict, found: viewFound, sim: viewSim, post: viewPost, report: viewReport, gamestart: viewGameStart, gamepost: viewGamePost, build: viewBuild };
     (views[v] || viewHome)();
   }
 
@@ -1311,9 +1627,23 @@ dialog.shop { width: min(40rem, calc(100vw - 1.5rem)); max-width: none; max-heig
           s.tutorial ? h('span', null, ' ', h('span', { class: 'badge' }, 'Start here')) : null,
           done ? h('span', { class: 'small', style: 'display:block' }, done + (done === 1 ? ' run' : ' runs') + ' so far') : null)], function () { go('intro', s.id); }, 'scen');
       })),
+      LOCK.s ? null : customCard(),
       S.runs.length ? h('p', { style: 'margin-top:1rem' }, btn('Go to my lab report', function () { go('report'); }, 'btn--primary')) : null,
-      LOCK.nogame ? null : gameCard(list)
+      LOCK.nogame ? null : gameCard(LOCK.s ? list : list.concat(customList()))
     ]);
+  }
+  function customCard() {
+    var mine = customList();
+    return h('section', { class: 'card customcard', 'aria-labelledby': 'cc-h' },
+      h('h2', { id: 'cc-h' }, 'Make your own scenario'),
+      h('p', null, 'Invent an organism, give it traits, choose its habitat, and see what natural selection does to it. Your scenario works in the lab and in the game.'),
+      mine.length ? h('ul', { class: 'mine' }, mine.map(function (sc2) {
+        var done = S.runs.filter(function (r) { return r.scenarioId === sc2.id; }).length;
+        return h('li', null, h('strong', null, sc2.title), h('span', { class: 'small' }, ' ' + sc2.traits.length + ' traits' + (done ? ' · ' + done + (done === 1 ? ' run' : ' runs') : '')), ' ',
+          btn('Open in the lab', function () { go('intro', sc2.id); }, 'btn--small btn--primary'),
+          btn('Edit a copy', function () { S.draft = JSON.parse(JSON.stringify(S.customs[sc2.id])); go('build'); }, 'btn--small'));
+      })) : null,
+      h('p', null, btn(S.draft ? 'Keep working on my design' : 'Start designing', function () { if (!S.draft) S.draft = CU.blank(); go('build'); }, mine.length ? '' : 'btn--primary')));
   }
   function gameCard(list) {
     return h('section', { class: 'card gamecard', 'aria-labelledby': 'gc-h' },
@@ -1380,11 +1710,107 @@ dialog.shop { width: min(40rem, calc(100vw - 1.5rem)); max-width: none; max-heig
       h('p', null, 'Each ' + s.organism + ' has one variant of each trait, inherited from its parents. It keeps that variant its whole life.'),
       h('div', { class: 'tablewrap' }, h('table', null,
         h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Trait'), h('th', { scope: 'col' }, 'Variants'), h('th', { scope: 'col' }, 'What it does'))),
-        h('tbody', null, s.traits.map(function (t) { return h('tr', null, h('th', { scope: 'row' }, t.name), h('td', null, t.variants.join(' / ')), h('td', null, t.note)); })))),
+        h('tbody', null, s.traits.map(function (t) { return h('tr', null, h('th', { scope: 'row' }, t.name), h('td', null, t.variants.join(' / ')), h('td', null, s.custom ? h('span', null, h('strong', null, t.typeName + '. '), t.note) : t.note)); })))),
       LOCK.table ? h('div', { class: 'card' }, h('h2', null, 'Effects table (shown by your teacher)'), effectsTable(s)) : null,
       h('div', { class: 'row', style: 'margin-top:1rem' },
         LOCK.s && !TEACHER ? null : btn('Back', function () { go('home'); }),
+        s.custom ? btn('Edit a copy of this design', function () { S.draft = JSON.parse(JSON.stringify(s.spec)); go('build'); }) : null,
         btn('Next: make predictions', function () { go('predict'); }, 'btn--primary'))
+    ]);
+  }
+
+  /* ---------- make your own scenario ---------- */
+  function viewBuild() {
+    var D = S.draft || (S.draft = CU.blank()), L = CU.LIMITS;
+    var errBox = h('div', { role: 'alert', class: 'errs', tabindex: '-1' });
+    function keep() { save(); }
+    function redo(focusId) { save(); render(); if (focusId) { var el = document.getElementById(focusId); if (el) el.focus(); } }
+    function text(id, label, val, set, attrs) {
+      var a = { id: id, type: 'text', value: val || '', maxlength: String(L.name), autocomplete: 'off', oninput: function (e) { set(e.target.value); keep(); } };
+      for (var k in attrs) a[k] = attrs[k];
+      return h('span', { class: 'field' }, h('label', { for: id }, label), h('input', a));
+    }
+    var used = {};
+    D.traits.forEach(function (t) { if (t.type && t.type !== 'looks') used[t.type] = true; });
+
+    var traitCards = D.traits.map(function (t, i) {
+      var ty = CU.typeById(t.type);
+      var typeSel = h('select', { id: 'tt-' + i, onchange: function (e) { t.type = e.target.value; redo('tt-' + i); } },
+        h('option', { value: '' }, 'Choose a type…'),
+        CU.TYPES.map(function (x) { return h('option', { value: x.id, selected: x.id === t.type, disabled: !x.many && used[x.id] && x.id !== t.type }, x.name + ' (' + x.what + ')'); }));
+      var vars = t.variants.map(function (v, j) {
+        var lab = j === 0 && ty ? 'Variant 1 (' + ty.lo + ')' : j === t.variants.length - 1 && ty ? 'Variant ' + (j + 1) + ' (' + ty.hi + ')' : 'Variant ' + (j + 1);
+        return text('tv-' + i + '-' + j, lab, v, function (x) { t.variants[j] = x; });
+      });
+      return h('fieldset', { class: 'traitcard' }, h('legend', null, 'Trait ' + (i + 1) + (t.name ? ': ' + t.name : '')),
+        h('div', { class: 'row' }, text('tn-' + i, 'Trait name', t.name, function (x) { t.name = x; }, { placeholder: 'e.g. Fur length' }),
+          h('span', { class: 'field' }, h('label', { for: 'tt-' + i }, 'What type of trait is it?'), typeSel)),
+        ty ? h('p', { class: 'small' }, ty.many ? ty.note + ' Variants can be in any order.' : 'Put the variants in order, from ' + ty.lo + ' to ' + ty.hi + '. ' + ty.note) : null,
+        h('div', { class: 'vars' }, vars),
+        h('div', { class: 'row' },
+          t.variants.length < L.variantsMax ? btn('+ Add a variant', function () { t.variants.push(''); redo('tv-' + i + '-' + (t.variants.length - 1)); }, 'btn--small') : null,
+          t.variants.length > L.variantsMin ? btn('− Remove last variant', function () { t.variants.pop(); redo('tn-' + i); }, 'btn--small btn--quiet') : null,
+          D.traits.length > L.traitsMin ? btn('Remove this trait', function () { D.traits.splice(i, 1); redo('add-trait'); }, 'btn--small btn--quiet') : null));
+    });
+
+    var hab = CU.habById(D.habitat);
+    var cov = hab ? CU.coverage(D) : [];
+    function radios(name, key, labels) {
+      return h('fieldset', null, h('legend', null, name), h('div', { class: 'radios' }, Object.keys(labels).map(function (k) {
+        return h('label', { class: 'radio' }, h('input', { type: 'radio', name: 'b-' + key, value: k, checked: D[key] === k, onchange: function () { D[key] = k; keep(); } }), labels[k]);
+      })));
+    }
+
+    add(main, [
+      h('h1', null, 'Make your own scenario'),
+      h('p', null, 'Invent an organism, give it traits, and choose where it lives. You decide what your organism is like. ', h('strong', null, 'You don\'t decide which traits help: '),
+        'that comes from each trait\'s type and the habitat, using the same rules as the other scenarios.'),
+      h('div', { class: 'row' }, btn('Fill in an example', function () { ask('Replace your design with an example?', 'This replaces everything on this page with a ready-made example you can change.', 'Use the example', function () { S.draft = CU.example(); redo(); }); }, 'btn--small'),
+        btn('Start over', function () { ask('Start over?', 'This clears everything on this page.', 'Start over', function () { S.draft = CU.blank(); redo(); }); }, 'btn--small btn--quiet')),
+
+      h('section', { class: 'card', 'aria-labelledby': 'b1' }, h('h2', { id: 'b1' }, '1. Your organism'),
+        h('div', { class: 'row' }, text('b-name', 'Name (one of them)', D.name, function (x) { D.name = x; }, { placeholder: 'e.g. glimmerbug' }),
+          text('b-plural', 'Name for more than one (optional)', D.plural, function (x) { D.plural = x; }, { placeholder: 'e.g. glimmerbugs' })),
+        h('p', { class: 'small' }, 'Use made-up names, not real people\'s names. Nothing you type here leaves this browser tab.')),
+
+      h('section', { 'aria-labelledby': 'b2' }, h('h2', { id: 'b2' }, '2. Its traits (' + L.traitsMin + ' to ' + L.traitsMax + ')'),
+        h('p', null, 'Each trait has ' + L.variantsMin + ' to ' + L.variantsMax + ' variants. Every ' + (D.name || 'organism') + ' has one variant of each trait, inherited from its parents, and keeps it for life.'),
+        h('p', { class: 'small' }, 'Tip: the lab puts each variant in front of the trait\'s name, like "long antennae" or "no paddle feet". Name variants so that reads well.'),
+        traitCards,
+        D.traits.length < L.traitsMax ? btn('+ Add a trait', function () { D.traits.push({ name: '', type: '', variants: ['', '', ''] }); redo('tn-' + (D.traits.length - 1)); }, '', { id: 'add-trait' }) : h('span', { id: 'add-trait', tabindex: '-1' })),
+
+      h('section', { class: 'card', 'aria-labelledby': 'b3' }, h('h2', { id: 'b3' }, '3. Its habitat'),
+        h('div', { class: 'habs' }, CU.HABITATS.map(function (x) {
+          return h('label', { class: 'radio hab' + (x.id === D.habitat ? ' hab--on' : '') }, h('input', { type: 'radio', name: 'b-hab', value: x.id, checked: x.id === D.habitat, onchange: function () { D.habitat = x.id; redo(); } }),
+            h('span', null, h('strong', null, x.name), h('span', { class: 'small' }, ' ' + x.guide[0])));
+        })),
+        hab ? h('div', { class: 'callout' }, h('strong', null, 'Dangers in the ' + hab.name.toLowerCase() + ' and which of your traits they test'),
+          h('ul', null, cov.map(function (c) { return h('li', null, h('strong', null, c.name + ': '), c.traits.length ? c.traits.join(', ') : h('em', null, 'none of your traits. Only luck will matter.')); })),
+          h('p', { class: 'small' }, 'Not every danger will happen in every run. It doesn\'t say which variant does best: that\'s for you to find out.')) : null),
+
+      h('section', { class: 'card', 'aria-labelledby': 'b4' }, h('h2', { id: 'b4' }, '4. Settings'),
+        radios('How long', 'length', CU.LABELS.length),
+        radios('How often dangerous events happen', 'frequency', CU.LABELS.frequency),
+        radios('How harsh the events are', 'intensity', CU.LABELS.intensity),
+        h('p', { class: 'small' }, 'Harsh, frequent events make the population more likely to die out.')),
+
+      errBox,
+      h('div', { class: 'row', style: 'margin-top:1rem' },
+        btn('Back', function () { go('home'); }),
+        btn('Create my scenario', function () {
+          var errs = CU.validate(D);
+          errBox.innerHTML = '';
+          if (errs.length) {
+            add(errBox, [h('strong', null, 'A few things to fix:'), h('ul', null, errs.map(function (e) { return h('li', null, e); }))]);
+            errBox.focus(); return;
+          }
+          S.customs = S.customs || {}; S.customNext = S.customNext || 1;
+          var id = 'custom-' + (S.customNext++);
+          S.customs[id] = JSON.parse(JSON.stringify(D));
+          S.draft = null;
+          go('intro', id);
+          toast('Your scenario is ready.');
+        }, 'btn--primary'))
     ]);
   }
 
@@ -1412,20 +1838,22 @@ dialog.shop { width: min(40rem, calc(100vw - 1.5rem)); max-width: none; max-heig
   }
 
   function presets(t) {
-    var v = t.variants, out = [];
-    [0, 1, 2].forEach(function (i) { var w = [0, 0, 0]; w[i] = 10; out.push({ w: w, label: 'All ' + v[i] }); });
-    [0, 1, 2].forEach(function (i) { var w = [2, 2, 2]; w[i] = 6; out.push({ w: w, label: 'Mostly ' + v[i] + ', some of each' }); });
-    out.push({ w: [5, 5, 0], label: 'Half ' + v[0] + ', half ' + v[1] });
-    out.push({ w: [0, 5, 5], label: 'Half ' + v[1] + ', half ' + v[2] });
-    out.push({ w: [5, 0, 5], label: 'Half ' + v[0] + ', half ' + v[2] });
-    out.push({ w: [1, 1, 1], label: 'Even mix (about a third each)' });
+    var v = t.variants, n = v.length, out = [];
+    var fill = function (x) { return v.map(function () { return x; }); };
+    v.forEach(function (_, i) { var w = fill(0); w[i] = 10; out.push({ w: w, label: 'All ' + v[i] }); });
+    v.forEach(function (_, i) { var w = fill(2); w[i] = 6; out.push({ w: w, label: 'Mostly ' + v[i] + ', some of each' }); });
+    var pairs = [];
+    for (var i = 0; i + 1 < n; i++) pairs.push([i, i + 1]);
+    pairs.push([0, n - 1]);
+    pairs.forEach(function (pr) { var w = fill(0); w[pr[0]] = 5; w[pr[1]] = 5; out.push({ w: w, label: 'Half ' + v[pr[0]] + ', half ' + v[pr[1]] }); });
+    out.push({ w: fill(1), label: n === 3 ? 'Even mix (about a third each)' : 'Even mix (equal amounts of each)' });
     return out;
   }
   function setupFor(s) {
     var st = S.setup[s.id];
     if (!st) {
       st = S.setup[s.id] = { mix: {}, seed: LOCK.seed || newSeed(), control: false };
-      s.traits.forEach(function (t) { st.mix[t.id] = [1, 1, 1]; });
+      s.traits.forEach(function (t) { st.mix[t.id] = E.evenMix(t); });
     }
     if (LOCK.seed) st.seed = LOCK.seed;
     return st;
@@ -1861,7 +2289,7 @@ dialog.shop { width: min(40rem, calc(100vw - 1.5rem)); max-width: none; max-heig
   function gameSetup(s) {
     S.gameSetup = S.gameSetup || {};
     var st = S.gameSetup[s.id];
-    if (!st) { st = S.gameSetup[s.id] = { mix: {}, seed: newSeed() }; s.traits.forEach(function (t) { st.mix[t.id] = [1, 1, 1]; }); }
+    if (!st) { st = S.gameSetup[s.id] = { mix: {}, seed: newSeed() }; s.traits.forEach(function (t) { st.mix[t.id] = E.evenMix(t); }); }
     return st;
   }
   function viewGameStart() {
@@ -2049,7 +2477,7 @@ dialog.shop { width: min(40rem, calc(100vw - 1.5rem)); max-width: none; max-heig
           para('Result: ' + sum.result); para('Founding mix: ' + sum.mix.join('; ')); para('Events: ' + sum.events); para('Migrants: ' + sum.actions);
           // compact data table: population and the most-changed trait
           var A = E.analyze(E.attach(r, s)), big = A.traitChanges.slice().sort(function (x, y) { return mx(y) - mx(x); })[0], t = s.traits[big.trait];
-          function mx(tc) { return Math.max.apply(null, [0, 1, 2].map(function (v) { return Math.abs(tc.end[v] - tc.start[v]); })); }
+          function mx(tc) { return Math.max.apply(null, tc.end.map(function (x, v) { return Math.abs(x - tc.start[v]); })); }
           var rows = r.history.map(function (hh) { return [genShort(s, hh.gen), hh.extinct ? 0 : hh.n].concat(E.freqPct(hh, big.trait).map(pct)); });
           var head = [s.stepName, 'Population'].concat(t.variants.map(function (v) { return v + ' ' + t.name.toLowerCase(); }));
           line(head.join(' | ')); rows.forEach(function (rw) { line(rw.join(' | ')); });
