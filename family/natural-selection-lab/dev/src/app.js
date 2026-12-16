@@ -1353,6 +1353,12 @@
       }
       add(main, box);
     });
+    var notes = S.notes || [];
+    add(main, h('section', { class: 'card', 'aria-labelledby': 'sec-fn' }, h('h2', { id: 'sec-fn' }, 'Field notes'),
+      notes.length ? [h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: R.notesOff !== true, onchange: function (e) { R.notesOff = !e.target.checked; save(); } }), 'Include my ' + notes.length + ' field note' + (notes.length === 1 ? '' : 's') + ' in the report'),
+        h('ul', null, notes.map(function (n) { return h('li', null, h('span', { class: 'small' }, n.where + ': '), n.text); }))]
+        : h('p', null, 'No field notes yet. Add them on the Field notes page.'),
+      h('div', { class: 'row' }, btn('Open field notes', function () { go('notes'); }, 'btn--small'))));
     add(main, h('div', { class: 'row controls' }, btn('Copy report', copyReport, 'btn--primary'), btn('Print / Save as PDF', printReport), btn('Back to the lab', function () { go(run && S.scId ? (run.over ? 'post' : 'sim') : 'home'); })));
   }
 
@@ -1426,6 +1432,12 @@
       }
       line('');
     });
+    var fn = R.notesOff ? [] : (S.notes || []);
+    if (fn.length) {
+      line('FIELD NOTES'); Hh.push('<h2>Field notes</h2><ul>');
+      fn.forEach(function (n) { line('- [' + n.where + '] ' + n.text); Hh.push('<li><em>' + esc(n.where) + ':</em> ' + esc(n.text).replace(/\n/g, '<br>') + '</li>'); });
+      Hh.push('</ul>'); line('');
+    }
     return { text: T.join('\n'), html: Hh.join('\n') };
   }
   function copyText(text, msg, html) {
