@@ -212,12 +212,13 @@
           var r = g.order.indexOf(x);
           names.push(r === 0 ? L : r === g.k - 1 ? l : l + supText(tags[mid.indexOf(x)]));
         }
-      } else if (g.mode === 'codominant' && g.n === 4) {
-        var t2 = tagsFor(t, [1, 2]);
-        names = [l, L + supText(t2[0]), L + supText(t2[1])];
       } else {
-        var t3 = tagsFor(t, g.home);
-        names = g.home.map(function (v, i) { return L + supText(t3[i]); });
+        // blending and codominant alleles: a capital letter from each variant's name (like RR, RW, WW for red/white flowers);
+        // in the blood-type pattern, the recessive allele gets a small letter
+        var caps = tagsFor(t, g.home).map(function (x) { return x.toUpperCase(); });
+        if (caps.some(function (x) { return /\d/.test(x); })) names = g.home.map(function (v, i) { return L + supText(String(i + 1)); });   // first letters clash
+        else names = caps;
+        if (g.mode === 'codominant' && g.n === 4 && !/\d/.test(caps.join(''))) names[0] = caps[0].toLowerCase();
       }
       return { letter: L, names: names };
     });

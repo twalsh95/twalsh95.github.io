@@ -617,7 +617,7 @@ Students invent an organism and a habitat. The lab turns that into a scenario wi
 | Eating | Beak depth, Jaw strength, Tongue length, Digestion of tough plants, Metabolism |
 | Survival skills | Water-saving kidneys, Salt tolerance, Heat tolerance, Disease resistance, Bad taste, Spines, Winter sleep, Boldness, Active time, Nest height |
 | Babies and timing | Litter size, Breeding season, Emergence time, Egg shell thickness |
-| Just for looks | Eye color (4), Glow spots, Crest, Markings\* (4, ABO-style), Tail tip\*, Ear tufts |
+| Just for looks | Eye color, Glow spots, Crest, Markings\* (4, ABO-style), Tail tip\*, Ear tufts |
 
 \* can be codominant. Every trait from the five built-in scenarios is in the library. The full rules for each trait are in `src/custom.js`. A new event, **Disease outbreak**, was added to Wetlands, Plains, Forest, Rainforest and Tropical Basin.
 
@@ -632,9 +632,9 @@ Students invent an organism and a habitat. The lab turns that into a scenario wi
 
 | Lab run | mild | moderate | severe |
 |---|---|---|---|
-| Random founding choices | 71% | 36% | 24% |
-| Even founding mix | 85% | 46% | 30% |
-| Even mix, acts on warnings | 84% | 54% | 31% |
+| Random founding choices | 71% | 39% | 28% |
+| Even founding mix | 85% | 50% | 31% |
+| Even mix, acts on warnings | 83% | 57% | 38% |
 
 In 88% of event generations that touch one of the student's traits, the trait chart shows a clear survival gap (25+ points).
 
@@ -652,47 +652,63 @@ Field Station (`node dev/game-balance.cjs 360 custom`, the example design in all
 3. Should students see the effects table for their own scenario before running it, or keep it hidden until the end like the others?
 4. Custom scenarios can't be sent by a teacher link (`?s=`) because they live only in the student's tab. Is that OK?
 
-## 11. Genetics: genotypes and phenotypes (revision 3)
+## 11. Genetics: genotypes and phenotypes (revision 4)
 
-Every individual carries two alleles per trait. Its **genotype** (the pair) decides its **phenotype** (the variant it shows). Effects, survival and the effects table all use phenotypes, exactly as before; genetics only changes how variants are passed on.
+Every individual carries two alleles per trait. Its **genotype** (the pair) decides its **phenotype** (the variant it shows). Effects, survival and the effects table all use phenotypes, exactly as before. Genetics only changes how variants are passed on.
+
+**Standards check.** NGSS MS-LS3-2's clarification statement names "models such as Punnett squares, diagrams, and simulations." The Massachusetts version puts Punnett squares and alleles in **8.MS-LS3-4(MA)**, whose state assessment boundary says: "State assessment will limit inheritance patterns to dominant-recessive alleles only." Neither NGSS nor the MA framework prescribes allele symbols. So the lab uses the most common middle-school notation:
+
+- **Dominant/recessive:** a capital and a small letter (C, c). A middle allele in a three-allele dominance order gets a small superscript (cˢ).
+- **Blending and codominance:** a capital letter from each variant's name, like RR / RW / WW for red and white flowers. If the names start with the same letter, numbers are used instead (F¹ / F²).
+
+Since MCAS tests dominant-recessive only, incomplete dominance and codominance here go beyond what is tested, but they match real biology.
+
+**Inheritance follows real biology.** If a trait is a real single-gene trait, it uses its real pattern and says so. If many genes control it in real animals, the lab says that and models it as one gene whose alleles blend (incomplete dominance).
+
+| Built-in trait | Pattern | Why |
+|---|---|---|
+| Peppered moth wing color | dark > speckled > pale | Real: carbonaria > insularia > typica |
+| Desert fur shade | dark > tan > sandy | Real rock pocket mice: dark (MC1R) is dominant |
+| Tundra coat shade | dark > medium > pale | In many mammals, darker MC1R fur is dominant |
+| Salt marsh fur shade | brown > dark > light | Agouti (brown) is dominant over solid dark; pale colors are recessive |
+| All other built-in traits (22) | Many genes, blending | Size, beak depth, fur thickness, hearing and the rest are polygenic |
+
+In the trait library, the single-gene traits are:
+
+- **Coat color:** dark is dominant (MC1R).
+- **Wing color:** the peppered moth pattern.
+- **Roan coat:** codominant (cattle, horses).
+- **Scale color:** codominant (Erminette chickens).
+- **Crest:** incomplete dominance (chickens).
+- **Eye color:** the classic simple model, brown > green > blue, with a note that real eye color involves several genes.
+
+Markings (ABO-style), Tail tip and Glow spots are labeled as made up. The other 49 traits are many-gene traits and blend. Students can still change the pattern in the builder; the real-life choice is marked "real life".
 
 **Patterns**
 
-| Pattern | Alleles | Example (3 variants) |
+| Pattern | Alleles | Example |
 |---|---|---|
-| Dominant and recessive | one per variant, in a dominance order | Wing color: C (dark) > cˢ (speckled) > c (pale). CC, Cc, Ccˢ are dark; cˢcˢ, cˢc are speckled; only cc is pale. |
-| Incomplete dominance | 2 (3 variants) or 3 (5 variants, additive) | Beak depth: BˢBˢ shallow, BˢBᵈ medium, BᵈBᵈ deep. |
-| Codominance | 2 (3 variants) or 3 (4 variants, like ABO) | Roan coat: white, roan (red and white hairs), red. Markings: Mᵈ and Mᵇ codominant, m recessive. |
-
-Allele names: dominant = capital letter, recessive = small letter. Middle alleles in a dominance order, and blending or codominant alleles, get a superscript from their variant's first letter (numbers ¹ ² when first letters clash).
-
-**Built-in scenarios**
-
-- **Peppered moth wing color:** dark > speckled > pale (true for the real moth: carbonaria > insularia > typica).
-- **Desert fur shade:** dark > tan > sandy (in real rock pocket mice, dark fur is dominant).
-- **Tundra coat shade:** dark > medium > pale.
-- **Salt marsh fur shade:** brown > dark > light.
-- **Every other built-in trait:** incomplete dominance. In real animals, traits like body size are controlled by many genes; the model treats each as one gene so students can follow it.
+| Dominant and recessive | one per variant, in a dominance order | Wing color: CC, Cc, Ccˢ dark; cˢcˢ, cˢc speckled; cc pale |
+| Incomplete dominance / many genes | 2 (3 variants) or 3 (5 variants, additive) | Beak depth: SS shallow, SD medium, DD deep |
+| Codominance | 2 (3 variants) or 3 (4 variants, like ABO) | Scale color: WW white, WB checkered, BB black. Markings: D and B codominant, p recessive |
 
 **Founding and migrants:** students choose phenotypes. Each founder or migrant gets a random genotype that shows that variant, so founders with a dominant variant may be carriers.
 
 **What students see**
 
-- The intro for every scenario has a "How the traits are inherited" section: the pattern in words and every genotype for every variant (homozygous or heterozygous). The trait table has an Inheritance column.
-- On the simulation screen, any animal in "See every …" can be clicked to show its genotype and phenotype for every trait, whether it is homozygous or heterozygous, and its parents' numbers.
-- The trait chart has a **Variants / Alleles** switch, so students can watch allele frequencies change alongside variant frequencies.
+- The intro for every scenario has a "How the traits are inherited" section with the pattern in words, the real biology, and every genotype for every variant (homozygous or heterozygous). The trait table has an Inheritance column.
+- On the simulation screen, any animal in "See every …" can be clicked to show its genotype and phenotype for every trait, and its parents' numbers. A "Use #… in a Punnett square" button opens Field Notes with that animal as a parent.
+- The trait chart has a **Variants / Alleles** switch.
 
-**Balance after adding genetics** (1,000 runs each; survived every generation)
+## 12. Field Notes tab (revision 4)
 
-| Lab | Finch | Moth | Tundra | Desert | Marsh |
-|---|---|---|---|---|---|
-| Random choices | 92% | 56% | 24% | 22% | 27% |
-| Reads guide + acts on warnings | 100% | 74% | 83% | 68% | 67% |
+A "Field notes" button in the top bar opens a page that works with whatever population is on screen (lab or game) and doesn't change it.
 
-These are within a few points of revision 2. Game balance also stayed about the same.
+- **Genotypes in your population now:** for each trait, the allele frequencies, a count of each genotype, and, for dominant/recessive traits, how many animals that show a dominant variant carry the hidden recessive allele.
+- **Punnett square:** pick a trait and two parent genotypes, or "Pick two parents from my population". It shows the 2×2 square (genotype and variant in each box) and the expected babies (for example "2 in 4 (50%) dark: Cc ×2"), with a reminder that these are chances.
+- **My notes:** students write notes. Each note is stamped with the scenario, run type and generation. Notes can be deleted or copied all at once. They live in sessionStorage with the rest of the student's work, "Clear my work" removes them, and the page reminds students not to write names.
 
 **Questions for Mom**
 
-5. Is the allele notation (C / cˢ / c, Bˢ / Bᵈ) the one your class uses, or do you use something else (for example RR / RW / WW for incomplete dominance)?
-6. Should the built-in scenarios use more dominant/recessive traits, or is "color is dominant/recessive, the rest blend" a good mix?
-7. Would a Punnett square for two chosen parents be useful on the "look closer" screen?
+5. Do you want a teacher setting that limits the lab to dominant-recessive inheritance (the MCAS boundary)? Right now incomplete dominance and codominance appear wherever real biology has them.
+6. Should field notes go into the lab report (for example as an appendix), or stay separate?

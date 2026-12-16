@@ -27,10 +27,28 @@
     { id: 'family', name: 'Babies and timing' }, { id: 'looks', name: 'Just for looks (no effect on survival)' }
   ];
 
+  /* Real-life inheritance. Traits not listed here are controlled by many genes in real animals (poly): the lab models
+     them as one gene with incomplete dominance, and says so. Listed traits follow a known single-gene pattern. */
+  var REAL = {
+    coat: { mode: 'series', order: [2, 1, 0], real: 'In many mammals, darker fur from the MC1R gene is dominant. Real pocket mice and many other rodents work this way.' },
+    coat5: { poly: true, real: 'Many genes add up to make coat shade, the way human skin color works, so the shades blend.' },
+    wingcolor: { mode: 'series', order: [2, 1, 0], real: 'Real peppered moths work this way: dark (carbonaria) is dominant over speckled (insularia), which is dominant over pale (typica).' },
+    roan: { mode: 'codominant', real: 'A real example of codominance: roan cattle and horses have red hairs and white hairs mixed together.' },
+    scales: { mode: 'codominant', real: 'A real example of codominance: Erminette chickens with one black and one white allele have black and white feathers mixed in a checkered pattern.' },
+    crest: { mode: 'incomplete', real: 'In real chickens, the crest gene shows incomplete dominance: one copy gives a small crest, two copies a large one.' },
+    eyecolor: { mode: 'series', order: [0, 1, 2], real: 'Real eye color depends on several genes. This is the classic simple model, where brown is dominant over green and green over blue.' },
+    markings: { mode: 'codominant', real: 'Made up, but it works like human ABO blood types: A and B are codominant (AB shows both), and O is recessive.' },
+    tailtip: { mode: 'codominant', real: 'Made up, modeled on codominant traits like roan coats.' },
+    glow: { mode: 'incomplete', real: 'Made up for this lab.' }
+  };
+
   /* The trait library. in: which built-in scenarios use this trait. group: only one trait per group. */
   function T(id, name, cat, variants, o) {
     var t = { id: id, name: name, cat: cat, variants: variants, mode: o.mode || (variants.length === 3 || variants.length === 5 ? 'incomplete' : 'series'),
-      order: o.order || null, codom: !!o.codom, group: o.group || id, note: o.note, rules: o.rules || [], noun: o.noun || null, in: o.in || null };
+      order: o.order || null, codom: !!o.codom, group: o.group || id, note: o.note, rules: o.rules || [], noun: o.noun || null, in: o.in || null,
+      poly: REAL[id] ? !!REAL[id].poly : true, real: REAL[id] && REAL[id].real || null };
+    if (REAL[id] && REAL[id].mode) { t.mode = REAL[id].mode; t.order = REAL[id].order || null; }
+    else if (t.poly) { t.mode = 'incomplete'; t.order = null; }   // many genes: modeled as blending alleles
     return t;
   }
   var COLOR_RULES = [['always', 'ground', 1], ['predators', 'ground', 2], ['snow', 'lo', 2], ['fire', 'hi', 1], ['thaw', 'hi', 1]];
@@ -69,7 +87,7 @@
       note: 'Roan animals have red hairs and white hairs mixed together. Colors that match the ground hide best.' }),
     T('scales', 'Scale color', 'color', ['white', 'checkered', 'black'], { group: 'color', mode: 'codominant', codom: true, noun: 'scales', rules: COLOR_RULES,
       note: 'Checkered animals have some black scales and some white ones. Colors that match the ground hide best.' }),
-    T('spots', 'Spottiness', 'color', ['plain', 'lightly spotted', 'heavily spotted'], { mode: 'series', order: [2, 1, 0], rules: [['always', 'cover', 1], ['predators', 'cover', 2]],
+    T('spots', 'Spottiness', 'color', ['plain', 'lightly spotted', 'heavily spotted'], { rules: [['always', 'cover', 1], ['predators', 'cover', 2]],
       note: 'Spots blend in with shadows and leaves. On open ground, plain coats hide better.' }),
     T('stripes', 'Stripes', 'color', ['no', 'faint', 'bold'], { rules: [['always', 'cover', 1], ['predators', 'cover', 2], ['fire', 'lo', 1]],
       note: 'Stripes hide an animal in tall grass and leaves, but not on open ground.' }),
@@ -135,23 +153,23 @@
       note: 'Sleeping through winter saves food, but sleepers lose time for feeding and finding mates.' }),
     T('bold', 'Boldness', 'survive', ['shy', 'average', 'bold'], { rules: [['predators', 'lo', 2], ['famine', 'hi', 2], ['disease', 'lo', 1]],
       note: 'Bold animals find more food. Shy ones hide from hunters and meet fewer sick animals.' }),
-    T('active', 'Active time', 'survive', ['daytime', 'dusk', 'nighttime'], { mode: 'series', order: [0, 1, 2], rules: [['heat', 'hi', 2], ['warm', 'hi', 1], ['cold', 'lo', 1], ['notwarm', 'lo', 1]],
+    T('active', 'Active time', 'survive', ['daytime', 'dusk', 'nighttime'], { rules: [['heat', 'hi', 2], ['warm', 'hi', 1], ['cold', 'lo', 1], ['notwarm', 'lo', 1]],
       note: 'Night animals avoid the heat. In the cold, the night is the worst time to be out.' }),
     T('nest', 'Nest height', 'survive', ['low', 'medium', 'high'], { noun: 'nests', rules: [['flood', 'hi', 2], ['tide', 'hi', 1], ['storm', 'lo', 2], ['always', 'cost', 1]],
       note: 'High nests stay dry in floods. Storms knock them down.' }),
     // babies and timing
     T('litter', 'Litter size', 'family', ['small', 'medium', 'large'], { in: 'Tundra', rules: [['always', 'fert', 1], ['crowded', 'cost', 1], ['famine', 'lo', 2], ['cold', 'lo', 1]],
       note: 'Large litters mean more babies, but mothers struggle to feed them in hard times.' }),
-    T('breed', 'Breeding season', 'family', ['early', 'mid', 'late'], { mode: 'series', order: [1, 0, 2], rules: [['cold', 'hi', 2], ['drought', 'lo', 2], ['flood', 'mid', 1]],
+    T('breed', 'Breeding season', 'family', ['early', 'mid', 'late'], { rules: [['cold', 'hi', 2], ['drought', 'lo', 2], ['flood', 'mid', 1]],
       note: 'Early breeders beat the dry season. Late breeders miss the last frosts.' }),
     T('emerge', 'Emergence time', 'family', ['early', 'mid', 'late'], { noun: 'emergence', in: 'Peppered Moth', rules: [['cold', 'hi', 1], ['heat', 'lo', 1], ['thaw', 'lo', 1]],
       note: 'When young come out in spring. Timing affects weather risks.' }),
     T('eggs', 'Egg shell thickness', 'family', ['thin', 'medium', 'thick'], { noun: 'egg shells', rules: [['always', 'cost', 1], ['drought', 'hi', 1], ['cold', 'hi', 1], ['predators', 'hi', 1]],
       note: 'Thick shells protect eggs from drying out and from cold. They take calcium to make.' }),
     // just for looks
-    T('eyecolor', 'Eye color', 'looks', ['brown', 'green', 'blue', 'gray'], { mode: 'series', order: [0, 1, 2, 3], noun: 'eyes', note: 'Doesn\'t affect survival in this model.' }),
+    T('eyecolor', 'Eye color', 'looks', ['brown', 'green', 'blue'], { noun: 'eyes', note: 'Doesn\'t affect survival in this model.' }),
     T('glow', 'Glow spots', 'looks', ['no', 'a few', 'many'], { note: 'Doesn\'t affect survival in this model.' }),
-    T('crest', 'Crest', 'looks', ['no', 'small', 'large'], { mode: 'series', order: [0, 1, 2], note: 'Doesn\'t affect survival in this model.' }),
+    T('crest', 'Crest', 'looks', ['no', 'small', 'large'], { note: 'Doesn\'t affect survival in this model.' }),
     T('markings', 'Markings', 'looks', ['plain', 'dotted', 'banded', 'dotted and banded'], { mode: 'codominant', codom: true,
       note: 'Like human blood types: the dotted and banded alleles are codominant, and plain is recessive. Doesn\'t affect survival.' }),
     T('tailtip', 'Tail tip', 'looks', ['black', 'black and white', 'white'], { mode: 'codominant', codom: true, noun: 'tail tip', note: 'Doesn\'t affect survival in this model.' }),
@@ -361,6 +379,8 @@
       var out = { id: 't' + i, lib: lib.id, name: lib.name, variants: lib.variants.slice(), note: lib.note,
         inherit: t.mode === 'series' ? { mode: 'series', order: t.order.slice() } : { mode: t.mode } };
       if (lib.noun) out.noun = lib.noun;
+      if (lib.poly && t.mode === 'incomplete') out.poly = true;
+      if (lib.real && t.mode === lib.mode) out.real = lib.real;
       if (lib.cat === 'looks') out.type = 'looks';
       return out;
     });
@@ -404,8 +424,7 @@
 
   /* A ready-made example for "Fill in an example": one trait of each inheritance pattern. */
   function example() {
-    var t = ['shell', 'size5', 'scales', 'webbed', 'hearing', 'markings'].map(pick);
-    t[0].mode = 'series'; t[0].order = [2, 1, 0];   // thick shell dominant
+    var t = ['shell', 'size5', 'scales', 'webbed', 'hearing', 'eyecolor', 'markings'].map(pick);   // real-life patterns: blending, codominance, dominant/recessive
     return { name: 'glimmerbug', plural: 'glimmerbugs', habitat: 'marsh', length: 'standard', frequency: 'normal', intensity: 'moderate', traits: t };
   }
   function blank() {

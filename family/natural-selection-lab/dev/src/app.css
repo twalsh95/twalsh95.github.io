@@ -253,3 +253,15 @@ dialog.shop { width: min(40rem, calc(100vw - 1.5rem)); max-width: none; max-heig
 .seg .btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .icons .pick { cursor: pointer; }
 .traitcard details > summary { min-height: var(--tap); display: flex; align-items: center; cursor: pointer; }
+/* field notes */
+table.punnett { border-collapse: collapse; margin: .5rem 0; }
+table.punnett th, table.punnett td { border: 2px solid var(--line); padding: .4rem .6rem; text-align: center; min-width: 5.5rem; }
+table.punnett thead th, table.punnett tbody th { background: var(--surface-2); font-size: 1.2rem; }
+.pcell .geno { display: inline-block; margin-left: .25rem; }
+details.pg { border-top: 1px solid var(--line); padding: .25rem 0; }
+details.pg > summary { min-height: var(--tap); display: flex; align-items: center; flex-wrap: wrap; gap: .25rem; cursor: pointer; }
+#note-new { width: 100%; }
+.notes { padding-left: 1.5rem; }
+.notes li { margin-bottom: .75rem; }
+.notetext { white-space: pre-wrap; }
+td.num { text-align: right; }

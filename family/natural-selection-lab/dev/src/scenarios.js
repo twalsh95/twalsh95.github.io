@@ -35,11 +35,11 @@
       realFacts: 'In the real 1977 drought, about 85% of the medium ground finches on Daphne Major died. The survivors were, on average, larger with deeper beaks, and the next generation\'s beaks were a few percent deeper on average. After the very wet El Niño of 1983, small soft seeds took over, and smaller birds with smaller beaks did better.',
       defaultMix: 'even',
       traits: [
-        { id: 'beak', name: 'Beak depth', noun: 'beak', variants: ['shallow', 'medium', 'deep'], note: 'Deep beaks can crack big, hard seeds. Shallow beaks handle small seeds quickly.' },
-        { id: 'size', name: 'Body size', variants: ['small', 'medium', 'large'], note: 'Bigger birds need more food but can win fights over food.' },
-        { id: 'wing', name: 'Wing length', noun: 'wings', variants: ['short', 'medium', 'long'], note: 'Wing length varies from bird to bird.' },
-        { id: 'leg', name: 'Leg length', noun: 'legs', variants: ['short', 'medium', 'long'], note: 'Leg length varies from bird to bird.' },
-        { id: 'tail', name: 'Tail length', noun: 'tail', variants: ['short', 'medium', 'long'], note: 'Tail length varies from bird to bird.' }
+        { id: 'beak', name: 'Beak depth', noun: 'beak', poly: true, variants: ['shallow', 'medium', 'deep'], note: 'Deep beaks can crack big, hard seeds. Shallow beaks handle small seeds quickly.' },
+        { id: 'size', name: 'Body size', poly: true, variants: ['small', 'medium', 'large'], note: 'Bigger birds need more food but can win fights over food.' },
+        { id: 'wing', name: 'Wing length', noun: 'wings', poly: true, variants: ['short', 'medium', 'long'], note: 'Wing length varies from bird to bird.' },
+        { id: 'leg', name: 'Leg length', noun: 'legs', poly: true, variants: ['short', 'medium', 'long'], note: 'Leg length varies from bird to bird.' },
+        { id: 'tail', name: 'Tail length', noun: 'tail', poly: true, variants: ['short', 'medium', 'long'], note: 'Tail length varies from bird to bird.' }
       ],
       conditions: {
         normal: { name: 'Normal year', s: { beak: ['+', '0', '-'] } },
@@ -86,11 +86,11 @@
       realFacts: 'The dark form was first recorded near Manchester in 1848. By the 1890s about 98% of moths there were dark. After clean-air laws in the 1950s, the dark form became rare again. In real moths dark color is dominant; this model skips that and gives each baby the color of one parent.',
       defaultMix: 'even',
       traits: [
-        { id: 'color', name: 'Wing color', sym: 'C', variants: ['pale', 'speckled', 'dark'], inherit: { mode: 'series', order: [2, 1, 0] }, note: 'Moths that match the bark are harder for birds to spot.', gnote: 'Real peppered moths work this way: dark (carbonaria) is dominant over speckled (insularia), which is dominant over pale (typica).' },
-        { id: 'size', name: 'Body size', variants: ['small', 'medium', 'large'], note: 'Large moths lay more eggs, but their caterpillars need more food.' },
-        { id: 'emerge', name: 'Emergence time', noun: 'emergence', variants: ['early', 'mid', 'late'], note: 'When adults come out in spring. Timing affects weather risks.' },
-        { id: 'hearing', name: 'Hearing', variants: ['dull', 'average', 'keen'], note: 'Moths can hear bat calls. Keen-eared moths hide at every sound, which cuts into mating time.' },
-        { id: 'wing', name: 'Wing length', noun: 'wings', variants: ['short', 'medium', 'long'], note: 'Long-winged moths fly farther each night.' }
+        { id: 'color', name: 'Wing color', sym: 'C', variants: ['pale', 'speckled', 'dark'], inherit: { mode: 'series', order: [2, 1, 0] }, note: 'Moths that match the bark are harder for birds to spot.', real: 'Real peppered moths work this way: dark (carbonaria) is dominant over speckled (insularia), which is dominant over pale (typica).' },
+        { id: 'size', name: 'Body size', poly: true, variants: ['small', 'medium', 'large'], note: 'Large moths lay more eggs, but their caterpillars need more food.' },
+        { id: 'emerge', name: 'Emergence time', noun: 'emergence', poly: true, variants: ['early', 'mid', 'late'], note: 'When adults come out in spring. Timing affects weather risks.' },
+        { id: 'hearing', name: 'Hearing', poly: true, variants: ['dull', 'average', 'keen'], note: 'Moths can hear bat calls. Keen-eared moths hide at every sound, which cuts into mating time.' },
+        { id: 'wing', name: 'Wing length', noun: 'wings', poly: true, variants: ['short', 'medium', 'long'], note: 'Long-winged moths fly farther each night.' }
       ],
       conditions: {
         normal: { name: 'Normal (lichen bark)', s: { color: ['+', '0', '--'], hearing: ['+', '0', '-'] }, f: { size: [0.8, 1, 1.25] } },
@@ -136,12 +136,12 @@
       guide: ['Winters here are long and can get colder than usual.', 'Some springs warm up early and the snow vanishes fast; other years it lingers.', 'Sometimes winter rain freezes into ice over the plants.', 'Predators like snowy owls come and go.'],
       defaultMix: 'even',
       traits: [
-        { id: 'fur', name: 'Fur thickness', noun: 'fur', variants: ['thin', 'medium', 'thick'], note: 'Thick fur keeps heat in, and can overheat an animal in a warm spell.' },
-        { id: 'size', name: 'Body size', variants: ['small', 'medium', 'large'], note: 'Large bodies lose heat slowly and dig well. Small ones hide easily.' },
-        { id: 'coat', name: 'Coat shade', noun: 'coat', variants: ['dark', 'medium', 'pale'], inherit: { mode: 'series', order: [0, 1, 2] }, note: 'Dark blends with bare ground; pale blends with snow.' },
-        { id: 'claws', name: 'Claw size', noun: 'claws', variants: ['small', 'medium', 'large'], note: 'Big claws dig through hard, icy snow, but take energy to grow.' },
-        { id: 'fat', name: 'Fat reserves', variants: ['low', 'medium', 'high'], note: 'Fat gets an animal through deep cold, but makes it slower.' },
-        { id: 'litter', name: 'Litter size', variants: ['small', 'medium', 'large'], note: 'Large litters mean more babies, but mothers struggle to feed them in hard times.' }
+        { id: 'fur', name: 'Fur thickness', noun: 'fur', poly: true, variants: ['thin', 'medium', 'thick'], note: 'Thick fur keeps heat in, and can overheat an animal in a warm spell.' },
+        { id: 'size', name: 'Body size', poly: true, variants: ['small', 'medium', 'large'], note: 'Large bodies lose heat slowly and dig well. Small ones hide easily.' },
+        { id: 'coat', name: 'Coat shade', noun: 'coat', variants: ['dark', 'medium', 'pale'], inherit: { mode: 'series', order: [0, 1, 2] }, real: 'In many mammals, darker fur from the MC1R gene is dominant over paler fur.', note: 'Dark blends with bare ground; pale blends with snow.' },
+        { id: 'claws', name: 'Claw size', noun: 'claws', poly: true, variants: ['small', 'medium', 'large'], note: 'Big claws dig through hard, icy snow, but take energy to grow.' },
+        { id: 'fat', name: 'Fat reserves', poly: true, variants: ['low', 'medium', 'high'], note: 'Fat gets an animal through deep cold, but makes it slower.' },
+        { id: 'litter', name: 'Litter size', poly: true, variants: ['small', 'medium', 'large'], note: 'Large litters mean more babies, but mothers struggle to feed them in hard times.' }
       ],
       conditions: {
         normal: { name: 'Normal', s: { fur: ['0', '0', '-'], claws: ['0', '0', '-'], fat: ['+', '0', '-'] }, f: { litter: [0.7, 1, 1.3] } },
@@ -186,11 +186,11 @@
       guide: ['This desert gets very little rain, and some years get none.', 'Summer days can be dangerously hot, but winter nights can freeze.', 'Snakes and owls hunt at night.', 'Lightning sometimes starts fires that leave the ground black.'],
       defaultMix: 'even',
       traits: [
-        { id: 'kidney', name: 'Water-saving kidneys', noun: 'water saving', variants: ['low', 'medium', 'high'], note: 'Highly efficient kidneys save water, but cost energy.' },
-        { id: 'hearing', name: 'Hearing chambers', variants: ['small', 'medium', 'large'], note: 'Large chambers hear the low sounds of a striking snake. They cost energy to build.' },
-        { id: 'size', name: 'Body size', variants: ['small', 'medium', 'large'], note: 'Small bodies shed heat and need less water; large bodies hold heat on cold nights.' },
-        { id: 'fur', name: 'Fur shade', noun: 'fur', variants: ['sandy', 'tan', 'dark'], inherit: { mode: 'series', order: [2, 1, 0] }, gnote: 'In real rock pocket mice, dark fur is dominant.', note: 'Fur that matches the ground is harder for predators to see.' },
-        { id: 'legs', name: 'Hind leg length', noun: 'hind legs', variants: ['short', 'medium', 'long'], note: 'Long legs leap away from snake strikes, but cost energy to build.' }
+        { id: 'kidney', name: 'Water-saving kidneys', noun: 'water saving', poly: true, variants: ['low', 'medium', 'high'], note: 'Highly efficient kidneys save water, but cost energy.' },
+        { id: 'hearing', name: 'Hearing chambers', poly: true, variants: ['small', 'medium', 'large'], note: 'Large chambers hear the low sounds of a striking snake. They cost energy to build.' },
+        { id: 'size', name: 'Body size', poly: true, variants: ['small', 'medium', 'large'], note: 'Small bodies shed heat and need less water; large bodies hold heat on cold nights.' },
+        { id: 'fur', name: 'Fur shade', noun: 'fur', variants: ['sandy', 'tan', 'dark'], inherit: { mode: 'series', order: [2, 1, 0] }, real: 'In real rock pocket mice of the desert Southwest, dark fur (from the MC1R gene) is dominant over sandy fur.', note: 'Fur that matches the ground is harder for predators to see.' },
+        { id: 'legs', name: 'Hind leg length', noun: 'hind legs', poly: true, variants: ['short', 'medium', 'long'], note: 'Long legs leap away from snake strikes, but cost energy to build.' }
       ],
       conditions: {
         normal: { name: 'Normal', s: { kidney: ['0', '0', '-'], legs: ['0', '0', '-'] } },
@@ -240,11 +240,11 @@
       guide: ['This salt marsh floods twice a day at high tide. Big storms can push the sea much higher.', 'Hawks hunt low over the grass.', 'Very high tides sometimes turn the freshwater pools salty.', 'Some winters bring deep snow.'],
       defaultMix: 'even',
       traits: [
-        { id: 'swim', name: 'Swimming ability', noun: 'swimming', variants: ['weak', 'moderate', 'strong'], note: 'Strong swimmers survive floods, but the muscle costs energy every day.' },
-        { id: 'climb', name: 'Climbing ability', noun: 'climbing', variants: ['poor', 'fair', 'good'], note: 'Good climbers escape high water up grass stems, where hawks can see them.' },
-        { id: 'salt', name: 'Salt tolerance', variants: ['low', 'medium', 'high'], note: 'Some kidneys can handle salty water. That costs energy when fresh water is around.' },
-        { id: 'size', name: 'Body size', variants: ['small', 'medium', 'large'], note: 'Big bodies have stamina and stay warm; small ones hide easily.' },
-        { id: 'fur', name: 'Fur shade', noun: 'fur', variants: ['light', 'brown', 'dark'], inherit: { mode: 'series', order: [1, 2, 0] }, note: 'Brown blends with marsh grass; light blends with snow.' }
+        { id: 'swim', name: 'Swimming ability', noun: 'swimming', poly: true, variants: ['weak', 'moderate', 'strong'], note: 'Strong swimmers survive floods, but the muscle costs energy every day.' },
+        { id: 'climb', name: 'Climbing ability', noun: 'climbing', poly: true, variants: ['poor', 'fair', 'good'], note: 'Good climbers escape high water up grass stems, where hawks can see them.' },
+        { id: 'salt', name: 'Salt tolerance', poly: true, variants: ['low', 'medium', 'high'], note: 'Some kidneys can handle salty water. That costs energy when fresh water is around.' },
+        { id: 'size', name: 'Body size', poly: true, variants: ['small', 'medium', 'large'], note: 'Big bodies have stamina and stay warm; small ones hide easily.' },
+        { id: 'fur', name: 'Fur shade', noun: 'fur', variants: ['light', 'brown', 'dark'], inherit: { mode: 'series', order: [1, 2, 0] }, real: 'In real voles and mice, brown (agouti) fur is dominant over solid dark fur, and pale colors are recessive.', note: 'Brown blends with marsh grass; light blends with snow.' }
       ],
       conditions: {
         normal: { name: 'Normal', s: { swim: ['0', '0', '-'], salt: ['0', '0', '-'], fur: ['-', '0', '0'] } },

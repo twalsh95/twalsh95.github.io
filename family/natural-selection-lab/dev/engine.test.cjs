@@ -429,7 +429,7 @@ test('custom: validation explains what is missing', () => {
   assert.ok(C.validate(r).some(e => /twice/.test(e)));
   const m = C.example(); m.traits[1].mode = 'codominant';
   assert.ok(C.validate(m).some(e => /inherited/.test(e)), 'codominance needs a trait made for it');
-  const o = C.example(); o.traits[0].order = [0, 0, 1];
+  const o = C.example(); o.traits[5].order = [0, 0, 1];   // eye color is dominant/recessive
   assert.ok(C.validate(o).some(e => /dominance order/.test(e)));
 });
 
@@ -511,4 +511,16 @@ test('custom: the builder shows which traits each danger tests, without saying w
   const flood = cov.find(c => c.id === 'flood');
   assert.ok(flood.traits.includes('Foot webbing') && flood.traits.includes('Body size (5 sizes)'));
   assert.ok(!cov.some(c => c.traits.includes('Markings')));
+});
+
+test('real biology: many-gene traits blend; single-gene traits follow their real pattern', () => {
+  for (const t of C.LIBRARY) {
+    if (t.poly) assert.equal(t.mode, 'incomplete', t.id + ' is many genes, so it blends');
+    else assert.ok(t.real && t.real.length > 10, t.id + ' says what the real pattern is');
+  }
+  assert.equal(C.libById('roan').mode, 'codominant');
+  assert.equal(C.libById('wingcolor').mode, 'series');
+  for (const sc of SCENARIOS) for (const t of sc.traits) assert.ok(t.poly || t.real, sc.id + ' ' + t.id + ' is labeled');
+  const moth = SCENARIOS.find(s => s.id === 'moth');
+  assert.deepEqual(E.genetics(moth.traits[0]).order, [2, 1, 0], 'carbonaria > insularia > typica');
 });
