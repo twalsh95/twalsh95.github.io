@@ -404,3 +404,60 @@ test('service worker precaches every app file that exists', async () => {
   for (const f of readdirSync(join(app, 'js'))) assert.ok(shell.includes('js/' + f), 'sw.js does not cache js/' + f);
   for (const f of readdirSync(join(app, 'data'))) assert.ok(shell.includes('data/' + f), 'sw.js does not cache data/' + f);
 });
+
+const O = await import(pathToFileURL(join(app, 'js', 'order.js')).href);
+
+test('order: stock entries are cleaned', () => {
+  assert.deepEqual(O.cleanEntry({ onHand: '1.26', par: '3', sizeMl: '1000' }), { onHand: 1.3, par: 3, sizeMl: 1000 });
+  assert.deepEqual(O.cleanEntry({ onHand: -2, par: 0 }), { onHand: 0 }, 'negative on hand is 0; par 0 = not tracked');
+  assert.deepEqual(O.cleanEntry({ onHand: '' }), {}, 'blank = not counted');
+  const s = O.cleanStock({ items: { triple_sec: { par: 2 }, 'Bad Id!': { par: 1 }, cola: {} }, countedAt: 5 });
+  assert.deepEqual(s, { items: { triple_sec: { par: 2 } }, countedAt: null });
+  assert.deepEqual(O.cleanStock(null), { items: {}, countedAt: null });
+});
+
+test('order: restock to par rounds up to whole bottles', () => {
+  const stock = { items: {
+    triple_sec: { onHand: 0.4, par: 2 },          // 1.6 short -> 2
+    midori: { onHand: 1, par: 1 },                 // at par -> nothing
+    cola: { par: 6, sizeMl: 355 },                 // not counted -> counts as 0 -> 6
+    aperol: { onHand: 3 },                         // no par -> not tracked
+    fireball: { onHand: 1.9, par: 2.5 }            // 0.6 short -> 1
+  } };
+  const lines = O.parOrder(seed.ingredients, stock);
+  const by = Object.fromEntries(lines.map((l) => [l.id, l]));
+  assert.deepEqual(lines.map((l) => l.id).sort(), ['cola', 'fireball', 'triple_sec']);
+  assert.equal(by.triple_sec.order, 2);
+  assert.equal(by.fireball.order, 1);
+  assert.equal(by.cola.order, 6); assert.equal(by.cola.counted, false); assert.equal(by.cola.sizeMl, 355);
+  // Sorted by shelf: liqueurs before mixers.
+  assert.ok(lines.findIndex((l) => l.id === 'cola') > lines.findIndex((l) => l.id === 'triple_sec'));
+  const text = O.orderText('Order', lines);
+  assert.match(text, /- 2 × Triple sec, 750 ml/);
+  assert.match(text, /- 6 × Coke \(Coca-Cola\), 12 oz can/);
+  assert.equal(O.orderText('Order', []), 'Order\nNothing to order.');
+});
+
+test('order: event usage from a menu and drink counts', () => {
+  const marg = byName('Margarita'), mule = byName('Moscow Mule');
+  assert.deepEqual(O.splitDrinks([marg.id, mule.id], 41), { [marg.id]: 21, [mule.id]: 20 });
+  const counts = { [marg.id]: 20, [mule.id]: 10 };
+  const ml = O.eventUsage([marg, mule], counts, inv);
+  near(ml.tequila_blanco, 20 * 2 * E.ML_PER_OZ, 1e-6);
+  near(ml.lime_juice, (20 * 1 + 10 * 0.5) * E.ML_PER_OZ, 1e-6, 'shared ingredient adds up');
+  near(ml.ginger_beer, 10 * 4 * E.ML_PER_OZ, 1e-6, 'tops count');
+  assert.equal(O.eventUsage([{ id: 'w', lines: [{ ingredientId: 'water', amount: 2, unit: 'oz' }] }], { w: 5 }, inv).water, undefined, 'tap water is never ordered');
+  // 20 margaritas use 40 oz tequila = 1183 ml = 1.58 bottles of 750 -> order 2 with none on hand, 1 with 1 on hand.
+  const lines = O.eventOrder(ml, seed.ingredients, { items: { tequila_blanco: { onHand: 1, par: 2 }, triple_sec: { onHand: 2 } } });
+  const by = Object.fromEntries(lines.map((l) => [l.id, l]));
+  near(by.tequila_blanco.need, 1183 / 750, 0.01);
+  assert.equal(by.tequila_blanco.order, 1);
+  assert.equal(by.triple_sec.order, 0, '15 oz from 2 bottles on hand');
+  assert.equal(by.tequila_blanco.inStock, false, 'straight tequila is not on her shelf');
+  // Keep par: also restock to par 2 afterwards -> 1.58 + 2 - 1 = 2.58 -> 3.
+  const kp = O.eventOrder(ml, seed.ingredients, { items: { tequila_blanco: { onHand: 1, par: 2 } } }, { keepPar: true });
+  assert.equal(kp.find((l) => l.id === 'tequila_blanco').order, 3);
+  // Exactly enough does not round up an extra bottle.
+  const exact = O.eventOrder({ midori: 1500 }, seed.ingredients, { items: { midori: { onHand: 0 } } });
+  assert.equal(exact[0].order, 2);
+});

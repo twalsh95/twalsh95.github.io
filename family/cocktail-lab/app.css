@@ -19,7 +19,7 @@ body { padding-bottom: calc(var(--cl-tabs-h) + var(--fam-safe-bottom)); }
 /* ---------- Bottom tabs ---------- */
 .cl-tabs {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
-  display: grid; grid-template-columns: repeat(4, 1fr);
+  display: grid; grid-template-columns: repeat(5, 1fr);
   padding: 0 var(--fam-safe-right) var(--fam-safe-bottom) var(--fam-safe-left);
   background: color-mix(in srgb, var(--fam-bg) 94%, transparent);
   -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
@@ -283,6 +283,10 @@ select.cl-input { padding-right: 0.25rem; }
   .cl-menu-print__item p { margin: 0; font-size: 11pt; }
   .cl-menu-print__garnish { font-style: italic; color: #444; }
   .cl-menu-print__zero { font-size: 9pt; font-weight: 400; font-style: italic; letter-spacing: 0; }
+  .cl-order-print { border-collapse: collapse; font-size: 11pt; width: 100%; }
+  .cl-order-print td { padding: 3pt 10pt 3pt 0; border-bottom: 1px solid #ccc; }
+  .cl-order-print__cat { text-align: left; font-size: 9pt; text-transform: uppercase; letter-spacing: 0.06em; padding: 10pt 0 2pt; }
+  .cl-order-print__tick { width: 16pt; font-size: 13pt; }
 }
 
 /* Batched drinks */
@@ -294,3 +298,17 @@ select.cl-input { padding-right: 0.25rem; }
 .cl-batch-size { display: grid; gap: var(--fam-space-2); margin: var(--fam-space-2) 0; }
 .cl-batch-size .cl-row > * { flex: 1; }
 .cl-prep { width: 100%; border-collapse: collapse; }
+
+/* Order tab */
+.cl-order__row { align-items: center; }
+.cl-order__qty { flex: none; min-width: 3.25rem; text-align: center; font-weight: 700; font-size: 1.125rem; font-variant-numeric: tabular-nums; color: var(--fam-accent); }
+.cl-order__row.is-out .cl-order__qty { color: var(--fam-ink-soft); }
+.cl-order__main { flex: 1; min-width: 0; padding: var(--fam-space-2) var(--fam-space-3) var(--fam-space-2) 0; }
+.cl-count { flex-direction: column; padding: var(--fam-space-2) var(--fam-space-3); gap: var(--fam-space-2); }
+.cl-count.is-out .cl-inv__name { color: var(--fam-ink-soft); }
+.cl-count__fields { display: grid; grid-template-columns: auto 3.5rem 1fr; gap: var(--fam-space-2); align-items: end; }
+.cl-count__field { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cl-count__label { font-size: 0.75rem; font-weight: 600; color: var(--fam-ink-soft); }
+.cl-count .cl-amount { width: 3.25rem; flex: none; min-width: 0; }
+.cl-count__field > .cl-amount { width: 100%; }
+.cl-order__size { min-width: 0; font-size: 0.875rem; padding-left: 0.4rem; padding-right: 0.2rem; }

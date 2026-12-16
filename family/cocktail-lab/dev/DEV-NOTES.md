@@ -15,7 +15,9 @@ cocktail-lab/
   data/classics.json         Example recipes + calibration set for the balance bands
   js/engine.js               Math: units, dilution, ABV, sugar, acid, flavor, batch plan, pour cost (no DOM)
   js/balance.js              Drink family, target bands, flags, fixes (no DOM)
-  js/data.js                 Ingredient validation, import merge (no DOM)
+  js/data.js                 Ingredient validation, import merge, seed corrections (no DOM)
+  js/order.js                Ordering math: stock counts, pars, order lists, event usage (no DOM)
+  js/ordering.js             Order tab: order list, order for an event, count
   js/share.js                Share links (#r=...) and recipe JSON (no DOM)
   js/store.js                localStorage wrapper (guarded), full backup/restore
   js/app.js                  Controller: loads data, state, routing, service worker
@@ -167,6 +169,24 @@ layer on top of it (`js/engine.js`, `batchPlan`):
 
 Unknowns at the time of writing (her answers change defaults only): whether some batches are pre-diluted, and
 whether she sizes batches by container or by servings. Both are one tap in the Batch plan card.
+
+## Ordering (Order tab)
+
+Math in `js/order.js` (tested), screen in `js/ordering.js`. Stock is stored under the `stock` key:
+`{ items: { [id]: { onHand, par, sizeMl } }, countedAt }`. Like pour cost, it stays in her browser (and her full
+backups), never in the seed or inventory exports.
+
+- **Count**: on hand in bottles, tenths allowed for an open bottle; − / + step by one. Par is how many she wants after
+  an order; no par means the item isn't reordered. Bottle size defaults by category (`DEFAULT_SIZE_ML`: 750 ml for
+  spirits, liqueurs and wine, 2 L mixers, 64 oz juice, 1.75 L margarita mix...) and is only stored when she changes it.
+  "Start a new count" clears on-hand numbers and keeps pars and sizes.
+- **Order list**: everything with a par that is under it, rounded up to whole bottles (`parOrder`). Not counted counts
+  as 0. Grouped by shelf; Send (phone share sheet), Copy as text, or Print (with tick boxes for when it arrives).
+- **Order for an event**: pick a menu, guests and drinks per guest. Drinks are split evenly across the menu
+  (`splitDrinks`) and each count can be changed. Usage is each spec times its count, tops included, no dilution water,
+  no spill allowance (`eventUsage`); tap water (`water`) is never ordered. Order = bottles needed minus on hand,
+  rounded up; "Also bring everything back up to par" adds the par (`eventOrder`). Items the recipes use that aren't
+  on her shelf are listed and flagged. The event form itself is not saved.
 
 ## Storage keys
 

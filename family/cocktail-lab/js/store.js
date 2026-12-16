@@ -6,7 +6,7 @@
 const SLUG = 'cocktail-lab:';
 const FALLBACK_PREFIX = 'family:' + SLUG;
 
-export const KEYS = ['inventory', 'seedBase', 'recipes', 'menus', 'costs', 'settings', 'draft'];
+export const KEYS = ['inventory', 'seedBase', 'stock', 'recipes', 'menus', 'costs', 'settings', 'draft'];
 
 function fam() { return typeof window !== 'undefined' && window.Family && window.Family.store; }
 

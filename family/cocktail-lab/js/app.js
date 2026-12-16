@@ -8,14 +8,16 @@ import { mountInventory } from './inventory.js';
 import { mountRecipes } from './recipes.js';
 import { decodeHash } from './share.js';
 import { seedBaseFor } from './data.js';
+import { mountOrdering } from './ordering.js';
+import { cleanStock } from './order.js';
 import { h, uid, toast } from './ui.js';
 
-const VIEWS = ['build', 'recipes', 'inventory', 'settings'];
+const VIEWS = ['build', 'recipes', 'inventory', 'order', 'settings'];
 
 const listeners = {};
 const app = {
   state: {
-    inventory: [], seed: null, seedBase: {}, classics: [], recipes: [], menus: [], costs: {},
+    inventory: [], seed: null, seedBase: {}, stock: { items: {}, countedAt: null }, classics: [], recipes: [], menus: [], costs: {},
     settings: { unitPref: 'oz', showKcal: false, strictZero: false, showCost: false, currency: '$', batchN: 8, assumptions: {} },
     draft: blankRecipe()
   },
@@ -76,6 +78,7 @@ const app = {
 
   saveRecipes() { store.save('recipes', app.state.recipes); store.save('menus', app.state.menus); app.emit('recipes'); },
   saveCosts() { store.save('costs', app.state.costs); app.emit('costs'); },
+  saveStock() { store.save('stock', app.state.stock); app.emit('stock'); },
 
   saveSettings() {
     store.save('settings', app.state.settings);
@@ -194,6 +197,7 @@ async function boot() {
   app.state.recipes = store.load('recipes', []);
   app.state.menus = store.load('menus', []);
   app.state.costs = store.load('costs', {});
+  app.state.stock = cleanStock(store.load('stock', null));
   const draft = store.load('draft', null);
   if (draft && Array.isArray(draft.lines)) app.state.draft = Object.assign(blankRecipe(), draft);
 
@@ -204,6 +208,7 @@ async function boot() {
   mountBuilder(document.getElementById('view-build'), app);
   mountRecipes(document.getElementById('view-recipes'), app);
   mountInventory(document.getElementById('view-inventory'), app);
+  mountOrdering(document.getElementById('view-order'), app);
   mountSettings(document.getElementById('view-settings'), app);
 
   window.addEventListener('hashchange', route);

@@ -1,6 +1,7 @@
 /* Print: staff spec cards and a guest-facing menu. Builds a print-only block, prints, clears. */
 import { h, clear } from './ui.js';
-import { formatAmount, formatVolume, formatBatchVolume, formatBatchLine, batchPlan, serviceSteps, METHODS, ICE, SERVES } from './engine.js';
+import { formatAmount, formatVolume, formatBatchVolume, formatBatchLine, batchPlan, serviceSteps, METHODS, ICE, SERVES, CATEGORIES } from './engine.js';
+import { sizeLabel } from './order.js';
 
 function root() {
   let el = document.getElementById('cl-print');
@@ -83,6 +84,24 @@ export function printPrepList(menu, recipes, app) {
   el.append(grid);
   if (atWell.size) el.append(h('p', null, h('b', null, 'At the well for service: '), [...atWell].join(', ') + '.'));
   if (toOrder.length) el.append(h('p', null, h('b', null, 'Made to order: '), toOrder.map((r) => r.name || 'Untitled').join(', ') + '.'));
+  go(el);
+}
+
+/* An order sheet: what to buy, grouped by shelf, with a box to tick when it arrives. */
+export function printOrder(title, lines) {
+  const el = root();
+  el.append(h('h1', { class: 'cl-print__title' }, title));
+  const rows = [];
+  let cat = '';
+  for (const l of lines.filter((x) => x.order > 0)) {
+    if (l.category !== cat) { cat = l.category; rows.push(h('tr', null, h('th', { colspan: 4, class: 'cl-order-print__cat' }, CATEGORIES[cat] || 'Other'))); }
+    rows.push(h('tr', null,
+      h('td', { class: 'cl-order-print__tick' }, '☐'),
+      h('td', { class: 'cl-spec__amt' }, `${l.order} ×`),
+      h('td', null, l.name + (l.brand ? ` (${l.brand})` : '')),
+      h('td', null, sizeLabel(l.sizeMl))));
+  }
+  el.append(h('table', { class: 'cl-order-print' }, h('tbody', null, rows)));
   go(el);
 }
 
