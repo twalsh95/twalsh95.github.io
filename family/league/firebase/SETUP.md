@@ -41,9 +41,8 @@ data must never sit near student data.
 
 ## Firebase SDK
 
-The app loads the Firebase SDK from local copies in `family/league/vendor/firebase/` (see
-`vendor/firebase/VERSION.md`). Those files must be there before the real backend works. Demo mode
-doesn't need them.
+The app loads the Firebase SDK (13.5.1) from local copies in `family/league/vendor/firebase/` (see
+`vendor/firebase/VERSION.md`). They are already in place.
 
 ## Adding a scorekeeper later
 
