@@ -265,3 +265,8 @@ details.pg > summary { min-height: var(--tap); display: flex; align-items: cente
 .notes li { margin-bottom: .75rem; }
 .notetext { white-space: pre-wrap; }
 td.num { text-align: right; }
+
+/* animal drawings */
+.icons--animals svg { max-width: 44rem; }
+.icons--scene svg { max-width: 48rem; border-radius: 8px; border: 1px solid var(--line); }
+.poplegend .seg { margin-bottom: .5rem; }

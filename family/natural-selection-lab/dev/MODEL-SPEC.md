@@ -712,3 +712,23 @@ A "Field notes" button in the top bar opens a page that works with whatever popu
 
 5. **Simplified traits** (Settings menu, and a teacher-link option `&simple=1` that turns it on for the class and can't be turned off by students). When on, every trait uses dominant and recessive alleles, which matches the MCAS boundary. Traits that blend or are codominant in real life get a dominance order (last variant listed is dominant) and a sentence saying this is a simplification; many-gene traits say "one gene with dominant and recessive alleles". In "Make your own scenario" only dominant and recessive is offered. **The setting is locked while any population is running** (lab or game). After a run ends it can be changed; the finished population on screen closes, and runs saved to the report stay.
 6. **Field notes go into the lab report**, as a "Field notes" section at the end, with an "Include my field notes" checkbox (on by default). Copy and print both include them.
+
+## 13. Drawings of the animals (revision 5)
+
+The five built-in organisms are drawn from their traits (inline SVG in `dev/src/art.js`, about 15 KB). "See your …" on the simulation screen is open by default and has three views:
+
+- **Animals** (default): a grid of drawings on neutral tiles, sorted by the trait picked above, with a small variant symbol in the corner so the chart colors still match.
+- **In the habitat:** the animals scattered on a background that changes with the current conditions (lichen bark or soot-blackened bark; snow, bare ground after an early melt, or an ice crust; sand or burned scrub; marsh grass, storm surge or snow; the island in normal, drought or El Niño years). No symbols here, so camouflage shows the way a predator would see it. Fewer animals are drawn bigger.
+- **Symbols:** the original shapes.
+
+What each drawing shows:
+
+| Organism | Drawn from |
+|---|---|
+| Finch | body size, beak depth, wing length, leg length, tail length |
+| Peppered moth | wing color (pale, speckled, dark), wing length, body size |
+| Brown lemming | coat shade, fur thickness (fluffy outline), fat (rounder body), claw size, body size |
+| Kangaroo rat | fur shade, hearing chambers (bigger head), hind leg length (foot length), body size |
+| Meadow vole | fur shade, body size |
+
+Traits that can't be seen (emergence time, hearing, litter size, kidneys, swimming, climbing, salt tolerance) are named under the drawings and stay in the click-an-animal genotype card. Student-made scenarios still use symbols; body types for them are the next step.

@@ -1,7 +1,7 @@
 /* Natural Selection Lab: the page. All simulation math is in engine.js. */
 (function () {
   'use strict';
-  var E = window.NSEngine, SCN = window.NS_SCENARIOS, REPORT = window.NS_REPORT, CU = window.NS_CUSTOM;
+  var E = window.NSEngine, SCN = window.NS_SCENARIOS, REPORT = window.NS_REPORT, CU = window.NS_CUSTOM, ART = window.NSL_ART;
   var KEY = 'natural-selection-lab:work', PREFS = 'natural-selection-lab:prefs';
   var main = document.getElementById('main'), live = document.getElementById('live');
 
@@ -883,6 +883,56 @@
     return t + 'Population now: ' + hh.n + '.';
   }
 
+  /* The population on screen: drawings of the animals (grid or habitat scene), or the plain symbols. */
+  function popView(s) { var v = S.popView || 'animals'; return ART.has(s) ? v : 'symbols'; }
+  function drawPopulation(s, t, last) {
+    var legendEl = main.querySelector('.poplegend'), iconsEl = main.querySelector('.icons');
+    if (!legendEl || !iconsEl) return;
+    var mode = popView(s), n = run.pop.length, counts = last.counts[showTraitOf()], svg = '';
+    function showTraitOf() { return s.traits.indexOf(t); }
+    var ti = showTraitOf();
+    legendEl.innerHTML = '';
+    if (ART.has(s)) add(legendEl, h('div', { class: 'seg', role: 'group', 'aria-label': 'Show the population as' },
+      [['animals', 'Animals'], ['scene', 'In the habitat'], ['symbols', 'Symbols']].map(function (m) {
+        return btn(m[1], function () { S.popView = m[0]; save(); drawPopulation(s, t, last); var b2 = legendEl.querySelector('[data-pv="' + m[0] + '"]'); if (b2) b2.focus(); }, 'btn--small', { 'aria-pressed': mode === m[0] ? 'true' : 'false', 'data-pv': m[0] });
+      })));
+    var hid = ART.has(s) ? ART.hiddenTraits(s).map(function (x) { return x.name.toLowerCase(); }) : [];
+    var help = mode === 'scene'
+      ? 'Each drawing is one ' + s.organism + ' in its habitat right now. Which ones are easy to spot? Predators can see them too.'
+      : mode === 'animals'
+        ? 'Each drawing is one ' + s.organism + ', drawn from its traits. The small symbol shows its ' + (t.noun || t.name.toLowerCase()) + '. A ring means it survived from an earlier ' + s.stepName.toLowerCase() + '; a dashed ring means a migrant.'
+        : 'Each shape is one ' + s.organism + ', showing the trait you picked above. A ring means it was born earlier and survived. A dashed ring means it just arrived as a migrant.';
+    add(legendEl, h('p', { class: 'small' }, help + (hid.length ? ' You can\'t see ' + hid.join(', ').replace(/, ([^,]*)$/, ' or $1') + ' in a drawing.' : '') + ' Click any ' + s.organism + ' to see its genotype and phenotype.'));
+    if (mode !== 'scene') add(legendEl, legend(t));
+    var label = n + ' ' + s.organisms + '. ' + t.variants.map(function (vn, v) { return vn + ': ' + counts[v]; }).join(', ');
+    if (mode === 'scene') {
+      var conds = (run.history[run.history.length - 1] || {}).conds || ['normal'], sc2 = ART.scene(s, conds);
+      var placed = run.pop.map(function (ind) { return { ind: ind, p: ART.spot(ind.id, sc2) }; }).sort(function (a, b) { return a.p.y - b.p.y; });
+      svg = sc2.svg;
+      var k = n < 40 ? 1.6 : n < 90 ? 1.3 : 1.05;   // fewer animals: draw them bigger
+      placed.forEach(function (o) {
+        svg += '<g data-id="' + o.ind.id + '" class="pick">' + ART.draw(s, o.ind, o.p.x, o.p.y, k) + '</g>';
+        if (follow && o.ind.id === follow.id) svg += '<circle cx="' + o.p.x.toFixed(1) + '" cy="' + o.p.y.toFixed(1) + '" r="' + (24 * k).toFixed(1) + '" fill="none" stroke="var(--focus)" stroke-width="3"/>';
+      });
+      iconsEl.className = 'icons icons--scene';
+      iconsEl.innerHTML = '<svg viewBox="0 0 640 300" role="img" aria-label="' + esc(sc2.label + '. ' + label) + '">' + svg + '</svg>';
+      return;
+    }
+    var animals = mode === 'animals', cols = animals ? (n > 120 ? 14 : n > 60 ? 12 : 10) : (n > 200 ? 25 : n > 100 ? 20 : n > 48 ? 16 : 12),
+      cw = animals ? 46 : 26, ch = animals ? 40 : 26, rows = Math.max(1, Math.ceil(n / cols)), rr = animals ? 19 : 11;
+    var sorted = run.pop.slice().sort(function (a, b) { return a.g[ti] - b.g[ti] || a.id - b.id; });
+    sorted.forEach(function (ind, i) {
+      var cx = (i % cols) * cw + cw / 2, cy = Math.floor(i / cols) * ch + ch / 2, v = ind.g[ti];
+      if (animals) svg += '<rect x="' + (cx - cw / 2 + 1) + '" y="' + (cy - ch / 2 + 1) + '" width="' + (cw - 2) + '" height="' + (ch - 2) + '" rx="5" fill="#cbc4b5"/>';   // a neutral tile so pale and dark animals both show
+      if (ind.migrant && ind.age === 0 && ind.born === run.gen) svg += '<circle cx="' + cx + '" cy="' + cy + '" r="' + rr + '" fill="none" stroke="var(--ink)" stroke-dasharray="3 2"/>';
+      else if (ind.age > 0) svg += '<circle cx="' + cx + '" cy="' + cy + '" r="' + rr + '" fill="none" stroke="var(--ink-soft)" stroke-width="1.5"/>';
+      if (follow && ind.id === follow.id) svg += '<circle cx="' + cx + '" cy="' + cy + '" r="' + (rr + 1.5) + '" fill="none" stroke="var(--focus)" stroke-width="3"/>';
+      svg += '<g data-id="' + ind.id + '" class="pick"><rect x="' + (cx - cw / 2) + '" y="' + (cy - ch / 2) + '" width="' + cw + '" height="' + ch + '" fill="transparent"/>' +
+        (animals ? ART.draw(s, ind, cx + 1, cy + 1, .78) + shape(v, cx - cw / 2 + 6, cy - ch / 2 + 6, 3.6, 'c' + v, ' stroke="var(--surface)" stroke-width="1"') : shape(v, cx, cy, 6.5, 'c' + v)) + '</g>';
+    });
+    iconsEl.className = animals ? 'icons icons--animals' : 'icons';
+    iconsEl.innerHTML = '<svg viewBox="0 0 ' + (cols * cw) + ' ' + (rows * ch) + '" role="img" aria-label="' + esc(label) + '">' + svg + '</svg>';
+  }
   function viewSim() {
     var s = sc();
     S.showTrait = S.showTrait || {};
@@ -893,7 +943,7 @@
     var tabsEl = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Choose a trait' });
     var traitEl = h('div', { class: 'chart chart--big', role: 'tabpanel' }), popEl = h('div', { class: 'chart' });
     var expEl = h('section', { class: 'card explorer', 'aria-labelledby': 'exp-h' });
-    var iconsEl = h('div', { class: 'icons' }), legendEl = h('div'), followEl = h('div', { class: 'small', 'aria-live': 'polite' });
+    var iconsEl = h('div', { class: 'icons' }), legendEl = h('div', { class: 'poplegend' }), followEl = h('div', { class: 'small', 'aria-live': 'polite' });
     var tableEl = h('div');
     var nextBtn = btn('Next ' + s.stepName.toLowerCase() + ' ▶', function () { stopPlay(); advance(); }, 'btn--primary');
     var playBtn = btn('Play', togglePlay);
@@ -930,8 +980,7 @@
           tabsEl, traitEl,
           h('h2', { class: 'h3' }, 'Population size'), popEl),
         expEl),
-      h('details', { class: 'card' }, h('summary', null, h('strong', null, 'See every ' + s.organism)),
-        h('p', { class: 'small' }, 'Each shape is one ' + s.organism + ', showing the trait you picked above. A ring means it was born earlier and survived. A dashed ring means it just arrived as a migrant. Click any ' + s.organism + ' to see its genotype and phenotype.'),
+      h('details', { class: 'card', open: ART.has(s) }, h('summary', null, h('strong', null, ART.has(s) ? 'See your ' + s.organisms : 'See every ' + s.organism)),
         legendEl, iconsEl,
         h('div', { class: 'row' }, btn('Follow a random ' + s.organism, function () { pickFollow(); update(); }, 'btn--small')), followEl),
       h('details', { class: 'card' }, h('summary', null, h('strong', null, 'Show all the numbers as a table')), tableEl),
@@ -1001,18 +1050,7 @@
       // explorer
       renderExplorer(sel);
       // individuals
-      legendEl.innerHTML = ''; add(legendEl, legend(t));
-      var n = run.pop.length, cols = n > 200 ? 25 : n > 100 ? 20 : n > 48 ? 16 : 12, cell = 26, rows = Math.max(1, Math.ceil(n / cols)), svg = '';
-      var sorted = run.pop.slice().sort(function (a, b) { return a.g[showTrait] - b.g[showTrait] || a.id - b.id; });
-      sorted.forEach(function (ind, i) {
-        var cx = (i % cols) * cell + cell / 2, cy = Math.floor(i / cols) * cell + cell / 2, v = ind.g[showTrait];
-        if (ind.migrant && ind.age === 0 && ind.born === run.gen) svg += '<circle cx="' + cx + '" cy="' + cy + '" r="11" fill="none" stroke="var(--ink)" stroke-dasharray="3 2"/>';
-        else if (ind.age > 0) svg += '<circle cx="' + cx + '" cy="' + cy + '" r="11" fill="none" stroke="var(--ink-soft)" stroke-width="1.5"/>';
-        if (follow && ind.id === follow.id) svg += '<circle cx="' + cx + '" cy="' + cy + '" r="12.5" fill="none" stroke="var(--focus)" stroke-width="3"/>';
-        svg += '<g data-id="' + ind.id + '" class="pick"><rect x="' + (cx - cell / 2) + '" y="' + (cy - cell / 2) + '" width="' + cell + '" height="' + cell + '" fill="transparent"/>' + shape(v, cx, cy, 6.5, 'c' + v) + '</g>';
-      });
-      var counts = last.counts[showTrait];
-      iconsEl.innerHTML = '<svg viewBox="0 0 ' + (cols * cell) + ' ' + (rows * cell) + '" role="img" aria-label="' + esc(n + ' individuals. ' + t.variants.map(function (vn, v) { return vn + ': ' + counts[v]; }).join(', ')) + '">' + svg + '</svg>';
+      drawPopulation(s, t, last);
       followEl.innerHTML = '';
       if (follow && follow.scId === s.id) {
         var still = run.pop.filter(function (i) { return i.id === follow.id; })[0];
