@@ -1,0 +1,14 @@
+{
+  "schema": "campaign", "v": 1, "id": "library", "status": "outline",
+  "title": "The Unlending Library",
+  "tone": "Puzzle-heavy academic heist. Riddles, rival scholars, and books that bite.",
+  "premise": "A legendary library never lets a book leave. A desperate scholar hires the party to borrow one, permanently. The library has opinions about that.",
+  "startLevel": 5,
+  "chapters": [
+    { "id": "ch1", "title": "Admissions", "summary": "Get a reader's pass by solving the entrance exam." },
+    { "id": "ch2", "title": "The Stacks", "summary": "Navigate shelves that rearrange themselves when nobody's looking." },
+    { "id": "ch3", "title": "Quiet, Please", "summary": "A wing where any sound wakes the guardians." },
+    { "id": "ch4", "title": "The Rival Faculty", "summary": "Another crew of scholars is after the same book." },
+    { "id": "ch5", "title": "Overdue", "summary": "The library notices the book is missing." }
+  ]
+}

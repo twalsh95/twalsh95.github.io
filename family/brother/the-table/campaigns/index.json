@@ -1,0 +1,11 @@
+{
+  "schema": "campaignIndex",
+  "v": 1,
+  "campaigns": [
+    { "id": "hollowtooth", "file": "hollowtooth.json" },
+    { "id": "caravan", "file": "caravan.json" },
+    { "id": "carnival", "file": "carnival.json" },
+    { "id": "smugglers", "file": "smugglers.json" },
+    { "id": "library", "file": "library.json" }
+  ]
+}

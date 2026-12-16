@@ -1,0 +1,1404 @@
+{
+  "schema": "common",
+  "v": 1,
+  "approaches": {
+    "persuade": {
+      "skill": "persuasion",
+      "label": "Persuade"
+    },
+    "deceive": {
+      "skill": "deception",
+      "label": "Deceive"
+    },
+    "intimidate": {
+      "skill": "intimidation",
+      "label": "Intimidate"
+    },
+    "sneak": {
+      "skill": "stealth",
+      "label": "Sneak"
+    },
+    "force": {
+      "skill": "athletics",
+      "label": "Use force"
+    },
+    "investigate": {
+      "skill": "investigation",
+      "label": "Investigate"
+    },
+    "perceive": {
+      "skill": "perception",
+      "label": "Look and listen"
+    },
+    "insight": {
+      "skill": "insight",
+      "label": "Read them"
+    },
+    "perform": {
+      "skill": "performance",
+      "label": "Perform"
+    },
+    "acrobatics": {
+      "skill": "acrobatics",
+      "label": "Tumble or balance"
+    },
+    "sleight": {
+      "skill": "sleightOfHand",
+      "label": "Sleight of hand"
+    },
+    "medicine": {
+      "skill": "medicine",
+      "label": "Treat wounds"
+    },
+    "arcana": {
+      "skill": "arcana",
+      "label": "Recall magic lore"
+    },
+    "history": {
+      "skill": "history",
+      "label": "Recall history"
+    },
+    "survival": {
+      "skill": "survival",
+      "label": "Track or navigate"
+    },
+    "nature": {
+      "skill": "nature",
+      "label": "Recall nature lore"
+    },
+    "animal": {
+      "skill": "animalHandling",
+      "label": "Calm an animal"
+    },
+    "religion": {
+      "skill": "religion",
+      "label": "Recall religious lore"
+    },
+    "spell": {
+      "label": "Cast a spell"
+    },
+    "item": {
+      "label": "Use an item"
+    },
+    "fight": {
+      "label": "Fight"
+    },
+    "wait": {
+      "label": "Wait and watch"
+    }
+  },
+  "lexicon": {
+    "persuade": [
+      "persuade",
+      "convince",
+      "reason",
+      "ask nicely",
+      "plead",
+      "beg",
+      "negotiate",
+      "bargain",
+      "haggle",
+      "appeal",
+      "talk",
+      "charm them",
+      "flatter",
+      "compliment",
+      "befriend",
+      "reassure",
+      "calm",
+      "explain",
+      "offer",
+      "promise",
+      "bribe",
+      "deal"
+    ],
+    "deceive": [
+      "lie",
+      "bluff",
+      "trick",
+      "fool",
+      "pretend",
+      "fake",
+      "con",
+      "mislead",
+      "disguise",
+      "impersonate",
+      "pose as",
+      "con them",
+      "tell them we're",
+      "make up",
+      "fib",
+      "forge",
+      "feint"
+    ],
+    "intimidate": [
+      "intimidate",
+      "threaten",
+      "scare",
+      "frighten",
+      "menace",
+      "glare",
+      "loom",
+      "growl",
+      "shout at",
+      "demand",
+      "warn",
+      "bully",
+      "lean on",
+      "rough up"
+    ],
+    "sneak": [
+      "sneak",
+      "hide",
+      "creep",
+      "slip past",
+      "tiptoe",
+      "skulk",
+      "stay quiet",
+      "shadow",
+      "follow quietly",
+      "sneak around",
+      "avoid",
+      "go around",
+      "slip away",
+      "stealth"
+    ],
+    "force": [
+      "force",
+      "smash",
+      "break",
+      "kick",
+      "shove",
+      "push",
+      "lift",
+      "climb",
+      "bash",
+      "pry",
+      "bust",
+      "barge",
+      "ram",
+      "pull",
+      "drag",
+      "wrestle",
+      "grapple",
+      "tackle",
+      "athletics",
+      "swim",
+      "jump"
+    ],
+    "investigate": [
+      "investigate",
+      "search",
+      "examine",
+      "inspect",
+      "study",
+      "look for clues",
+      "read",
+      "analyze",
+      "deduce",
+      "piece together",
+      "check the",
+      "go through",
+      "rummage",
+      "dig through",
+      "compare"
+    ],
+    "perceive": [
+      "look",
+      "listen",
+      "watch",
+      "spot",
+      "scan",
+      "notice",
+      "keep watch",
+      "eavesdrop",
+      "peek",
+      "survey",
+      "perception",
+      "smell"
+    ],
+    "insight": [
+      "read them",
+      "sense motive",
+      "is he lying",
+      "is she lying",
+      "are they lying",
+      "gauge",
+      "size up",
+      "insight",
+      "trust",
+      "what do they want",
+      "study their face"
+    ],
+    "perform": [
+      "sing",
+      "perform",
+      "play",
+      "dance",
+      "act",
+      "recite",
+      "tell a story",
+      "juggle",
+      "song",
+      "lute",
+      "show",
+      "entertain",
+      "toast"
+    ],
+    "acrobatics": [
+      "tumble",
+      "balance",
+      "flip",
+      "dodge",
+      "leap",
+      "vault",
+      "roll",
+      "acrobatics",
+      "cartwheel",
+      "slide"
+    ],
+    "sleight": [
+      "pickpocket",
+      "pick the lock",
+      "pick lock",
+      "lift",
+      "palm",
+      "swipe",
+      "steal",
+      "plant",
+      "slip it",
+      "lockpick",
+      "pinch",
+      "nick",
+      "filch"
+    ],
+    "medicine": [
+      "heal",
+      "bandage",
+      "treat",
+      "stabilize",
+      "first aid",
+      "medicine",
+      "patch up",
+      "check the body",
+      "examine the body",
+      "autopsy"
+    ],
+    "arcana": [
+      "magic",
+      "arcana",
+      "rune",
+      "enchantment",
+      "spellwork",
+      "ward",
+      "sigil",
+      "glyph"
+    ],
+    "history": [
+      "remember",
+      "history",
+      "recall",
+      "legend",
+      "who built",
+      "old records"
+    ],
+    "survival": [
+      "track",
+      "follow tracks",
+      "navigate",
+      "forage",
+      "hunt",
+      "survival",
+      "find the way",
+      "read the weather"
+    ],
+    "nature": [
+      "plants",
+      "nature",
+      "weather",
+      "rock",
+      "minerals",
+      "ore"
+    ],
+    "animal": [
+      "calm the horse",
+      "calm the dog",
+      "animal",
+      "pet",
+      "feed the",
+      "soothe",
+      "tame",
+      "ride"
+    ],
+    "religion": [
+      "pray",
+      "religion",
+      "holy",
+      "shrine",
+      "god",
+      "blessing"
+    ],
+    "fight": [
+      "attack",
+      "fight",
+      "stab",
+      "hit",
+      "punch",
+      "charge",
+      "kill",
+      "draw steel",
+      "shoot"
+    ],
+    "wait": [
+      "wait",
+      "do nothing",
+      "rest",
+      "hold",
+      "stay put",
+      "watch and wait"
+    ]
+  },
+  "explain": {
+    "d20test": "A d20 test: roll a twenty-sided die, add a modifier, and compare to a target number (the DC). Meet or beat it to succeed.",
+    "dc": "DC (Difficulty Class): the number you need to meet or beat. 10 is easy, 15 is hard, 20 is very hard.",
+    "advantage": "Advantage: roll two d20s and keep the higher. Something is helping you.",
+    "disadvantage": "Disadvantage: roll two d20s and keep the lower. Something is getting in your way. If you have both, they cancel out.",
+    "modifier": "Modifier: a bonus (or penalty) from your ability score, plus your proficiency bonus if you're trained.",
+    "proficiency": "Proficiency bonus: a bonus you add to things you're trained in. It grows as you level up (+2 at levels 1-4, +3 at 5).",
+    "save": "Saving throw: a roll to resist something bad, like a spell, a trap, or poison.",
+    "ac": "AC (Armor Class): how hard you are to hit. An attack roll must meet or beat it.",
+    "hp": "Hit points (HP): how much punishment you can take. At 0 you fall unconscious.",
+    "initiative": "Initiative: a Dexterity roll at the start of a fight that sets the turn order.",
+    "action": "Action: the main thing you do on your turn: attack, cast a spell, dash, dodge, help, or hide.",
+    "bonusAction": "Bonus action: a quick extra thing, only if a feature or spell says you can use one.",
+    "reaction": "Reaction: an instant response, once per round, even on someone else's turn.",
+    "movement": "Movement: you can move up to your speed each turn. Each square on the board is 5 feet.",
+    "spellSlot": "Spell slot: the fuel for spells of level 1 and higher. Cantrips are free. Slots come back after a long rest.",
+    "concentration": "Concentration: some spells last only while you focus. Taking damage may break it (Constitution save), and you can only concentrate on one at a time.",
+    "shortRest": "Short rest: an hour of downtime. Recover some HP and some features.",
+    "longRest": "Long rest: a full night's sleep. Recover all HP, spell slots, and most features.",
+    "luck": "Luck point: spend one to roll again and take the better result.",
+    "inspiration": "Bardic Inspiration: a bonus die a bard gives an ally to add to a roll.",
+    "heroicInspiration": "Heroic Inspiration: reroll one die you just rolled and use the new result.",
+    "hidden": "The DM rolled something behind the screen. You'll only learn what happened through the story.",
+    "tension": "Tension: how close the story is to boiling over. It rises with failures and ticking clocks and drops with wins and rest.",
+    "clock": "Clock: a countdown in the story. When it fills, something happens, whether you're ready or not.",
+    "attitude": "Attitude: how an NPC feels about you, from hostile to friendly. It changes what they'll tell you.",
+    "cover": "Cover: standing behind something solid. Half cover gives +2 AC.",
+    "difficult": "Difficult terrain: costs double movement (10 feet per square).",
+    "opportunity": "Opportunity attack: leaving an enemy's reach lets it take a swing at you, unless you Disengage.",
+    "sneakAttack": "Sneak Attack: extra damage for a rogue who hits with advantage or with an ally beside the target.",
+    "critical": "Critical hit: a natural 20 on an attack. Roll the damage dice twice.",
+    "deathSaves": "Death saves: at 0 HP, roll a d20 each turn. 10+ is a success, under 10 a failure. Three successes and you stabilize.",
+    "companion": "Companion: an ally with a mind of its own. It belongs to one character and follows them, but it decides for itself."
+  },
+  "tierFallback": {
+    "critFail": {
+      "a": [
+        "It goes wrong in the most spectacular way available.",
+        "Fate takes one look at {actor} and laughs.",
+        "There's a sound like a dropped tray of cutlery, and it's {actor}'s fault.",
+        "{actor} commits to the move with total confidence. That's the problem.",
+        "Somewhere, a god of bad luck sits up and pays attention."
+      ],
+      "b": [
+        "Everyone notices.",
+        "Now there's a bigger problem.",
+        "The situation gets worse in a way nobody planned for.",
+        "The fallout will follow you for a while.",
+        "It costs you, and the bill arrives immediately."
+      ],
+      "c": [
+        "Time to improvise.",
+        "Nobody says anything. Everybody thinks it.",
+        "{leader} sighs very quietly.",
+        "At least it's memorable.",
+        "A lesson, of sorts."
+      ]
+    },
+    "failBig": {
+      "a": [
+        "{actor} doesn't even get close.",
+        "It's a clean miss, and not the good kind.",
+        "{actor} gives it everything, and everything isn't enough.",
+        "The attempt falls apart early.",
+        "It was never going to work like that."
+      ],
+      "b": [
+        "The window slams shut.",
+        "You lose ground.",
+        "Someone is now watching you more closely.",
+        "Things tilt against you.",
+        "It sets you back."
+      ],
+      "c": [
+        "You'll need another way in.",
+        "Regroup and think.",
+        "There's still a path, but it's narrower.",
+        "The story moves on without your permission.",
+        "Okay. Plan B."
+      ]
+    },
+    "fail": {
+      "a": [
+        "Close, but no.",
+        "{actor} almost has it.",
+        "It slips away at the last second.",
+        "Not quite.",
+        "{actor} gets halfway there."
+      ],
+      "b": [
+        "The cost is small but real.",
+        "You learn something anyway, just not what you wanted.",
+        "There's a price for trying.",
+        "It doesn't break, but it bends the wrong way.",
+        "Something shifts against you."
+      ],
+      "c": [
+        "Keep moving.",
+        "The moment passes.",
+        "Next time.",
+        "Shake it off.",
+        "Onward, slightly bruised."
+      ]
+    },
+    "success": {
+      "a": [
+        "{actor} pulls it off.",
+        "It works.",
+        "{actor} makes it look almost easy.",
+        "Steady hands, steady nerve.",
+        "Done, and done right."
+      ],
+      "b": [
+        "The way opens.",
+        "You gain a little ground.",
+        "That buys you something useful.",
+        "The room shifts in your favor.",
+        "One problem fewer."
+      ],
+      "c": [
+        "Good.",
+        "Nobody cheers, but they should.",
+        "On to the next thing.",
+        "{leader} nods, once.",
+        "Keep it rolling."
+      ]
+    },
+    "successBig": {
+      "a": [
+        "{actor} nails it.",
+        "That was clean. Very clean.",
+        "{actor} doesn't just succeed, {actor.they} make it look rehearsed.",
+        "Textbook.",
+        "Better than anyone expected."
+      ],
+      "b": [
+        "You get what you came for and a little extra.",
+        "There's a bonus waiting on the other side.",
+        "The advantage is yours now.",
+        "It opens more than one door.",
+        "Everyone in the room recalculates."
+      ],
+      "c": [
+        "Remember this one.",
+        "Somebody will be telling this story later.",
+        "{leader} actually smiles.",
+        "Momentum is a lovely thing.",
+        "Well done."
+      ]
+    },
+    "critSuccess": {
+      "a": [
+        "A perfect roll, and the world bends.",
+        "{actor} does the impossible and makes it look like a Tuesday.",
+        "Every piece falls into place at once.",
+        "Luck and skill shake hands.",
+        "It's the kind of moment people buy drinks over."
+      ],
+      "b": [
+        "You get everything, plus a gift you didn't ask for.",
+        "Something extra shakes loose.",
+        "The whole situation flips in your favor.",
+        "Doors you didn't know about swing open.",
+        "It's better than winning. It's winning with style."
+      ],
+      "c": [
+        "Legendary.",
+        "Somebody should write a song about that.",
+        "Even the odds look impressed.",
+        "Someone in the back actually applauds.",
+        "Savor it."
+      ]
+    }
+  },
+  "grammar": {
+    "time": {
+      "dawn": [
+        "Grey dawn light creeps in.",
+        "The sky goes from black to bruise to pale.",
+        "Roosters argue somewhere."
+      ],
+      "day": [
+        "Hard daylight flattens every shadow.",
+        "The sun sits high and unhelpful.",
+        "Midday noise rolls in from somewhere."
+      ],
+      "dusk": [
+        "Lamps start to come on, one by one.",
+        "The light goes long and orange.",
+        "Dusk pulls the color out of everything."
+      ],
+      "night": [
+        "Night has settled in properly.",
+        "Somewhere a dog barks at nothing.",
+        "Lantern light makes every corner a question."
+      ]
+    },
+    "weather": {
+      "clear": [
+        "The air is cold and clear enough to sting.",
+        "A thin wind tugs at your cloaks."
+      ],
+      "snow": [
+        "Snow falls in slow, fat flakes.",
+        "Fresh snow muffles every footstep."
+      ],
+      "sleet": [
+        "Sleet rattles against everything.",
+        "Freezing rain needles at your faces."
+      ],
+      "fog": [
+        "Fog sits in the hollows like spilled milk.",
+        "Fog turns every shape into a maybe."
+      ],
+      "wind": [
+        "A howling wind comes down off the pass.",
+        "Gusts slam shutters all down the street."
+      ]
+    },
+    "hurt": [
+      "Everyone is moving a little slower than they'd admit.",
+      "Somebody's bleeding through a bandage again.",
+      "The party looks like it lost an argument with a staircase.",
+      "Every breath reminds you of the last fight."
+    ],
+    "tenseHigh": [
+      "The air feels tight, like a held breath.",
+      "Everyone's hands stay near their weapons.",
+      "Nobody says it, but this could go wrong fast."
+    ],
+    "tenseLow": [
+      "For once, nobody is chasing you.",
+      "It's quiet. Suspiciously quiet.",
+      "A rare, easy moment."
+    ],
+    "revisit": [
+      "You're back at {scene}. It hasn't improved.",
+      "{scene} again. Familiar, in the bad way.",
+      "You return to {scene}. Someone has moved a chair.",
+      "Back at {scene}. The same smells, different mood.",
+      "{scene}, once more, with feeling."
+    ],
+    "spotlight": [
+      "{name} clears {their} throat and offers an idea.",
+      "{name} has been quiet until now. Not anymore.",
+      "\"Can I try something?\" {name} asks.",
+      "{name} raises a hand, then decides that's silly, then says it anyway.",
+      "All eyes drift to {name}, who has clearly been thinking."
+    ],
+    "advice": [
+      "{name} suggests: {choice}.",
+      "\"{choice},\" {name} says. \"Trust me.\"",
+      "{name} leans in: \"My vote? {choice}.\"",
+      "{name} taps the table: \"{choice}. Obviously.\""
+    ],
+    "breather": [
+      "You've been through it. A short rest might be smart.",
+      "Everybody's hurt and twitchy. Breathe. Rest.",
+      "The party could use an hour to patch up."
+    ],
+    "levelUp": [
+      "{name} feels sharper, stronger, surer. Level {level}.",
+      "Something clicks for {name}. Level {level}.",
+      "{name} has grown. Level {level}."
+    ],
+    "hiddenRoll": [
+      "The DM rolls something behind the screen.",
+      "Dice clatter behind the screen.",
+      "The DM rolls, glances at the result, and says nothing."
+    ],
+    "creativeOk": [
+      "You go for it.",
+      "Bold. Let's see.",
+      "Fair enough. Here goes.",
+      "Worth a shot."
+    ],
+    "companionWaits": [
+      "{companion} can't fit in here and settles down outside to wait, looking put out.",
+      "{companion} takes one look at the doorway and sits down in the snow outside with a heavy sigh.",
+      "There's no room in here for {companion}, who waits outside and makes sure everyone passing knows how unfair it is.",
+      "{companion} stays outside. A small crowd gathers to stare. {companion} stares back.",
+      "{companion} is too big for this place and waits by the door, breath steaming."
+    ],
+    "companionRejoins": [
+      "{companion} rejoins you, shaking off the cold.",
+      "{companion} falls in beside you again, clearly relieved.",
+      "Outside, {companion} is waiting, and greets you like you've been gone a year.",
+      "{companion} lumbers back to your side.",
+      "{companion} is right where you left them, plus one new snowman."
+    ]
+  },
+  "items": {
+    "rope": {
+      "name": "Hempen rope (50 ft)",
+      "tags": [
+        "force",
+        "acrobatics",
+        "climb"
+      ],
+      "desc": "Fifty feet of sturdy rope."
+    },
+    "lantern": {
+      "name": "Hooded lantern",
+      "tags": [
+        "perceive",
+        "investigate"
+      ],
+      "desc": "Bright light, or a narrow beam with the hood half shut."
+    },
+    "crowbar": {
+      "name": "Crowbar",
+      "tags": [
+        "force"
+      ],
+      "desc": "Advantage on Strength checks where leverage helps."
+    },
+    "thievesTools": {
+      "name": "Thieves' tools",
+      "tags": [
+        "sleight"
+      ],
+      "desc": "Picks and files for locks and traps."
+    },
+    "disguiseKit": {
+      "name": "Disguise kit",
+      "tags": [
+        "deceive"
+      ],
+      "desc": "Paints, wigs, and a convincing fake mustache."
+    },
+    "potionHealing": {
+      "name": "Potion of Healing",
+      "consumable": true,
+      "heal": "2d4+2",
+      "desc": "Drink to regain 2d4 + 2 HP."
+    },
+    "frostFlask": {
+      "name": "Flask of winter water",
+      "homebrew": true,
+      "consumable": true,
+      "tags": [
+        "cold"
+      ],
+      "desc": "A sealed flask of water that freezes whatever it splashes."
+    },
+    "caltrops": {
+      "name": "Caltrops",
+      "tags": [
+        "sneak"
+      ],
+      "desc": "Scatter them to slow pursuers."
+    },
+    "ledger": {
+      "name": "The Company ledger",
+      "story": true,
+      "tags": [
+        "persuade",
+        "investigate"
+      ],
+      "desc": "Water-stained pages of numbers that don't add up, and names that shouldn't be there."
+    },
+    "maskInvite": {
+      "name": "Gala invitation",
+      "story": true,
+      "tags": [
+        "deceive"
+      ],
+      "desc": "Gold ink, heavy card, somebody else's name."
+    },
+    "vaultKey": {
+      "name": "Brass vault key",
+      "story": true,
+      "tags": [
+        "sleight"
+      ],
+      "desc": "Cold, heavy, and very hard to explain."
+    }
+  },
+  "loot": {
+    "minor": [
+      {
+        "weight": 5,
+        "gold": "2d6"
+      },
+      {
+        "weight": 3,
+        "gold": "1d10+5"
+      },
+      {
+        "weight": 2,
+        "item": "potionHealing"
+      },
+      {
+        "weight": 1,
+        "item": "rope"
+      },
+      {
+        "weight": 1,
+        "item": "caltrops"
+      },
+      {
+        "weight": 2,
+        "quirk": true
+      },
+      {
+        "weight": 1,
+        "item": "frostFlask"
+      }
+    ],
+    "major": [
+      {
+        "weight": 4,
+        "gold": "3d10+10"
+      },
+      {
+        "weight": 3,
+        "item": "potionHealing"
+      },
+      {
+        "weight": 2,
+        "quirk": true
+      },
+      {
+        "weight": 1,
+        "item": "disguiseKit"
+      },
+      {
+        "weight": 1,
+        "item": "frostFlask"
+      }
+    ]
+  },
+  "quirkItems": {
+    "objects": [
+      "ring",
+      "button",
+      "spoon",
+      "coin",
+      "key",
+      "thimble",
+      "monocle",
+      "bell",
+      "comb",
+      "pipe",
+      "compass",
+      "locket",
+      "die",
+      "brooch",
+      "whistle"
+    ],
+    "materials": [
+      "brass",
+      "bone",
+      "tin",
+      "copper",
+      "glass",
+      "black iron",
+      "silver-plated",
+      "soapstone",
+      "driftwood",
+      "pewter"
+    ],
+    "owners": [
+      "a Forgotten Foreman",
+      "the Third Cousin",
+      "Old Mags",
+      "a Drowned Bishop",
+      "the Late Mr. Pibb",
+      "a Very Small Duke",
+      "the Night Clerk",
+      "a Retired Smuggler"
+    ],
+    "adjectives": [
+      "Humming",
+      "Sulking",
+      "Lucky",
+      "Nosy",
+      "Polite",
+      "Grumpy",
+      "Patient",
+      "Twitchy",
+      "Honest",
+      "Sleepy"
+    ],
+    "effects": [
+      {
+        "id": "hiddenDoors",
+        "text": "glows faintly near hidden doors",
+        "adv": [
+          "investigate",
+          "perceive"
+        ],
+        "when": "searching for hidden ways"
+      },
+      {
+        "id": "liesWarm",
+        "text": "warms against the skin when someone nearby lies",
+        "adv": [
+          "insight"
+        ],
+        "when": "reading a liar"
+      },
+      {
+        "id": "magicHum",
+        "text": "hums near active magic",
+        "adv": [
+          "arcana"
+        ],
+        "when": "sensing magic"
+      },
+      {
+        "id": "pointsNorth",
+        "text": "always tilts toward true north",
+        "adv": [
+          "survival"
+        ],
+        "when": "finding the way"
+      },
+      {
+        "id": "dangerWhistle",
+        "text": "gives a tiny whistle a heartbeat before trouble",
+        "initiative": 1,
+        "when": "trouble starts"
+      },
+      {
+        "id": "neverWet",
+        "text": "never gets wet, ever, which is upsetting",
+        "adv": [
+          "acrobatics"
+        ],
+        "when": "slippery footing"
+      },
+      {
+        "id": "calmsAnimals",
+        "text": "smells of fresh bread to animals",
+        "adv": [
+          "animal"
+        ],
+        "when": "facing a nervous animal"
+      },
+      {
+        "id": "remembersFaces",
+        "text": "fogs up when a face you've seen before walks past",
+        "adv": [
+          "perceive"
+        ],
+        "when": "spotting a familiar face"
+      }
+    ]
+  },
+  "names": {
+    "first": [
+      "Abel",
+      "Brina",
+      "Cotter",
+      "Dace",
+      "Edda",
+      "Fenn",
+      "Gilly",
+      "Horne",
+      "Ivo",
+      "Jessamy",
+      "Kett",
+      "Lark",
+      "Morrow",
+      "Nell",
+      "Osric",
+      "Pim",
+      "Quill",
+      "Rena",
+      "Sable",
+      "Tobin",
+      "Una",
+      "Vick",
+      "Wynn",
+      "Yarrow"
+    ],
+    "last": [
+      "Ashby",
+      "Bellweather",
+      "Coldwell",
+      "Dunmore",
+      "Flint",
+      "Gorse",
+      "Hatch",
+      "Ironside",
+      "Kettle",
+      "Lowe",
+      "Mallory",
+      "Nettles",
+      "Pike",
+      "Quarry",
+      "Rook",
+      "Slate",
+      "Thistle",
+      "Underhill",
+      "Vance-Hollis",
+      "Wick"
+    ],
+    "looks": [
+      "a soot-black beard with a white streak",
+      "spectacles held together with wire",
+      "a coat two sizes too large",
+      "one gold tooth and a lot of opinions",
+      "hands stained blue from ink",
+      "a scarf knitted by someone who loves them",
+      "a broken nose that healed crooked",
+      "boots far too nice for this town"
+    ],
+    "voices": [
+      "talks fast and swallows the ends of words",
+      "speaks very softly so you have to lean in",
+      "laughs before every sentence",
+      "answers questions with questions",
+      "uses your name too often",
+      "never quite finishes a thought",
+      "sounds permanently disappointed",
+      "whistles between their teeth"
+    ],
+    "quirks": [
+      "counts coins when nervous",
+      "keeps a pet mouse in a pocket",
+      "hums hymns off-key",
+      "chews on a matchstick",
+      "is terrified of birds",
+      "keeps saying 'in my day'",
+      "collects buttons",
+      "can't stand silence"
+    ],
+    "secrets": [
+      "owes money to the Company",
+      "was a Saltman once",
+      "is sweet on someone at the inn",
+      "can't read and hides it",
+      "steals coal to sell",
+      "is writing everything down for someone",
+      "lost a brother in the mine",
+      "knows a back way into the works"
+    ]
+  },
+  "travel": [
+    {
+      "id": "t-wagon",
+      "weight": 3,
+      "text": [
+        "A wagon has lost a wheel on the road ahead. Its driver, red-faced, eyes your party like a gift from heaven.",
+        "A stuck wagon blocks the path, its driver swearing at a wheel the way some people pray."
+      ],
+      "choices": [
+        {
+          "label": "Help lift the wagon",
+          "check": {
+            "skill": "athletics",
+            "dc": 12
+          },
+          "win": {
+            "text": "The wheel goes back on with a satisfying clunk. The driver presses a coin and a rumor on you.",
+            "effects": [
+              {
+                "gold": 5
+              },
+              {
+                "tension": -1
+              }
+            ]
+          },
+          "lose": {
+            "text": "The wagon settles back with a groan and an hour vanishes into the mud.",
+            "effects": [
+              {
+                "time": 1
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "t-sleet",
+      "weight": 2,
+      "text": [
+        "Sleet comes sideways off the ridge. You hunch and push on.",
+        "The weather turns mean all at once: freezing rain and a wind that hates you personally."
+      ],
+      "effects": [
+        {
+          "weather": "sleet"
+        },
+        {
+          "tension": 1
+        }
+      ]
+    },
+    {
+      "id": "t-peddler",
+      "weight": 2,
+      "text": [
+        "A peddler with a cart of pots and gossip falls in beside you for a mile.",
+        "A traveling tinker hails you, eager for company and coin."
+      ],
+      "choices": [
+        {
+          "label": "Swap news",
+          "check": {
+            "skill": "persuasion",
+            "dc": 11
+          },
+          "win": {
+            "text": "The tinker swaps news for news and throws in a rope for free.",
+            "effects": [
+              {
+                "item": "rope"
+              }
+            ]
+          },
+          "lose": {
+            "text": "The tinker takes your news and gives you nothing but a song about turnips.",
+            "effects": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "t-wolves",
+      "weight": 1,
+      "when": {
+        "not": {
+          "flag": "wolvesMet"
+        }
+      },
+      "text": [
+        "Wolves pace you along the ridgeline, grey shapes in grey snow.",
+        "Eyes in the treeline. Wolves, hungry and patient."
+      ],
+      "effects": [
+        {
+          "flag": "wolvesMet"
+        },
+        {
+          "tension": 1
+        }
+      ]
+    },
+    {
+      "id": "t-shrine",
+      "weight": 1,
+      "text": [
+        "A roadside shrine, half buried in snow, still has a candle burning.",
+        "Someone keeps this little shrine swept even out here."
+      ],
+      "effects": [
+        {
+          "tension": -1
+        }
+      ]
+    },
+    {
+      "id": "t-comp-hungry",
+      "weight": 3,
+      "when": {
+        "companion": true
+      },
+      "companion": "hungry",
+      "text": [
+        "{companion} slows, sniffing the air, and makes it very clear that lunch was a long time ago.",
+        "{companion} stops walking. {companion} will start walking again when fed."
+      ],
+      "effects": [
+        {
+          "companion": {
+            "hunger": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "t-comp-spooked",
+      "weight": 2,
+      "when": {
+        "companion": true
+      },
+      "companion": "spooked",
+      "text": [
+        "Something in the trees spooks {companion}, who refuses to move until someone checks.",
+        "{companion} freezes, staring at a shape in the snow that turns out to be a stump. Probably."
+      ],
+      "effects": [
+        {
+          "companion": {
+            "comfort": -1
+          }
+        }
+      ]
+    },
+    {
+      "id": "t-comp-showy",
+      "weight": 2,
+      "when": {
+        "companion": true
+      },
+      "companion": "showy",
+      "text": [
+        "{companion} shows off for a passing wagon, and the driver nearly drives into a ditch.",
+        "{companion} carries everyone up a slope at a ridiculous pace, looking very pleased."
+      ],
+      "effects": [
+        {
+          "companion": {
+            "loyalty": 1
+          }
+        },
+        {
+          "time": -1
+        }
+      ]
+    }
+  ],
+  "twists": [
+    {
+      "id": "tw-witness",
+      "kind": "successComplication",
+      "text": [
+        "It works, but someone saw exactly how you did it.",
+        "Success, with a witness who will remember your face."
+      ],
+      "effects": [
+        {
+          "tension": 1
+        }
+      ]
+    },
+    {
+      "id": "tw-noise",
+      "kind": "successComplication",
+      "text": [
+        "It works, and it's loud. Somewhere, a door opens.",
+        "Done, but it took longer than it should have."
+      ],
+      "effects": [
+        {
+          "time": 1
+        }
+      ]
+    },
+    {
+      "id": "tw-gift",
+      "kind": "failBonus",
+      "text": [
+        "It doesn't work, but in the scramble you spot something useful.",
+        "You fail, and while picking yourself up you find a glint in the dirt."
+      ],
+      "effects": [
+        {
+          "loot": "minor"
+        }
+      ]
+    },
+    {
+      "id": "tw-sympathy",
+      "kind": "failBonus",
+      "text": [
+        "It falls flat, but someone nearby clearly sympathizes.",
+        "Nobody's convinced, but somebody liked the effort."
+      ],
+      "effects": [
+        {
+          "tension": -1
+        }
+      ]
+    }
+  ],
+  "genericEvents": [
+    {
+      "id": "g-rumor",
+      "kind": "rumor",
+      "weight": 2,
+      "text": [
+        "A child sells you a rumor for a copper: the Company men drink at noon and sober up at one.",
+        "Someone mutters that the Company's books are kept in two copies. Nobody says where the second one is."
+      ],
+      "effects": []
+    },
+    {
+      "id": "g-windfall",
+      "kind": "windfall",
+      "weight": 1,
+      "text": [
+        "A purse lies forgotten in the snow. Its owner is long gone.",
+        "A grateful stranger presses a few coins on you for a kindness you barely remember."
+      ],
+      "effects": [
+        {
+          "gold": "1d6+2"
+        }
+      ]
+    },
+    {
+      "id": "g-cold",
+      "kind": "weather",
+      "weight": 1,
+      "text": [
+        "The cold sharpens. Fingers go numb. Everyone moves a beat slower.",
+        "A bitter wind finds every gap in your clothes."
+      ],
+      "effects": [
+        {
+          "weather": "wind"
+        }
+      ]
+    }
+  ],
+  "synonyms": {
+    "fee": [
+      "money",
+      "gold",
+      "coin",
+      "coins",
+      "pay",
+      "payment",
+      "paid",
+      "reward",
+      "price",
+      "silver",
+      "cash",
+      "wage",
+      "wages",
+      "cut"
+    ],
+    "haggle": [
+      "demand",
+      "negotiate",
+      "bargain",
+      "raise",
+      "barter",
+      "more"
+    ],
+    "inn": [
+      "tavern",
+      "pub",
+      "bar",
+      "alehouse",
+      "drink",
+      "drinks"
+    ],
+    "man": [
+      "guy",
+      "fellow",
+      "bloke",
+      "stranger",
+      "dude",
+      "gent"
+    ],
+    "work": [
+      "job",
+      "jobs",
+      "gig",
+      "task",
+      "hire",
+      "hiring",
+      "employment"
+    ],
+    "follow": [
+      "chase",
+      "tail",
+      "shadow",
+      "pursue",
+      "track",
+      "trail",
+      "after"
+    ],
+    "listen": [
+      "eavesdrop",
+      "overhear",
+      "hear",
+      "spy"
+    ],
+    "door": [
+      "gate",
+      "entrance",
+      "doorway"
+    ],
+    "chest": [
+      "box",
+      "strongbox",
+      "trunk",
+      "crate"
+    ],
+    "ledger": [
+      "book",
+      "books",
+      "records",
+      "accounts",
+      "papers",
+      "pages"
+    ],
+    "lie": [
+      "bluff",
+      "fib",
+      "pretend",
+      "trick",
+      "con"
+    ],
+    "steal": [
+      "grab",
+      "swipe",
+      "pinch",
+      "nick"
+    ],
+    "sneak": [
+      "creep",
+      "tiptoe",
+      "slip",
+      "quietly",
+      "quiet"
+    ],
+    "fight": [
+      "attack",
+      "punch",
+      "hit",
+      "stab",
+      "charge",
+      "storm"
+    ],
+    "read": [
+      "study",
+      "watch",
+      "gauge",
+      "face"
+    ],
+    "talk": [
+      "speak",
+      "chat",
+      "parley",
+      "reason",
+      "convince"
+    ],
+    "run": [
+      "flee",
+      "escape",
+      "leave",
+      "bolt"
+    ]
+  }
+}

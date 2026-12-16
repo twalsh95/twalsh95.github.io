@@ -1,0 +1,15 @@
+{
+  "schema": "campaign", "v": 1, "id": "smugglers", "status": "outline",
+  "title": "Low Tide at Saltreach",
+  "tone": "Comedy heist in a smugglers' port. Everyone is lying, including the fish.",
+  "premise": "The party is mistaken for a famous crew of smugglers and decides it's easier to go along with it. Now three rival gangs want them to pull the same job, and the harbormaster wants them all arrested.",
+  "startLevel": 3,
+  "chapters": [
+    { "id": "ch1", "title": "Mistaken Identity", "summary": "Arrive in Saltreach and get mistaken for legends." },
+    { "id": "ch2", "title": "Three Offers", "summary": "Every gang in port makes the same job offer, with different threats." },
+    { "id": "ch3", "title": "Casing the Customs House", "summary": "Scout the target, plan the job, recruit a forger." },
+    { "id": "ch4", "title": "The Fog Bell Job", "summary": "Pull the heist while the bell rings. Everything goes wrong on schedule." },
+    { "id": "ch5", "title": "Double Crosses", "summary": "Everybody betrays everybody. Somebody has to come out ahead." },
+    { "id": "ch6", "title": "High Tide", "summary": "A chase across the harbor as the tide comes in." }
+  ]
+}
