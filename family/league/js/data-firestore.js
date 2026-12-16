@@ -143,7 +143,18 @@ export function createFirestoreLayer(config, defaultLeagueId) {
       emit();
       onAuthStateChanged(auth, user => {
         if (!user) {
-          signInAnonymously(auth).catch(err => { state.status = 'error'; state.error = err.message; emit(); });
+          signInAnonymously(auth).catch(err => {
+            state.status = 'error';
+            const code = (err && err.code) || '';
+            state.error = /configuration-not-found|admin-restricted-operation|operation-not-allowed/.test(code)
+              ? 'The league isn\'t switched on yet: sign-in still needs to be turned on in its Firebase project.'
+              : /network-request-failed/.test(code)
+                ? 'No signal. Connect once so this phone can join the league; after that it works offline.'
+                : /unauthorized-domain/.test(code)
+                  ? 'This web address isn\'t allowed to sign in yet (Firebase > Authentication > Settings > Authorized domains).'
+                  : (err && err.message) || String(err);
+            emit();
+          });
           return;
         }
         state.user = { uid: user.uid, email: user.email || '', anonymous: user.isAnonymous };

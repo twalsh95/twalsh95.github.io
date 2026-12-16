@@ -6,9 +6,9 @@ data must never sit near student data.
 
 ## Checklist
 
-1. **Create the project.** In <https://console.firebase.google.com>, choose *Add project*. Give it a
+1. **Create the project.** (Done: `dads-league-15c82`.) In <https://console.firebase.google.com>, choose *Add project*. Give it a
    name such as "league-night". Google Analytics isn't needed.
-2. **Add a web app.** Open *Project settings > General > Your apps*, then *Add app > Web*. You don't
+2. **Add a web app.** (Done: the config is in `config.js`.) Open *Project settings > General > Your apps*, then *Add app > Web*. You don't
    need Firebase Hosting. Copy the `firebaseConfig` values into `family/league/js/config.js`. The web
    config isn't a secret; the rules are what protect the data.
 3. **Turn on Firestore.** Open *Build > Firestore Database > Create database* and start in
@@ -18,6 +18,9 @@ data must never sit near student data.
    - Optional but recommended: under *Authentication > Settings > User actions*, untick
      **Enable create (sign-up)**. Then only accounts you add in the console can exist. The app never
      signs anyone up.
+   - Under *Authentication > Settings > Authorized domains*, choose **Add domain** and add
+     `walshclassroom.com`. Without it, sign-in fails on the live site. `localhost` is already there
+     for testing.
 5. **Create Dad's commissioner account.** In *Authentication > Users > Add user*, enter his email
    and a password. Copy the **User UID** it shows.
 6. **Check and publish the rules.**
@@ -30,7 +33,7 @@ data must never sit near student data.
    - `scorekeeperUids` (array): empty
    - `staffNames` (map): Dad's UID → `Commissioner` (optional)
    - `settings` (map): leave empty; the app fills in defaults the first time he saves Settings
-8. **Point the app at it.** In `config.js`, set `leagueId` to that document ID (for example `'main'`).
+8. **Point the app at it.** `config.js` already has `leagueId: 'main'`, so name the document `main` in step 7.
 9. **First sign-in.**
    - Dad opens the app, taps the gear, and signs in.
    - In *Settings*, he sets the league details, adds the players and saves.
