@@ -708,7 +708,7 @@ A "Field notes" button in the top bar opens a page that works with whatever popu
 - **Punnett square:** pick a trait and two parent genotypes, or "Pick two parents from my population". It shows the 2×2 square (genotype and variant in each box) and the expected babies (for example "2 in 4 (50%) dark: Cc ×2"), with a reminder that these are chances.
 - **My notes:** students write notes. Each note is stamped with the scenario, run type and generation. Notes can be deleted or copied all at once. They live in sessionStorage with the rest of the student's work, "Clear my work" removes them, and the page reminds students not to write names.
 
-**Questions for Mom**
+**Decided with Mom**
 
-5. Do you want a teacher setting that limits the lab to dominant-recessive inheritance (the MCAS boundary)? Right now incomplete dominance and codominance appear wherever real biology has them.
-6. Should field notes go into the lab report (for example as an appendix), or stay separate?
+5. **Simplified traits** (Settings menu, and a teacher-link option `&simple=1` that turns it on for the class and can't be turned off by students). When on, every trait uses dominant and recessive alleles, which matches the MCAS boundary. Traits that blend or are codominant in real life get a dominance order (last variant listed is dominant) and a sentence saying this is a simplification; many-gene traits say "one gene with dominant and recessive alleles". In "Make your own scenario" only dominant and recessive is offered. **The setting is locked while any population is running** (lab or game). After a run ends it can be changed; the finished population on screen closes, and runs saved to the report stay.
+6. **Field notes go into the lab report**, as a "Field notes" section at the end, with an "Include my field notes" checkbox (on by default). Copy and print both include them.

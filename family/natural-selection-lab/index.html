@@ -301,6 +301,8 @@ td.num { text-align: right; }
             </div>
             <label class="check"><input type="checkbox" id="pref-speak"> Show read-aloud buttons</label>
             <label class="check"><input type="checkbox" id="pref-motion"> Reduce motion</label>
+            <label class="check"><input type="checkbox" id="pref-simple" aria-describedby="simple-note"> Simplified traits</label>
+            <p class="small" id="simple-note"></p>
             <button class="btn btn--danger" type="button" id="clear-work">Clear my work</button>
             <p class="small">Your work stays only in this browser tab. It's gone when you close the tab or press "Clear my work". Nothing is sent anywhere.</p>
           </div>
@@ -1625,7 +1627,8 @@ td.num { text-align: right; }
     seed: /^\d{1,9}$/.test(q.get('seed') || '') ? (+q.get('seed') || 1) : null,
     actions: /^[0-5]$/.test(q.get('actions') || '') ? +q.get('actions') : null,
     table: q.get('table') === '1' || TEACHER,
-    nogame: q.get('game') === '0'
+    nogame: q.get('game') === '0',
+    simple: q.get('simple') === '1'
   };
   var GIFT = q.get('gift') === '1' || HASH === 'gift' || /\/family\//.test(document.referrer || '');
 
@@ -1637,7 +1640,25 @@ td.num { text-align: right; }
   /* Built-in scenarios, plus the student's own ("custom-1", "custom-2"...), built from their saved designs. */
   var COMMON = (function () { var o = {}; ['founders', 'crowd', 'few', 'crowdHarsh', 'crowdBirths', 'fewBirths', 'cap', 'mutation', 'migrantGroup', 'actions'].forEach(function (k) { o[k] = SCN[1][k]; }); return o; })();
   var customCache = {};
-  function scById(id) {
+  /* Simplified traits: every trait uses dominant and recessive alleles (the MCAS boundary). Fixed while a population is running. */
+  function simpleOn() { return LOCK.simple || !!(prefs && prefs.simple); }
+  var simpleCache = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function simplify(s0) {
+    if (!s0 || !simpleOn()) return s0;
+    var c = simpleCache && simpleCache.get(s0);
+    if (c) return c;
+    c = Object.assign({}, s0, { traits: s0.traits.map(function (t) {
+      var g = E.genetics(t);
+      if (g.mode === 'series') return t;
+      var n = t.variants.length;
+      // the last variant listed is dominant, the first recessive (the same default as the trait builder)
+      return Object.assign({}, t, { inherit: { mode: 'series', order: t.variants.map(function (_, i) { return n - 1 - i; }) }, simplified: g.mode, real: null, realWas: t.real || null });
+    }) });
+    if (simpleCache) simpleCache.set(s0, c);
+    return c;
+  }
+  function scById(id) { return simplify(scByIdRaw(id)); }
+  function scByIdRaw(id) {
     for (var i = 0; i < SCN.length; i++) if (SCN[i].id === id) return SCN[i];
     var spec = S && S.customs && S.customs[id];
     if (!spec) return null;
@@ -1652,7 +1673,7 @@ td.num { text-align: right; }
   function customList() { return Object.keys((S && S.customs) || {}).map(scById).filter(Boolean); }
   function fresh() { return { view: 'home', scId: null, predictions: {}, setup: {}, runs: [], report: { answers: {}, include: {}, cites: [] }, live: null, nextRun: 1 }; }
   var S = sGet(KEY) || fresh();
-  var prefs = sGet(PREFS) || { scale: 0, speak: false, motion: false };
+  var prefs = sGet(PREFS) || { scale: 0, speak: false, motion: false, simple: false };
   /* Lab mode and Field Station (game) mode each keep their own live run; `run` is the one on screen. */
   function load(r) { var s0 = r && scById(r.scenarioId); if (!s0 || (r.pop && r.pop.length && !r.pop[0].a)) return null; E.attach(r, s0); if (!r.steps) r.steps = s0.steps; return r; }
   var labRun = load(S.live), gameRun = load(S.liveGame);
@@ -1736,12 +1757,32 @@ td.num { text-align: right; }
     document.body.classList.toggle('reduce-motion', !!prefs.motion);
     document.getElementById('pref-speak').checked = !!prefs.speak;
     document.getElementById('pref-motion').checked = !!prefs.motion;
+    refreshSimple();
     document.getElementById('pref-speak').disabled = !canSpeak;
   }
   document.querySelectorAll('[data-text]').forEach(function (b) {
     b.addEventListener('click', function () { prefs.scale = Math.max(0, Math.min(3, prefs.scale + +b.getAttribute('data-text'))); sSet(PREFS, prefs); applyPrefs(); });
   });
   document.getElementById('pref-speak').addEventListener('change', function (e) { prefs.speak = e.target.checked; sSet(PREFS, prefs); applyPrefs(); });
+  function simpleLocked() { return [run, labRun, gameRun].some(function (r) { return r && !r.over; }); }
+  function refreshSimple() {
+    var cb = document.getElementById('pref-simple'), note = document.getElementById('simple-note');
+    if (!cb) return;
+    cb.checked = simpleOn();
+    cb.disabled = LOCK.simple || simpleLocked();
+    note.textContent = LOCK.simple ? 'Turned on by your teacher.' :
+      simpleLocked() ? 'Locked while a population is running. You can change it after the run ends.' :
+      'Every trait uses dominant and recessive alleles only. Applies to the next population you start.';
+  }
+  document.getElementById('pref-simple').addEventListener('change', function (e) {
+    if (LOCK.simple || simpleLocked()) { refreshSimple(); return; }
+    prefs.simple = e.target.checked; sSet(PREFS, prefs);
+    // finished populations on screen were made with the old setting, so they close (saved runs stay in the report)
+    if (S.mode === 'game') gameRun = run; else labRun = run;
+    labRun = gameRun = run = null; S.live = S.liveGame = null; S.punnett = null;
+    save(); refreshSimple(); go(S.scId ? 'intro' : 'home');
+    toast(prefs.simple ? 'Simplified traits is on.' : 'Simplified traits is off.');
+  });
   document.getElementById('pref-motion').addEventListener('change', function (e) { prefs.motion = e.target.checked; sSet(PREFS, prefs); applyPrefs(); });
   document.getElementById('clear-work').addEventListener('click', function () {
     document.querySelector('.menu').open = false;
@@ -1915,6 +1956,7 @@ td.num { text-align: right; }
     if (v === 'teacher' && !TEACHER) v = 'home';
     var views = { home: viewHome, teacher: viewTeacher, intro: viewIntro, predict: viewPredict, found: viewFound, sim: viewSim, post: viewPost, report: viewReport, gamestart: viewGameStart, gamepost: viewGamePost, build: viewBuild, notes: viewNotes };
     (views[v] || viewHome)();
+    refreshSimple();
   }
 
   /* ---------- icons for scenario cards ---------- */
@@ -1971,7 +2013,7 @@ td.num { text-align: right; }
     var linkOut = h('input', { type: 'text', readonly: true, style: 'width:100%', 'aria-label': 'Student link' });
     function link() {
       var base = location.href.split('?')[0].split('#')[0];
-      return base + '?s=' + st.s + '&seed=' + st.seed + '&actions=' + st.actions + (st.table ? '&table=1' : '') + (st.nogame ? '&game=0' : '');
+      return base + '?s=' + st.s + '&seed=' + st.seed + '&actions=' + st.actions + (st.table ? '&table=1' : '') + (st.nogame ? '&game=0' : '') + (st.simple ? '&simple=1' : '');
     }
     function refresh() { save(); render(); }
     var sched = E.schedule(s, st.seed).slice().sort(function (a, b) { return a.start - b.start; });
@@ -1989,6 +2031,7 @@ td.num { text-align: right; }
         h('label', { for: 't-a' }, 'Field biologist actions per run'), ' ',
         h('select', { id: 't-a', onchange: function (e) { st.actions = +e.target.value; refresh(); } }, [0, 1, 2, 3, 4, 5].map(function (n) { return h('option', { value: n, selected: n === st.actions }, String(n)); })),
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: st.table, onchange: function (e) { st.table = e.target.checked; refresh(); } }), 'Show students the effects table before they start'),
+        h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!st.simple, onchange: function (e) { st.simple = e.target.checked; refresh(); } }), 'Simplified traits: dominant and recessive alleles only (matches the MCAS boundary for 8.MS-LS3-4)'),
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !st.nogame, onchange: function (e) { st.nogame = !e.target.checked; refresh(); } }), 'Let students play the Field Station game after the lab'),
         h('p', { style: 'margin-top:.5rem' }, h('strong', null, 'Student link')), linkOut,
         h('div', { class: 'row', style: 'margin-top:.5rem' },
@@ -2054,7 +2097,8 @@ td.num { text-align: right; }
     else if (g.k === 2) out = 'Codominance. Both alleles show at once. ' + an.names[0] + an.names[1] + ' animals are ' + v[1] + ': they show ' + v[0] + ' and ' + v[2] + ' together.';
     else out = 'Codominance, like human blood types. ' + an.names[1] + ' and ' + an.names[2] + ' are codominant, so ' + an.names[1] + an.names[2] + ' animals are ' + v[3] + '. ' +
       an.names[0] + ' is recessive: ' + v[0] + ' only shows in ' + an.names[0] + an.names[0] + ' animals.';
-    if (t.poly) out = 'In real animals, many genes control ' + (t.noun || t.name.toLowerCase()) + '. The lab simplifies it to one gene whose alleles blend. ' + out;
+    if (t.poly) out = 'In real animals, many genes control ' + (t.noun || t.name.toLowerCase()) + '. The lab simplifies it to one gene' + (g.mode === 'series' ? ' with dominant and recessive alleles. ' : ' whose alleles blend. ') + out;
+    else if (t.simplified) out += ' In real life this trait shows ' + (t.simplified === 'codominant' ? 'codominance' : 'incomplete dominance') + ', but Simplified traits is on, so the lab uses dominant and recessive alleles.';
     if (t.real) out += ' ' + t.real;
     return out;
   }
@@ -2099,6 +2143,7 @@ td.num { text-align: right; }
 
     var traitCards = D.traits.map(function (t, i) {
       var lib = CU.libById(t.lib), n = lib.variants.length, modes = E.modesFor(n, lib.codom);
+      if (simpleOn()) { modes = ['series']; if (t.mode !== 'series') { t.mode = 'series'; t.order = t.order || CU.defaultOrder(lib); } }
       var modeBox = h('fieldset', { class: 'inh' }, h('legend', null, 'How is it inherited?'), h('div', { class: 'radios' }, modes.map(function (m) {
         return h('label', { class: 'radio' }, h('input', { type: 'radio', name: 'm-' + i, value: m, checked: t.mode === m, id: 'm-' + i + '-' + m,
           onchange: function () { t.mode = m; if (m === 'series' && !t.order) t.order = CU.defaultOrder(lib); redo('m-' + i + '-' + m); } }),
