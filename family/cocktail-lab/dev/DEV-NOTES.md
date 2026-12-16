@@ -101,12 +101,23 @@ buys it. Do not delete these: the calibration tests read them.
 
 To fill in a brand: edit `brand` (and `abv`, `sugarGPer100ml` from the label), keep the `id`, bump `seedVersion`.
 
+### Getting corrections to her phone
+
+The app remembers what each seed item looked like when it reached her inventory (localStorage key
+`seedBase`, written on first open, by "Add from library" and by "Reset to bar list"; included in full backups).
+When the seed later has a different value for a field and her copy of that field still matches what she was
+given, Inventory > Inventory file offers "Update N items", with a "What changes" list. Field by field: anything she
+changed herself is kept, stock is never touched, and an item she marked verified is left alone entirely. Logic and
+tests: `seedUpdates` / `applySeedUpdates` in `js/data.js`. An inventory saved before this existed (no `seedBase`)
+gets a base only if its `seedVersion` matches the current seed; otherwise corrections to existing items are not
+offered and only "Reset to bar list" brings them in.
+
 ### Adding a new bottle
 
 1. Copy an existing entry, give it a new `id`, and fill in the label values.
 2. Set `estimated` to `false` only if the numbers came from that bottle; leave `verified` for her to tick in the app.
-3. Bump `seedVersion` (any new string). In the app, Inventory > "Add new seed items" merges new ids into her
-   saved inventory without touching her edits. "Reset to seed" replaces everything.
+3. Bump `seedVersion` (any new string). In the app, Inventory > "Add N from library" merges new ids into her
+   saved inventory without touching her edits. "Reset to bar list" replaces everything.
 4. Run the tests; the `seed schema` test checks every entry.
 
 ## Balance rules (summary)

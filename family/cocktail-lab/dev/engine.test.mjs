@@ -265,6 +265,43 @@ test('inventory import: normalise, clamp, merge by id', () => {
   assert.equal(D.makeId('Lime juice', new Set(['lime_juice'])), 'lime_juice_2');
 });
 
+test('seed corrections reach unedited bottles only', () => {
+  const ts = seed.ingredients.find((i) => i.id === 'triple_sec');
+  const gin = seed.ingredients.find((i) => i.id === 'gin_cordial');
+  const cola = seed.ingredients.find((i) => i.id === 'cola');
+  const oldSeed = [ts, gin, cola];
+  const base = D.seedBaseFor(oldSeed);
+  // Her inventory: triple sec untouched but out of stock; gin she re-rated (flavor) and renamed;
+  // cola she marked verified; plus one bottle of her own with no base.
+  const mine = [
+    { ...ts, inStock: false },
+    { ...gin, name: 'Well gin', flavor: { ...gin.flavor, herbal: 5 } },
+    { ...cola, verified: true },
+    { id: 'house_falernum', name: 'House falernum', abv: 11, sugarGPer100ml: 30, acidPct: 1, flavor: {} }
+  ];
+  // Nothing changed in the seed: nothing to offer.
+  assert.equal(D.seedUpdates(mine, oldSeed, base).length, 0);
+  // Corrected seed: new ABV and brand on all three, new name on the gin.
+  const fixed = oldSeed.map((i) => ({ ...i, abv: 40, brand: 'Label Co', name: i.name + ' (fixed)', notes: 'Checked.' }));
+  const ups = D.seedUpdates(mine, fixed, base);
+  assert.deepEqual(ups.map((u) => u.id), ['triple_sec', 'gin_cordial'], 'verified cola and her own item are skipped');
+  const t = ups[0].item, g = ups[1].item;
+  assert.equal(t.abv, 40); assert.equal(t.brand, 'Label Co'); assert.equal(t.inStock, false, 'stock is hers');
+  assert.equal(g.abv, 40); assert.equal(g.name, 'Well gin', 'her rename is kept');
+  assert.equal(g.flavor.herbal, 5, 'her flavor edit is kept');
+  assert.ok(!ups[1].changes.some((c) => c.field === 'name' || c.field === 'flavor'));
+  assert.match(D.describeUpdate(ups[0]), /ABV 25% → 40%/);
+  // Applying: list updated, base moves to the new seed, so nothing is offered again.
+  const r = D.applySeedUpdates(mine, ups, fixed, base);
+  assert.equal(r.list.find((i) => i.id === 'triple_sec').abv, 40);
+  assert.equal(r.list.find((i) => i.id === 'house_falernum').name, 'House falernum');
+  assert.equal(D.seedUpdates(r.list, fixed, r.base).length, 0);
+  // No base at all (saved before this existed): nothing offered.
+  assert.equal(D.seedUpdates(mine, fixed, {}).length, 0);
+  // Number formatting differences ("40" vs 40) are not edits.
+  assert.equal(D.seedUpdates([{ ...ts, abv: String(ts.abv) }], [{ ...ts, abv: 30 }], D.seedBaseFor([ts])).length, 1);
+});
+
 test('batch plan: Negroni to a 1 L bottle, no water', () => {
   const r = byName('Negroni');
   r.batch = { enabled: true, mode: 'volume', volumeMl: 1000 };

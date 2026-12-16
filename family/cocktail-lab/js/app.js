@@ -7,6 +7,7 @@ import { mountSettings } from './settings.js';
 import { mountInventory } from './inventory.js';
 import { mountRecipes } from './recipes.js';
 import { decodeHash } from './share.js';
+import { seedBaseFor } from './data.js';
 import { h, uid, toast } from './ui.js';
 
 const VIEWS = ['build', 'recipes', 'inventory', 'settings'];
@@ -14,7 +15,7 @@ const VIEWS = ['build', 'recipes', 'inventory', 'settings'];
 const listeners = {};
 const app = {
   state: {
-    inventory: [], seed: null, classics: [], recipes: [], menus: [], costs: {},
+    inventory: [], seed: null, seedBase: {}, classics: [], recipes: [], menus: [], costs: {},
     settings: { unitPref: 'oz', showKcal: false, strictZero: false, showCost: false, currency: '$', batchN: 8, assumptions: {} },
     draft: blankRecipe()
   },
@@ -86,6 +87,12 @@ const app = {
     app.invIndex = indexInventory(list);
     if (opts.persist !== false) store.save('inventory', { seedVersion: app.state.seedVersion, ingredients: list });
     app.emit('inventory');
+  },
+
+  /* Remember the seed's values for items that came from it (see seedUpdates in data.js). */
+  setSeedBase(base) {
+    app.state.seedBase = base;
+    store.save('seedBase', base);
   },
 
   go(view) {
@@ -173,6 +180,15 @@ async function boot() {
   const list = saved && Array.isArray(saved.ingredients) ? saved.ingredients : seed.ingredients;
   app.state.seedVersion = saved && saved.seedVersion ? saved.seedVersion : seed.seedVersion;
   app.setInventory(list, { persist: false });
+
+  // Seed base: what each seed item looked like when it reached her inventory.
+  // No saved inventory (she is using the seed as is): the whole current seed. Inventory saved
+  // before this existed: only safe to rebuild if the seed hasn't changed since her install
+  // (same seedVersion); otherwise leave it empty, so nothing is offered for those items.
+  const savedBase = store.load('seedBase', null);
+  if (!saved) app.setSeedBase(seedBaseFor(seed.ingredients));
+  else if (savedBase && typeof savedBase === 'object') app.state.seedBase = savedBase;
+  else if (saved.seedVersion === seed.seedVersion) app.setSeedBase(seedBaseFor(seed.ingredients));
 
   app.state.settings = Object.assign(app.state.settings, store.load('settings', {}));
   app.state.recipes = store.load('recipes', []);

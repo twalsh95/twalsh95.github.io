@@ -66,3 +66,81 @@ export function newSeedItems(current, seed) {
   const ids = new Set(current.map((i) => i.id));
   return seed.filter((i) => !ids.has(i.id));
 }
+
+/* ---------- Seed corrections ----------
+ * When an item enters her inventory from the seed (first open, "Add from library", reset),
+ * we keep a copy of the seed's values for it: the "base" (stored as `seedBase`, id -> values).
+ * Later, if the seed has a corrected value for a field and her copy of that field still equals
+ * the base, she never changed it, so the correction can be offered. Fields she edited are kept.
+ * Stock and her "verified" tick are hers and are never compared or changed; an item she has
+ * marked verified is left alone entirely (she checked it against her own bottle). */
+export const SEED_FIELDS = ['name', 'brand', 'category', 'abv', 'sugarGPer100ml', 'acidPct', 'flavor', 'intensity', 'tags', 'notes', 'estimated'];
+
+function fieldValue(item, k) {
+  const v = item ? item[k] : undefined;
+  if (k === 'flavor') return FLAVOR_KEYS.map((f) => num(v && v[f]));
+  if (k === 'intensity') return num(v, 1) || 1;
+  if (k === 'tags') return Array.isArray(v) ? [...v].sort() : [];
+  if (k === 'estimated') return v !== false;
+  if (k === 'abv' || k === 'sugarGPer100ml' || k === 'acidPct') return num(v);
+  return String(v ?? '').trim();
+}
+const same = (a, b, k) => JSON.stringify(fieldValue(a, k)) === JSON.stringify(fieldValue(b, k));
+
+/* The values to remember for each seed item: { id: { field: value } }. */
+export function seedBaseFor(items) {
+  const out = {};
+  for (const i of items) {
+    const b = {};
+    for (const k of SEED_FIELDS) if (i[k] !== undefined) b[k] = JSON.parse(JSON.stringify(i[k]));
+    out[i.id] = b;
+  }
+  return out;
+}
+
+/* Corrections the seed can offer. Returns [{ id, name, changes: [{ field, from, to }], item }],
+ * where `item` is her item with the corrections applied. Items with no base (added by her,
+ * or saved before this existed) are skipped: there is no telling what she changed. */
+export function seedUpdates(current, seed, base) {
+  const seedById = new Map(seed.map((i) => [i.id, i]));
+  const out = [];
+  for (const mine of current) {
+    const s = seedById.get(mine.id), b = base && base[mine.id];
+    if (!s || !b || mine.verified) continue;
+    const changes = [];
+    const item = JSON.parse(JSON.stringify(mine));
+    for (const k of SEED_FIELDS) {
+      if (same(s, b, k) || !same(mine, b, k)) continue; // seed unchanged, or she changed it
+      changes.push({ field: k, from: mine[k], to: s[k] });
+      if (s[k] === undefined) delete item[k]; else item[k] = JSON.parse(JSON.stringify(s[k]));
+    }
+    if (changes.length) out.push({ id: mine.id, name: mine.name, changes, item });
+  }
+  return out;
+}
+
+/* Apply seedUpdates(): returns the new inventory and the new base (updated items now match the seed). */
+export function applySeedUpdates(current, updates, seed, base) {
+  const byId = new Map(updates.map((u) => [u.id, u.item]));
+  const seedBase = seedBaseFor(seed.filter((s) => byId.has(s.id)));
+  return {
+    list: current.map((i) => byId.get(i.id) || i),
+    base: Object.assign({}, base, seedBase)
+  };
+}
+
+const FIELD_LABELS = { name: 'name', brand: 'brand', category: 'category', abv: 'ABV', sugarGPer100ml: 'sugar', acidPct: 'acid',
+  flavor: 'flavor', intensity: 'intensity', tags: 'tags', notes: 'notes', estimated: 'estimated' };
+
+/* "Triple sec: ABV 25 → 40, brand" */
+export function describeUpdate(u) {
+  const parts = u.changes.map((c) => {
+    const label = FIELD_LABELS[c.field];
+    if (c.field === 'abv') return `${label} ${num(c.from)}% → ${num(c.to)}%`;
+    if (c.field === 'sugarGPer100ml') return `${label} ${num(c.from)} → ${num(c.to)} g`;
+    if (c.field === 'acidPct') return `${label} ${num(c.from)} → ${num(c.to)}%`;
+    if (c.field === 'brand' && !String(c.from || '').trim()) return `brand: ${c.to}`;
+    return label;
+  });
+  return `${u.name}: ${parts.join(', ')}`;
+}

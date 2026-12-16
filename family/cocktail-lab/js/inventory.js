@@ -2,7 +2,8 @@
 import { h, clear, field, select, toast, downloadJson, pickJsonFile } from './ui.js';
 import { CATEGORIES, FLAVOR_KEYS } from './engine.js';
 import { FLAVOR_LABELS } from './radar.js';
-import { normalizeIngredient, extractIngredients, mergeIngredients, newSeedItems, makeId } from './data.js';
+import { normalizeIngredient, extractIngredients, mergeIngredients, newSeedItems, makeId,
+  seedBaseFor, seedUpdates, applySeedUpdates, describeUpdate } from './data.js';
 
 export function mountInventory(root, app) {
   const filters = { q: '', cat: '', stock: 'all', verify: false };
@@ -85,13 +86,31 @@ export function mountInventory(root, app) {
 
   function renderSeed() {
     clear(seedBox);
-    const fresh = app.state.seed ? newSeedItems(app.state.inventory, app.state.seed.ingredients) : [];
+    if (!app.state.seed) return;
+    const seed = app.state.seed.ingredients;
+    const fresh = newSeedItems(app.state.inventory, seed);
     if (fresh.length) {
       seedBox.append(h('p', { class: 'cl-muted' }, `The library has ${fresh.length} item${fresh.length === 1 ? '' : 's'} you don't have yet (new ones, or ones you deleted).`),
         h('button', { type: 'button', class: 'fam-btn fam-btn--outline', onclick: () => {
+          app.setSeedBase(Object.assign({}, app.state.seedBase, seedBaseFor(fresh)));
           app.setInventory(app.state.inventory.concat(fresh.map((i) => JSON.parse(JSON.stringify(i)))));
           toast(`Added ${fresh.length} item${fresh.length === 1 ? '' : 's'}`);
         } }, `Add ${fresh.length} from library`));
+    }
+    // Corrections to bottles she hasn't edited (fields she changed are kept; verified items are left alone).
+    const updates = seedUpdates(app.state.inventory, seed, app.state.seedBase);
+    if (updates.length) {
+      const n = updates.length, s = n === 1 ? '' : 's';
+      seedBox.append(
+        h('p', { class: 'cl-muted' }, `The library has corrected values for ${n} item${s}. Anything you changed yourself stays as you set it.`),
+        h('details', { class: 'cl-details' }, h('summary', null, 'What changes'),
+          h('ul', { class: 'cl-hint' }, updates.map((u) => h('li', null, describeUpdate(u))))),
+        h('button', { type: 'button', class: 'fam-btn fam-btn--outline', onclick: () => {
+          const r = applySeedUpdates(app.state.inventory, updates, seed, app.state.seedBase);
+          app.setSeedBase(r.base);
+          app.setInventory(r.list);
+          toast(`Updated ${n} item${s}`);
+        } }, `Update ${n} item${s}`));
     }
   }
 
@@ -114,6 +133,7 @@ export function mountInventory(root, app) {
 
   function resetInv() {
     if (!confirm('Replace your whole inventory with the starter library? Your edits, added items and stock settings will be lost. (Export first if you want a copy.)')) return;
+    app.setSeedBase(seedBaseFor(app.state.seed.ingredients));
     app.setInventory(JSON.parse(JSON.stringify(app.state.seed.ingredients)));
     toast('Inventory reset');
   }
