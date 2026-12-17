@@ -41,7 +41,7 @@
 <div id="error" class="error" role="alert" hidden></div>
 <div id="notice" class="notice" role="dialog" aria-labelledby="noticeTitle" hidden>
   <h2 id="noticeTitle">What Light Lab saves</h2>
-  <p>Your current setup is kept in this browser only, so it's still here next time on this computer. Nothing is sent anywhere, and there's no sign-in.</p>
+  <p>Your current setup and lesson progress are kept in this browser. If you're signed in on your studio page, they're also saved online, so they're safe and follow you to your other devices.</p>
   <p>To keep a copy, open <strong>Save / open</strong>: save the picture, a one-page PDF, or a setup file you can open again later.</p>
   <button id="noticeOk" type="button" class="solid">Got it</button>
 </div>
@@ -118,6 +118,18 @@
 </main>
 <p id="status" class="visually-hidden" aria-live="polite"></p>
 
-<script type="module" src="src/main.js"></script>
+<script type="module">
+  // Bring in his latest progress from online saving (if he is signed in on the
+  // studio page), then start the app. Signed out, it just uses this device.
+  try {
+    const { startLocalSync } = await import("../cloud/sync-local.js");
+    await startLocalSync({ app: "light-lab", keys: [
+      "family:brother:lightlab.progress.v1",
+      "family:brother:lightlab.scene",
+      "family:brother:lightlab.noticeSeen.v1",
+    ] });
+  } catch (e) { console.warn("Online saving is unavailable; using this device only.", e); }
+  await import("./src/main.js");
+</script>
 </body>
 </html>

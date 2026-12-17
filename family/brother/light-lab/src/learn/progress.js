@@ -1,4 +1,4 @@
-// Progress and concept mastery (brief 3.3), kept in this browser only (no accounts yet).
+// Progress and concept mastery (brief 3.3), kept in this browser, and synced online when he is signed in (see index.html).
 // Mastery grows with correct reasoning on DIFFERENT scenes, not with points or speed: a
 // concept is "secure" after correct answers on 4 different scenes, and a recent miss shows
 // it as still "building". No timers, no leaderboards.
