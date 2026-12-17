@@ -71,6 +71,9 @@
     .account__msg.is-error { color: #b3261e; }
     @media (prefers-color-scheme: dark) { .account__msg.is-error { color: #f2b8b5; } }
     .account__who { font-weight: 600; color: var(--fam-ink); word-break: break-all; }
+    .account__pw { margin-top: var(--fam-space-4); }
+    .account__pw[hidden] { display: none; }
+    #account-in .account__msg { margin-top: var(--fam-space-3); }
   </style>
 </head>
 <body>
@@ -125,8 +128,25 @@
       <div id="account-in" hidden>
         <p>Signed in as <span class="account__who" id="account-who"></span>. Your work saves online and on this device. (Claymation saves on this device only.)</p>
         <div class="account__row">
-          <button class="fam-btn fam-btn--outline" type="button" id="signout-btn">Sign out</button>
+          <button class="fam-btn fam-btn--outline" type="button" id="pw-toggle" aria-expanded="false" aria-controls="pw-form">Change password</button>
+          <button class="fam-btn fam-btn--quiet" type="button" id="signout-btn">Sign out</button>
         </div>
+        <form id="pw-form" class="account__pw" hidden novalidate>
+          <label>Current password
+            <input type="password" name="current" autocomplete="current-password" required>
+          </label>
+          <label>New password
+            <input type="password" name="next" autocomplete="new-password" minlength="6" required>
+          </label>
+          <label>New password again
+            <input type="password" name="again" autocomplete="new-password" minlength="6" required>
+          </label>
+          <div class="account__row">
+            <button class="fam-btn" type="submit">Save new password</button>
+            <button class="fam-btn fam-btn--quiet" type="button" id="pw-cancel">Cancel</button>
+          </div>
+        </form>
+        <p class="account__msg" id="pw-msg" role="status" aria-live="polite"></p>
       </div>
     </section>
 
@@ -185,6 +205,7 @@
         outEl.hidden = !!user;
         inEl.hidden = !user;
         if (user) document.getElementById('account-who').textContent = user.email || 'your account';
+        else { const f = document.getElementById('pw-form'); f.hidden = true; f.reset(); document.getElementById('pw-msg').textContent = ''; }
       });
 
       form.addEventListener('submit', async (e) => {
@@ -207,6 +228,34 @@
       });
 
       document.getElementById('signout-btn').addEventListener('click', () => cloud.signOutUser());
+
+      // Change password: check the current one, then save the new one.
+      const pwForm = document.getElementById('pw-form');
+      const pwToggle = document.getElementById('pw-toggle');
+      const pwMsg = document.getElementById('pw-msg');
+      const pwSay = (text, isError) => { pwMsg.textContent = text || ''; pwMsg.classList.toggle('is-error', !!isError); };
+      const showPw = (open) => {
+        pwForm.hidden = !open; pwToggle.setAttribute('aria-expanded', String(open));
+        if (open) { pwSay(''); pwForm.current.focus(); } else pwForm.reset();
+      };
+      pwToggle.addEventListener('click', () => showPw(pwForm.hidden));
+      document.getElementById('pw-cancel').addEventListener('click', () => { showPw(false); pwSay(''); });
+      pwForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const { current, next, again } = pwForm;
+        if (!current.value) { pwSay('Type your current password.', true); current.focus(); return; }
+        if (next.value.length < 6) { pwSay('Pick a new password with at least 6 characters.', true); next.focus(); return; }
+        if (next.value !== again.value) { pwSay('The two new passwords don’t match.', true); again.focus(); return; }
+        const btn = pwForm.querySelector('[type=submit]');
+        btn.disabled = true; pwSay('Saving…');
+        try {
+          await cloud.changePassword(current.value, next.value);
+          showPw(false); pwSay('Password changed. Use the new one next time you sign in.');
+        } catch (err) {
+          const code = (err && err.code) || '';
+          pwSay(/invalid-credential|wrong-password/.test(code) ? 'Your current password isn’t right.' : cloud.friendlyError(err), true);
+        } finally { btn.disabled = false; }
+      });
     }
   </script>
 </body>

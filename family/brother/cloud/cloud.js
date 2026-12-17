@@ -14,6 +14,7 @@ import { initializeApp } from '../vendor/firebase/firebase-app.js';
 import {
   initializeAuth, indexedDBLocalPersistence, onAuthStateChanged,
   signInWithEmailAndPassword, sendPasswordResetEmail, signOut,
+  updatePassword, reauthenticateWithCredential, EmailAuthProvider,
 } from '../vendor/firebase/firebase-auth.js';
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
@@ -55,6 +56,14 @@ export function resetPassword(email) {
   if (!auth) return Promise.reject(new Error('not-configured'));
   return sendPasswordResetEmail(auth, String(email).trim());
 }
+// Firebase only lets a password change through right after a sign-in, so the
+// current password is checked again first.
+export async function changePassword(currentPassword, newPassword) {
+  const user = currentUser();
+  if (!user) throw new Error('signed-out');
+  await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, currentPassword));
+  await updatePassword(user, newPassword);
+}
 
 // Plain-language messages for the errors he might actually see.
 export function friendlyError(e) {
@@ -64,6 +73,9 @@ export function friendlyError(e) {
   if (/invalid-credential|wrong-password|user-not-found|invalid-login/.test(code)) return 'That email and password don’t match. Check them and try again.';
   if (/invalid-email|missing-email/.test(code)) return 'That doesn’t look like an email address.';
   if (/missing-password/.test(code)) return 'Type your password.';
+  if (/weak-password|password-does-not-meet/.test(code)) return 'Pick a longer password: at least 6 characters.';
+  if (/requires-recent-login/.test(code)) return 'For safety, sign out and back in, then try again.';
+  if (code === 'signed-out') return 'You’re signed out. Sign in and try again.';
   if (/too-many-requests/.test(code)) return 'Too many tries. Wait a few minutes, or reset your password.';
   if (/network-request-failed/.test(code)) return 'Can’t reach the internet. Check your connection and try again.';
   if (/user-disabled/.test(code)) return 'This account has been switched off.';
