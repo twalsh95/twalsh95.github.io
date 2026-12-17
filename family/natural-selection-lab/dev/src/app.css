@@ -270,3 +270,4 @@ td.num { text-align: right; }
 .icons--animals svg { max-width: 44rem; }
 .icons--scene svg { max-width: 48rem; border-radius: 8px; border: 1px solid var(--line); }
 .poplegend .seg { margin-bottom: .5rem; }
+.bodyprev svg { width: 100%; max-width: 22rem; display: block; }

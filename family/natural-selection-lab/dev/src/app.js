@@ -584,7 +584,8 @@
       h('section', { class: 'card', 'aria-labelledby': 'b1' }, h('h2', { id: 'b1' }, '1. Your organism'),
         h('div', { class: 'row' }, text('b-name', 'Name (one of them)', D.name, function (x) { D.name = x; }, { placeholder: 'e.g. glimmerbug' }),
           text('b-plural', 'Name for more than one (optional)', D.plural, function (x) { D.plural = x; }, { placeholder: 'e.g. glimmerbugs' })),
-        h('p', { class: 'small' }, 'Use made-up names, not real people\'s names. Nothing you type here leaves this browser tab.')),
+        h('p', { class: 'small' }, 'Use made-up names, not real people\'s names. Nothing you type here leaves this browser tab.'),
+        bodyPicker(D, redo)),
 
       h('section', { 'aria-labelledby': 'b2' }, h('h2', { id: 'b2' }, '2. Its traits (' + L.traitsMin + ' to ' + L.traitsMax + ')'),
         h('p', null, 'Every ' + (D.name || 'organism') + ' has two alleles for each trait, one from each parent. Its alleles (its genotype) decide which variant it shows (its phenotype). For each trait, choose how that works:'),
@@ -932,6 +933,21 @@
     });
     iconsEl.className = animals ? 'icons icons--animals' : 'icons';
     iconsEl.innerHTML = '<svg viewBox="0 0 ' + (cols * cw) + ' ' + (rows * ch) + '" role="img" aria-label="' + esc(label) + '">' + svg + '</svg>';
+  }
+  /* Builder: body type choice, with drawings of three of the student's animals (first, middle and last variants). */
+  function bodyPicker(D, redo) {
+    if (!D.body) D.body = 'mammal';
+    var fake = { custom: true, body: D.body, traits: D.traits.map(function (t) { var lib = CU.libById(t.lib); return { lib: lib.id, variants: lib.variants }; }) };
+    var looks = [0, 1, 2].map(function (k) { return { g: fake.traits.map(function (t) { var n = t.variants.length; return k === 0 ? 0 : k === 1 ? Math.floor((n - 1) / 2) : n - 1; }) }; });
+    var pic = '<svg viewBox="0 0 156 48" role="img" aria-label="Three of your ' + esc(D.plural || D.name || 'organisms') + ': one with the first variant of every trait, one with the middle variants, one with the last">' +
+      looks.map(function (ind, i) { return '<rect x="' + (i * 52 + 1) + '" y="1" width="50" height="46" rx="6" fill="#cbc4b5"/>' + ART.draw(fake, ind, i * 52 + 26, 26, 1); }).join('') + '</svg>';
+    return h('fieldset', { class: 'inh', style: 'margin-top:.75rem' }, h('legend', null, 'Body type'),
+      h('div', { class: 'radios' }, ART.BODIES.map(function (b) {
+        return h('label', { class: 'radio' }, h('input', { type: 'radio', name: 'b-body', id: 'body-' + b.id, value: b.id, checked: D.body === b.id,
+          onchange: function () { D.body = b.id; redo('body-' + b.id); } }), b.name);
+      })),
+      h('p', { class: 'small' }, D.traits.length ? 'How some of yours could look (first, middle and last variants). Traits you can\'t see, like hearing or kidneys, don\'t change the drawing.' : 'Add traits below to see how your organism could look.'),
+      D.traits.length ? h('div', { class: 'bodyprev', html: pic }) : null);
   }
   function viewSim() {
     var s = sc();

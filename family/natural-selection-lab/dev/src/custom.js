@@ -408,7 +408,7 @@
     for (var k in common) sc[k] = common[k];
     var guide = hab.guide.concat(used.map(function (c) { return EVENTS[c].guide; }));
     Object.assign(sc, {
-      id: id || 'custom', custom: true, spec: spec,
+      id: id || 'custom', custom: true, spec: spec, body: spec.body || 'mammal',
       title: orgs.charAt(0).toUpperCase() + orgs.slice(1) + ' of the ' + hab.name,
       subtitle: 'Your own scenario · ' + hab.name + ' · ' + LABELS.intensity[spec.intensity] + ', ' + LABELS.frequency[spec.frequency].toLowerCase() + ' events',
       organism: org, organisms: orgs, place: 'the ' + hab.name.toLowerCase(),
@@ -425,10 +425,10 @@
   /* A ready-made example for "Fill in an example": one trait of each inheritance pattern. */
   function example() {
     var t = ['shell', 'size5', 'scales', 'webbed', 'hearing', 'eyecolor', 'markings'].map(pick);   // real-life patterns: blending, codominance, dominant/recessive
-    return { name: 'glimmerbug', plural: 'glimmerbugs', habitat: 'marsh', length: 'standard', frequency: 'normal', intensity: 'moderate', traits: t };
+    return { name: 'glimmerbug', plural: 'glimmerbugs', body: 'reptile', habitat: 'marsh', length: 'standard', frequency: 'normal', intensity: 'moderate', traits: t };
   }
   function blank() {
-    return { name: '', plural: '', habitat: '', length: 'standard', frequency: 'normal', intensity: 'moderate', traits: [] };
+    return { name: '', plural: '', body: 'mammal', habitat: '', length: 'standard', frequency: 'normal', intensity: 'moderate', traits: [] };
   }
 
   var api = { LIMITS: LIMITS, CATS: CATS, LIBRARY: LIBRARY, EVENTS: EVENTS, HABITATS: HABITATS, SETTINGS: SETTINGS, LABELS: LABELS,
