@@ -601,6 +601,211 @@
   @media (hover: none){
     .project-card-actions,.item-card-footer,.beat-card-actions,.char-card-footer,.scene-item-actions{opacity:1 !important;}
   }
+  /* ── New Story: screenplay or manuscript ── */
+  .story-kind-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;}
+  .story-kind-card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:16px;min-height:44px;background:var(--bg3);border:2px solid var(--border);border-radius:var(--radius);color:var(--fg);cursor:pointer;font:inherit;}
+  .story-kind-card.selected{border-color:var(--primary);background:var(--active-bg);}
+  .story-kind-icon{font-size:22px;line-height:1;}
+  .story-kind-label{font-family:'Belleza',serif;font-size:19px;}
+  .story-kind-blurb{font-size:12px;color:var(--fg3);line-height:1.4;}
+  .story-form-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;}
+  .story-form-btn.active{border-color:var(--primary);background:var(--active-bg);color:var(--primary);}
+  .ms-chapter-jump{width:auto;flex:0 0 auto;max-width:190px;padding:6px 10px;font-size:13px;}
+
+  /* ── Look picker ── */
+  .look-list{display:flex;flex-direction:column;gap:8px;margin-bottom:18px;}
+  .look-option{display:flex;align-items:center;gap:14px;width:100%;min-height:60px;padding:8px 12px;text-align:left;background:var(--bg3);border:2px solid var(--border);border-radius:var(--radius);color:var(--fg);cursor:pointer;font:inherit;}
+  .look-option.selected{border-color:var(--primary);background:var(--active-bg);}
+  .look-option-text{display:flex;flex-direction:column;gap:2px;}
+  .look-option-label{font-weight:600;font-size:15px;}
+  .look-option-note{font-size:12px;color:var(--fg3);}
+  .look-swatch{width:64px;height:44px;flex:0 0 64px;position:relative;overflow:hidden;border:1px solid rgba(0,0,0,0.35);border-radius:4px;}
+  .look-swatch::after{content:'';position:absolute;}
+  .look-swatch[data-swatch="modern"]{background:linear-gradient(135deg,#181f1a 50%,#f2f3f1 50%);}
+  .look-swatch[data-swatch="modern"]::after{width:14px;height:14px;border-radius:50%;background:#52b788;left:25px;top:15px;}
+  .look-swatch[data-swatch="typewriter"]{background:#f3ecdd;}
+  .look-swatch[data-swatch="typewriter"]::after{content:'Aa';inset:0;display:flex;align-items:center;justify-content:center;font-family:'Courier Prime','Courier New',monospace;font-size:20px;color:#2a2520;border-bottom:4px solid #8b1e1e;}
+  .look-swatch[data-swatch="win98"]{background:#008080;border-radius:0;}
+  .look-swatch[data-swatch="win98"]::after{inset:7px 9px 5px 9px;background:linear-gradient(90deg,#000080,#1084d0) top/100% 8px no-repeat,#c0c0c0;box-shadow:inset -1px -1px #0a0a0a,inset 1px 1px #fff;}
+  .look-swatch[data-swatch="xp"]{background:linear-gradient(180deg,#5a8fd8,#3b77d8 58%,#56a443 60%,#3f8a2f);}
+  .look-swatch[data-swatch="xp"]::after{inset:7px 9px 5px 9px;background:linear-gradient(180deg,#3a93ff,#0055e5) top/100% 9px no-repeat,#ece9d8;border:1px solid #0831d9;border-radius:4px 4px 0 0;}
+  .look-swatch[data-swatch="platinum"]{background:#7a7aa8;border-radius:0;}
+  .look-swatch[data-swatch="platinum"]::after{inset:7px 9px 5px 9px;background:repeating-linear-gradient(180deg,#eee 0 1px,#aaa 1px 2px) 0 1px/100% 8px no-repeat,#ddd;border:1px solid #000;}
+
+  @media (max-width: 760px){
+    /* The manuscript toolbar is one row you can swipe, so the page keeps the screen. */
+    .editor-topbar.ms-toolbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;}
+    .editor-topbar.ms-toolbar::-webkit-scrollbar{display:none;}
+    .editor-topbar.ms-toolbar > *{flex-shrink:0;}
+    .ms-toolbar .editor-title-input{flex:0 0 150px;min-width:150px;}
+  }
+
+  /* ══════════════════════════════════════════════
+     RETRO LOOKS
+     Each sets its own palette, so light/dark only applies to Modern.
+     Writing areas stay plain paper in every look.
+     ══════════════════════════════════════════════ */
+  html[data-look]:not([data-look="modern"]) .theme-toggle{display:none;}
+  html[data-look]:not([data-look="modern"]) .editor-content,
+  html[data-look]:not([data-look="modern"]) .screenplay-content{color:#111;}
+
+  /* ── Typewriter ── */
+  html[data-look="typewriter"]{
+    --bg:#e9e1cf; --bg2:#f3ecdd; --bg3:#faf6ec; --border:#cbbd9f; --border2:#a8987a;
+    --primary:#8b1e1e; --primary-d:#6d1414; --primary-h:#a83232; --accent:#2b4a6b; --accent2:#3c6e6a;
+    --fg:#2a2520; --fg2:#4a4238; --fg3:#6f6352;
+    --red:#8b1e1e; --green:#3f6b2f; --gold:#8a6a1c; --teal:#3c6e6a; --rose:#8a3a5a;
+    --card-bg:#fbf8f0; --shadow:0 1px 2px rgba(60,40,10,0.18),0 6px 18px rgba(60,40,10,0.08); --radius:2px; --radius-sm:2px;
+    --topbar-bg:rgba(233,225,207,0.96); --active-bg:rgba(139,30,30,0.09);
+    --tag-bg:rgba(139,30,30,0.07); --tag-color:#8b1e1e; --tag-border:rgba(139,30,30,0.25);
+    --toolbar-active-bg:rgba(139,30,30,0.12); --input-focus-shadow:rgba(139,30,30,0.18); --btn-primary-shadow:rgba(139,30,30,0.25);
+    --sp-char-color:#2a2520;
+  }
+  html[data-look="typewriter"] body,html[data-look="typewriter"] body *{font-family:'Courier Prime','Courier New',Courier,monospace !important;}
+  html[data-look="typewriter"] :is(h1,h2,h3,.page-title,.topbar-logo,.modal-title,.drawer-title,.home-hero h1,.story-kind-label){text-transform:uppercase;letter-spacing:0.08em;font-weight:700;}
+  html[data-look="typewriter"] .home-hero h1{font-size:34px;}
+  html[data-look="typewriter"] #topbar{backdrop-filter:none;border-bottom:2px solid var(--fg);}
+  html[data-look="typewriter"] .btn-primary{background:var(--fg);color:#fbf8f0;border:1px solid var(--fg);}
+  html[data-look="typewriter"] .btn-primary:hover{background:var(--primary);border-color:var(--primary);}
+  html[data-look="typewriter"] .btn-ghost{border:1px solid var(--border2);}
+  html[data-look="typewriter"] :is(.editor-body,.screenplay-body,.v2-editor-host){background:var(--bg);}
+  html[data-look="typewriter"] :is(.editor-content,.screenplay-page){background:#fdfaf2;box-shadow:var(--shadow);border:1px solid var(--border);padding:48px 56px;text-shadow:0 0 0.6px rgba(42,37,32,0.55);caret-color:var(--primary);}
+  html[data-look="typewriter"] .nav-item.active{background:var(--active-bg);color:var(--primary);text-decoration:underline;text-underline-offset:4px;}
+
+  /* ── '98 ── */
+  html[data-look="win98"]{
+    --bg:#c0c0c0; --bg2:#c0c0c0; --bg3:#ffffff; --border:#808080; --border2:#404040;
+    --primary:#000080; --primary-d:#000060; --primary-h:#1084d0; --accent:#000080; --accent2:#008080;
+    --fg:#000000; --fg2:#1a1a1a; --fg3:#404040;
+    --red:#a00000; --green:#006000; --gold:#806000; --teal:#006b6b; --rose:#800060;
+    --card-bg:#c0c0c0; --shadow:none; --radius:0px; --radius-sm:0px;
+    --topbar-bg:linear-gradient(90deg,#000080,#1084d0); --active-bg:#000080;
+    --tag-bg:#ffffff; --tag-color:#000000; --tag-border:#808080;
+    --toolbar-active-bg:#a8a8a8; --input-focus-shadow:transparent; --btn-primary-shadow:none;
+    --sp-char-color:#000080;
+    --bev-up:inset -1px -1px #0a0a0a,inset 1px 1px #ffffff,inset -2px -2px #808080,inset 2px 2px #dfdfdf;
+    --bev-down:inset -1px -1px #ffffff,inset 1px 1px #0a0a0a,inset -2px -2px #dfdfdf,inset 2px 2px #808080;
+    background:#008080;
+  }
+  html[data-look="win98"] body,html[data-look="win98"] body *{font-family:Tahoma,'MS Sans Serif','Segoe UI',Arial,sans-serif !important;}
+  html[data-look="win98"] body{background:#008080;font-size:13px;}
+  html[data-look="win98"] #topbar{background:linear-gradient(90deg,#000080,#1084d0);backdrop-filter:none;border-bottom:0;}
+  html[data-look="win98"] :is(.topbar-logo,.home-link,#topbar .toggle-label){color:#fff !important;font-weight:700;}
+  html[data-look="win98"] #main{padding:6px;gap:6px;background:#008080;}
+  html[data-look="win98"] :is(#sidebar,#content){background:#c0c0c0;box-shadow:var(--bev-up);border:0;}
+  html[data-look="win98"] #content{padding:3px;}
+  html[data-look="win98"] :is(.project-card,.item-card,.char-card,.beat-card,.doc-item,.scene-item,.world-section,.wb-template-card,.outline-item,.stat-card,.tool-hint,.backup-nudge,.toast,.modal,.drawer,.story-kind-card,.look-option,.pin-dock,.link-popover){background:#c0c0c0 !important;border:0 !important;border-radius:0 !important;box-shadow:var(--bev-up) !important;}
+  html[data-look="win98"] :is(.story-kind-card,.look-option).selected{box-shadow:var(--bev-down) !important;background:#d4d0c8 !important;outline:1px dotted #000;outline-offset:-6px;}
+  html[data-look="win98"] :is(.btn,.toolbar-btn,.type-btn,.mode-btn,.pin-dock-toggle,.toolbar-compact-toggle,.tool-hint-close){background:#c0c0c0;color:#000;border:0;border-radius:0;box-shadow:var(--bev-up);}
+  html[data-look="win98"] :is(.btn,.toolbar-btn,.type-btn,.mode-btn):active,html[data-look="win98"] :is(.toolbar-btn,.type-btn,.mode-btn,.story-form-btn).active{box-shadow:var(--bev-down);background:#d4d0c8;}
+  html[data-look="win98"] .btn-primary{outline:1px solid #000;outline-offset:-1px;font-weight:700;}
+  html[data-look="win98"] .btn-danger{color:#a00000;}
+  html[data-look="win98"] :is(.input,.textarea,.select,select,textarea,.editor-title-input,input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])){background:#fff;color:#000;border:0;border-radius:0;box-shadow:var(--bev-down);}
+  html[data-look="win98"] :is(.page-header,.modal-title){background:linear-gradient(90deg,#000080,#1084d0);color:#fff;padding:6px 10px;}
+  html[data-look="win98"] :is(.page-header,.modal-title) *{color:#fff;}
+  html[data-look="win98"] .page-header .btn,html[data-look="win98"] .page-header .btn *{color:#000;}
+  html[data-look="win98"] .modal-title{font-size:15px;font-weight:700;}
+  html[data-look="win98"] .page-title{font-size:18px;font-weight:700;}
+  html[data-look="win98"] .home-hero h1{color:#000080;font-weight:700;font-size:38px;}
+  html[data-look="win98"] .nav-item{color:#000;border-radius:0;}
+  html[data-look="win98"] .nav-item.active{background:#000080;color:#fff;}
+  html[data-look="win98"] :is(.editor-body,.screenplay-body,.v2-editor-host){background:#fff;box-shadow:var(--bev-down);}
+  html[data-look="win98"] .screenplay-page{background:#fff;border:0;box-shadow:none;}
+  html[data-look="win98"] .editor-content,html[data-look="win98"] .editor-content *{font-family:'Times New Roman',Times,serif !important;}
+  html[data-look="win98"] ::-webkit-scrollbar{width:16px;height:16px;background:#dfdfdf;}
+  html[data-look="win98"] ::-webkit-scrollbar-thumb{background:#c0c0c0;box-shadow:var(--bev-up);}
+
+  /* ── XP ── */
+  html[data-look="xp"]{
+    --bg:#ece9d8; --bg2:#ece9d8; --bg3:#ffffff; --border:#aca899; --border2:#7f9db9;
+    --primary:#245edb; --primary-d:#1941a5; --primary-h:#3c7bf0; --accent:#245edb; --accent2:#3c9a3c;
+    --fg:#000000; --fg2:#222222; --fg3:#4d4d4d;
+    --red:#b02020; --green:#2c7d2c; --gold:#8a6a00; --teal:#1f7a7a; --rose:#9a2c6c;
+    --card-bg:#ffffff; --shadow:1px 2px 4px rgba(0,0,0,0.25); --radius:4px; --radius-sm:3px;
+    --topbar-bg:#245edb; --active-bg:#316ac5;
+    --tag-bg:#eef3fd; --tag-color:#1941a5; --tag-border:#7f9db9;
+    --toolbar-active-bg:#c1d2ee; --input-focus-shadow:rgba(36,94,219,0.25); --btn-primary-shadow:none;
+    --sp-char-color:#1941a5;
+    --xp-title:linear-gradient(180deg,#0997ff 0%,#0053ee 8%,#0050ee 40%,#0066ff 88%,#005bff 95%,#003dd7 100%);
+    background:linear-gradient(180deg,#5a8fd8 0%,#3b77d8 55%,#56a443 58%,#3f8a2f 100%) fixed;
+  }
+  html[data-look="xp"] body,html[data-look="xp"] body *{font-family:Tahoma,'Segoe UI',Verdana,sans-serif !important;}
+  html[data-look="xp"] body{background:linear-gradient(180deg,#5a8fd8 0%,#3b77d8 55%,#56a443 58%,#3f8a2f 100%) fixed;font-size:13px;}
+  html[data-look="xp"] :is(.topbar-logo,.page-title,.modal-title,.home-hero h1,.story-kind-label){font-family:'Trebuchet MS',Tahoma,sans-serif !important;font-weight:700;}
+  html[data-look="xp"] #topbar{background:var(--xp-title);backdrop-filter:none;border-bottom:1px solid #003dd7;}
+  html[data-look="xp"] :is(.topbar-logo,.home-link,#topbar .toggle-label){color:#fff !important;text-shadow:1px 1px #0a1e6a;}
+  html[data-look="xp"] #main{padding:8px;gap:8px;background:transparent;}
+  html[data-look="xp"] #sidebar{background:linear-gradient(180deg,#7ba2e7,#6375d6);border:0;border-radius:6px;}
+  html[data-look="xp"] .nav-item{color:#fff;font-weight:700;}
+  html[data-look="xp"] .nav-item:hover{color:#c6d6ff;background:transparent;}
+  html[data-look="xp"] .nav-item.active{background:#fff;color:#215dc6;}
+  html[data-look="xp"] #content{background:#ece9d8;border:3px solid #0831d9;border-radius:8px 8px 0 0;}
+  html[data-look="xp"] :is(.project-card,.item-card,.char-card,.beat-card,.doc-item,.scene-item,.world-section,.wb-template-card,.outline-item,.stat-card,.tool-hint,.backup-nudge,.story-kind-card,.look-option,.link-popover){background:#fff !important;border:1px solid #aca899 !important;border-radius:4px !important;box-shadow:1px 1px 0 rgba(0,0,0,0.06) !important;}
+  html[data-look="xp"] :is(.story-kind-card,.look-option).selected{border-color:#316ac5 !important;background:#e3ecfb !important;}
+  html[data-look="xp"] :is(.modal,.drawer,.toast){background:#ece9d8 !important;border:3px solid #0831d9 !important;border-radius:8px 8px 0 0 !important;}
+  html[data-look="xp"] :is(.btn,.toolbar-btn,.type-btn,.mode-btn,.pin-dock-toggle,.toolbar-compact-toggle){background:linear-gradient(180deg,#fff,#ece9d8 86%,#d6d0c5);color:#000;border:1px solid #003c74;border-radius:3px;box-shadow:none;}
+  html[data-look="xp"] :is(.btn,.toolbar-btn,.type-btn,.mode-btn):hover{box-shadow:inset 0 0 0 2px #f8b636;}
+  html[data-look="xp"] :is(.toolbar-btn,.type-btn,.mode-btn,.story-form-btn).active{background:linear-gradient(180deg,#e3e3db,#cdcac3);}
+  html[data-look="xp"] .btn-primary{background:linear-gradient(180deg,#68b968,#3c9a3c 45%,#2f842f);border:1px solid #1d5f1d;color:#fff;font-weight:700;font-style:italic;border-radius:10px;text-shadow:1px 1px #1d5f1d;}
+  html[data-look="xp"] .btn-danger{color:#b02020;}
+  html[data-look="xp"] :is(.input,.textarea,.select,select,textarea,.editor-title-input,input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])){background:#fff;color:#000;border:1px solid #7f9db9;border-radius:0;}
+  html[data-look="xp"] :is(.page-header,.modal-title){background:var(--xp-title);color:#fff;padding:6px 10px;border-radius:6px 6px 0 0;}
+  html[data-look="xp"] :is(.page-header,.modal-title) *{color:#fff;}
+  html[data-look="xp"] .page-header .btn-ghost,html[data-look="xp"] .page-header .btn-ghost *{color:#000;}
+  html[data-look="xp"] .page-title{font-size:19px;text-shadow:1px 1px #0a1e6a;}
+  html[data-look="xp"] .modal-title{font-size:15px;}
+  html[data-look="xp"] .home-hero h1{color:#245edb;}
+  html[data-look="xp"] :is(.editor-body,.screenplay-body,.v2-editor-host){background:#fff;}
+  html[data-look="xp"] .screenplay-page{background:#fff;}
+  html[data-look="xp"] .editor-content,html[data-look="xp"] .editor-content *{font-family:'Times New Roman',Times,serif !important;}
+
+  /* ── Classic Mac (Platinum) ── */
+  html[data-look="platinum"]{
+    --bg:#dddddd; --bg2:#dddddd; --bg3:#ffffff; --border:#999999; --border2:#555555;
+    --primary:#000000; --primary-d:#000000; --primary-h:#333366; --accent:#333399; --accent2:#336666;
+    --fg:#000000; --fg2:#1a1a1a; --fg3:#444444;
+    --red:#a00000; --green:#006000; --gold:#806000; --teal:#336666; --rose:#803060;
+    --card-bg:#eeeeee; --shadow:1px 1px 0 #000; --radius:4px; --radius-sm:4px;
+    --topbar-bg:#eeeeee; --active-bg:#ccccff;
+    --tag-bg:#ffffff; --tag-color:#000000; --tag-border:#777777;
+    --toolbar-active-bg:#bbbbbb; --input-focus-shadow:#ccccff; --btn-primary-shadow:none;
+    --sp-char-color:#000000;
+    --plat-stripes:repeating-linear-gradient(180deg,#f2f2f2 0 1px,#a8a8a8 1px 2px);
+    background:#7a7aa8;
+  }
+  html[data-look="platinum"] body,html[data-look="platinum"] body *{font-family:Charcoal,Chicago,'Lucida Grande',Geneva,Verdana,sans-serif !important;}
+  html[data-look="platinum"] body{background:#7a7aa8;font-size:13px;}
+  html[data-look="platinum"] :is(.topbar-logo,.page-title,.modal-title,.nav-item,.btn,.story-kind-label,.look-option-label){font-weight:700;}
+  html[data-look="platinum"] #topbar{background:#eeeeee;backdrop-filter:none;border-bottom:1px solid #000;}
+  html[data-look="platinum"] :is(.topbar-logo,.home-link){color:#000 !important;}
+  html[data-look="platinum"] #main{padding:8px;gap:8px;background:transparent;}
+  html[data-look="platinum"] :is(#sidebar,#content){background:#dddddd;border:1px solid #000;box-shadow:inset 1px 1px #fff,inset -1px -1px #999,1px 1px 0 #000;}
+  html[data-look="platinum"] .nav-item{color:#000;}
+  html[data-look="platinum"] .nav-item.active{background:#ccccff;color:#000;}
+  html[data-look="platinum"] :is(.project-card,.item-card,.char-card,.beat-card,.doc-item,.scene-item,.world-section,.wb-template-card,.outline-item,.stat-card,.tool-hint,.backup-nudge,.toast,.modal,.drawer,.story-kind-card,.look-option,.pin-dock,.link-popover){background:#eeeeee !important;border:1px solid #000 !important;border-radius:0 !important;box-shadow:inset 1px 1px #fff,inset -1px -1px #aaa,1px 1px 0 #000 !important;}
+  html[data-look="platinum"] :is(.story-kind-card,.look-option).selected{background:#ccccff !important;}
+  html[data-look="platinum"] :is(.btn,.toolbar-btn,.type-btn,.mode-btn,.pin-dock-toggle,.toolbar-compact-toggle){background:linear-gradient(180deg,#f4f4f4,#d4d4d4);color:#000;border:1px solid #000;border-radius:5px;box-shadow:inset 1px 1px #fff,inset -1px -1px #999;}
+  html[data-look="platinum"] :is(.btn,.toolbar-btn,.type-btn,.mode-btn):active,html[data-look="platinum"] :is(.toolbar-btn,.type-btn,.mode-btn,.story-form-btn).active{background:linear-gradient(180deg,#888,#aaa);color:#fff;}
+  html[data-look="platinum"] .btn-primary{box-shadow:inset 1px 1px #fff,inset -1px -1px #999,0 0 0 2px #dddddd,0 0 0 4px #333;margin:4px;}
+  html[data-look="platinum"] .btn-danger{color:#a00000;}
+  html[data-look="platinum"] :is(.input,.textarea,.select,select,textarea,.editor-title-input,input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])){background:#fff;color:#000;border:1px solid #000;border-radius:0;box-shadow:inset 1px 1px #999;}
+  html[data-look="platinum"] .page-header{border-bottom:1px solid #000;padding-bottom:8px;}
+  html[data-look="platinum"] .page-header > :first-child{flex:1 1 100%;}
+  html[data-look="platinum"] :is(.page-title,.modal-title){display:flex;align-items:center;gap:10px;font-size:16px;}
+  html[data-look="platinum"] :is(.page-title,.modal-title)::before,html[data-look="platinum"] :is(.page-title,.modal-title)::after{content:"";flex:1 1 24px;min-width:12px;height:11px;background:var(--plat-stripes);}
+  html[data-look="platinum"] .modal-title{margin-bottom:16px;}
+  html[data-look="platinum"] .home-hero h1{color:#000;}
+  html[data-look="platinum"] :is(.editor-body,.screenplay-body,.v2-editor-host){background:#fff;}
+  html[data-look="platinum"] .screenplay-page{background:#fff;border:1px solid #000;}
+  html[data-look="platinum"] .editor-content,html[data-look="platinum"] .editor-content *{font-family:'Times New Roman',Times,serif !important;}
+
+  /* Scripts keep their typewriter font in every look. */
+  html[data-look]:not([data-look="modern"]) :is(.screenplay-content,.screenplay-content *,.screenplay-page,.screenplay-page *,.v2-editor-host .sp-line,.v2-editor-host [class*="sp-"]){font-family:'Courier Prime','Courier New',Courier,monospace !important;}
+
+  @media (max-width: 760px){
+    html[data-look="win98"] #main,html[data-look="xp"] #main,html[data-look="platinum"] #main{padding:4px;gap:4px;}
+    html[data-look="typewriter"] :is(.editor-content,.screenplay-page){padding:20px 16px;}
+  }
 </style>
 </head>
 <body>
@@ -780,6 +985,49 @@ async function loadUserTheme() {
 // Until he picks one, follow the device's light or dark setting.
 function deviceTheme() {
   return window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+}
+
+// ── Looks: Modern (light/dark) plus four retro styles. Saved on this device. ──
+const LOOKS = [
+  { key:'modern',     label:'Modern',      note:'The standard studio, in light or dark.' },
+  { key:'typewriter', label:'Typewriter',  note:'Cream paper, typed letters, a red ribbon.' },
+  { key:'win98',      label:'’98',         note:'Grey bevelled windows on a teal desktop.' },
+  { key:'xp',         label:'XP',          note:'Blue title bars, rounded windows, a green go button.' },
+  { key:'platinum',   label:'Classic Mac', note:'Platinum grey with striped title bars.' },
+];
+let currentLook = 'modern';
+function applyLook(key){
+  currentLook = LOOKS.some(l => l.key === key) ? key : 'modern';
+  document.documentElement.setAttribute('data-look', currentLook);
+}
+applyLook(prefStore.get('look'));
+
+function lookButton(){
+  const b = el('button',{class:'btn btn-ghost btn-sm',onclick:()=>openLookPicker(),title:'Change how the studio looks'});
+  b.textContent = '🎨 Look';
+  return b;
+}
+
+function openLookPicker(){
+  const start = currentLook;
+  const overlay=el('div',{class:'modal-overlay',onclick:e=>{if(e.target===overlay){applyLook(start);overlay.remove();}}});
+  const modal=el('div',{class:'modal',style:'max-width:460px;'});
+  const title=el('div',{class:'modal-title'});title.textContent='Look';
+  const list=el('div',{class:'look-list',role:'radiogroup','aria-label':'Look'});
+  const opts={};
+  LOOKS.forEach(l=>{
+    const o=el('button',{type:'button',class:'look-option',role:'radio'});
+    o.innerHTML='<span class="look-swatch" data-swatch="'+l.key+'"></span><span class="look-option-text"><span class="look-option-label">'+l.label+'</span><span class="look-option-note">'+l.note+'</span></span>';
+    o.onclick=()=>{ applyLook(l.key); sync(); };
+    opts[l.key]=o; list.appendChild(o);
+  });
+  function sync(){ Object.entries(opts).forEach(([k,o])=>{ o.classList.toggle('selected',k===currentLook); o.setAttribute('aria-checked',k===currentLook?'true':'false'); }); }
+  const footer=el('div',{class:'modal-footer'});
+  const cancel=el('button',{class:'btn btn-ghost',onclick:()=>{applyLook(start);overlay.remove();}});cancel.textContent='Cancel';
+  const done=el('button',{class:'btn btn-primary',onclick:()=>{prefStore.set('look',currentLook);overlay.remove();}});done.textContent='Use this look';
+  footer.append(cancel,done);
+  modal.append(title,list,footer); overlay.appendChild(modal); document.body.appendChild(overlay);
+  sync();
 }
 
 function themeToggleEl() {
@@ -1070,7 +1318,7 @@ function _buildHash(page, projectId, sub, subId){
 // by the project page itself.
 function openRequestedPage(hash){
   const parts = String(hash || '').replace(/^#/, '').split('/').filter(Boolean).map(decodeURIComponent);
-  if(parts[0] === 'project' && parts[1]){ navigate('dashboard', parts[1], parts[2] || 'overview', parts[3] || null); return; }
+  if(parts[0] === 'project' && parts[1]){ navigate('dashboard', parts[1], parts[2] || 'writing', parts[3] || null); return; }
   navigate('home');
 }
 
@@ -1121,10 +1369,10 @@ async function render(){
   } else if(page==='dashboard'){
     sidebar.style.display='flex';
     sidebar.style.flexDirection='column';
-    await renderSidebar(sidebar, projectId, sub||'overview');
+    await renderSidebar(sidebar, projectId, sub||'writing');
     renderBreadcrumb(bc, projectId, sub);
     renderDashboardButtons(tr);
-    const s = sub||'overview';
+    const s = sub||'writing';
     if(s==='overview')        await renderOverview(content, projectId);
     else if(s==='characters') await renderCharacters(content, projectId);
     else if(s==='locations')  await renderLocations(content, projectId);
@@ -1149,12 +1397,14 @@ function backupButton(){
 
 function renderHomeButtons(tr){
   tr.insertBefore(themeToggleEl(),tr.firstChild);
+  tr.insertBefore(lookButton(),tr.firstChild);
   tr.insertBefore(backupButton(),tr.firstChild);
 }
 
 function renderDashboardButtons(tr){
   const home = el('button',{class:'btn btn-ghost btn-sm',onclick:()=>navigate('home')},'All Projects');
   tr.insertBefore(themeToggleEl(),tr.firstChild);
+  tr.insertBefore(lookButton(),tr.firstChild);
   tr.insertBefore(home,tr.firstChild);
 }
 
@@ -1353,7 +1603,7 @@ async function seedProjectTemplate(projectId, templateKey){
   }
 
   // Writing desk document seeding
-  const docLabel = {feature:'Feature Screenplay',tvspec:'Spec Script',shortfilm:'Short Film',narrative:'Draft'}[templateKey];
+  const docLabel = {feature:'Feature Screenplay',tvspec:'Spec Script',shortfilm:'Short Film',pilot:'Pilot',narrative:'Manuscript'}[templateKey];
   if(docLabel){
     // Same shape as createDoc(): the rest of the app reads `type`, not `formatType`.
     const docType = templateKey==='narrative' ? 'narrative' : 'screenplay';
@@ -1368,58 +1618,82 @@ async function seedProjectTemplate(projectId, templateKey){
   await Promise.all(seeds);
 }
 
+// New Story: screenplay or manuscript first. Screenplays then pick a length.
+const STORY_KINDS = {
+  screenplay: { label:'Screenplay', icon:'🎬', blurb:'Scenes, dialogue and action, formatted as a script.' },
+  manuscript: { label:'Manuscript', icon:'✦', blurb:'Prose in chapters: a novel, novella or short story.' },
+};
+const SCREENPLAY_FORMS = [
+  { key:'feature',   label:'Feature film' },
+  { key:'tvspec',    label:'TV episode' },
+  { key:'shortfilm', label:'Short film' },
+  { key:'pilot',     label:'Pilot' },
+];
+
 async function createAndOpenProject(){
-  // Show template picker modal
   const overlay=el('div',{class:'modal-overlay',onclick:e=>{if(e.target===overlay)overlay.remove();}});
-  const modal=el('div',{class:'modal',style:'max-width:540px;'});
-  const title=el('div',{class:'modal-title'});title.textContent='New Project';
+  const modal=el('div',{class:'modal new-story-modal',style:'max-width:540px;'});
+  const title=el('div',{class:'modal-title'});title.textContent='New Story';
   modal.appendChild(title);
 
-  const desc=el('div',{style:'font-size:13px;color:var(--fg3);margin-bottom:16px;'});
-  desc.textContent='Choose a starting point. You can always change everything later.';
-  modal.appendChild(desc);
+  let kind='screenplay';
+  let form='feature';
 
-  let selectedTemplate='blank';
-  const grid=el('div',{style:'display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:18px;'});
-  Object.entries(PROJECT_TEMPLATES).forEach(([key,tmpl])=>{
-    const card=el('div',{style:'padding:12px 14px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);cursor:pointer;transition:all 0.15s;'});
-    const topRow=el('div',{style:'display:flex;align-items:center;gap:8px;margin-bottom:4px;'});
-    const icon=el('span',{style:'font-size:16px;'});icon.textContent=tmpl.icon;
-    const lbl=el('span',{style:'font-size:13px;font-weight:600;color:var(--fg);'});lbl.textContent=tmpl.label;
-    topRow.append(icon,lbl);
-    const descEl=el('div',{style:'font-size:11px;color:var(--fg3);line-height:1.4;'});descEl.textContent=tmpl.description;
-    card.append(topRow,descEl);
-    card.onclick=()=>{
-      grid.querySelectorAll('[data-tkey]').forEach(c=>{c.style.borderColor='var(--border)';c.style.background='var(--bg2)';});
-      card.style.borderColor='var(--primary)';card.style.background='var(--active-bg)';
-      selectedTemplate=key;
-    };
-    card.dataset.tkey=key;
-    if(key==='blank'){card.style.borderColor='var(--primary)';card.style.background='var(--active-bg)';}
-    grid.appendChild(card);
+  const kindRow=el('div',{class:'story-kind-row',role:'radiogroup','aria-label':'What are you writing?'});
+  const kindCards={};
+  Object.entries(STORY_KINDS).forEach(([key,k])=>{
+    const card=el('button',{type:'button',class:'story-kind-card',role:'radio'});
+    card.innerHTML='<span class="story-kind-icon">'+k.icon+'</span><span class="story-kind-label">'+k.label+'</span><span class="story-kind-blurb">'+k.blurb+'</span>';
+    card.onclick=()=>{ kind=key; sync(); };
+    kindCards[key]=card; kindRow.appendChild(card);
   });
-  modal.appendChild(grid);
+  modal.appendChild(kindRow);
 
-  // Project name field
-  const nameLbl=el('label',{class:'label',style:'display:block;margin-bottom:4px;'});nameLbl.textContent='Project name';
-  const nameInput=el('input',{class:'input',placeholder:'My Story',style:'margin-bottom:16px;'});
+  const formWrap=el('div',{class:'story-form-wrap'});
+  const formLbl=el('div',{class:'label'});formLbl.textContent='What kind of screenplay?';
+  const formRow=el('div',{class:'story-form-row'});
+  const formBtns={};
+  SCREENPLAY_FORMS.forEach(f=>{
+    const b=el('button',{type:'button',class:'btn btn-ghost btn-sm story-form-btn'});b.textContent=f.label;
+    b.onclick=()=>{ form=f.key; sync(); };
+    formBtns[f.key]=b; formRow.appendChild(b);
+  });
+  formWrap.append(formLbl,formRow);
+  modal.appendChild(formWrap);
+
+  function sync(){
+    Object.entries(kindCards).forEach(([k,c])=>{ c.classList.toggle('selected',k===kind); c.setAttribute('aria-checked',k===kind?'true':'false'); });
+    Object.entries(formBtns).forEach(([k,b])=>b.classList.toggle('active',k===form));
+    formWrap.style.display = kind==='screenplay' ? '' : 'none';
+    nameInput.placeholder = kind==='screenplay' ? 'My Screenplay' : 'My Novel';
+  }
+
+  const nameLbl=el('label',{class:'label',style:'display:block;margin:16px 0 4px;'});nameLbl.textContent='Title';
+  const nameInput=el('input',{class:'input',placeholder:'My Screenplay',style:'margin-bottom:16px;'});
   modal.append(nameLbl,nameInput);
 
   const footer=el('div',{class:'modal-footer'});
   const cancelBtn=el('button',{class:'btn btn-ghost',onclick:()=>overlay.remove()});cancelBtn.textContent='Cancel';
   const createBtn=el('button',{class:'btn btn-primary',onclick:async()=>{
-    const name=(nameInput.value||'').trim()||'Untitled Story';
-    const tmpl=PROJECT_TEMPLATES[selectedTemplate];
-    createBtn.disabled=true;createBtn.textContent='Creating\u2026';
-    const id=await fsCreate('projects',{name,description:'',tags:[],colorLabel:tmpl.colorLabel||'purple'});
-    await seedProjectTemplate(id,selectedTemplate);
+    const templateKey = kind==='screenplay' ? form : 'narrative';
+    const tmpl=PROJECT_TEMPLATES[templateKey];
+    const name=(nameInput.value||'').trim()||'Untitled '+STORY_KINDS[kind].label;
+    createBtn.disabled=true;createBtn.textContent='Creating…';
+    const id=await fsCreate('projects',{name,kind,description:'',tags:[],colorLabel:tmpl.colorLabel||'purple'});
+    await seedProjectTemplate(id,templateKey);
+    // Name the first draft after the story and open it straight away.
+    const docs=await fsQuery('documents',where('storyProjectId','==',id));
     overlay.remove();
-    navigate('dashboard',id,'overview');
-  }});createBtn.textContent='Create Project';
+    if(docs[0]){
+      await fsUpdate('documents',docs[0].id,{title:name,titlePage:{title:name,writtenBy:currentUser.displayName||'',basedOn:'',contact:''}});
+      navigate('dashboard',id,'writing',docs[0].id);
+    } else navigate('dashboard',id,'writing');
+  }});createBtn.textContent='Start writing';
   footer.append(cancelBtn,createBtn);
   modal.appendChild(footer);
   overlay.appendChild(modal);
   document.body.appendChild(overlay);
+  sync();
   setTimeout(()=>nameInput.focus(),50);
 }
 
@@ -1442,7 +1716,7 @@ async function deleteProjectCascade(projectId){
 // ══════════════════════════════════════════════
 //  SIDEBAR
 // ══════════════════════════════════════════════
-const NAV_ITEMS=[{id:'overview',label:'Overview',icon:'◈'},{id:'characters',label:'Characters',icon:'◉'},{id:'locations',label:'Locations',icon:'⬡'},{id:'scenes',label:'Scenes',icon:'◧'},{id:'props',label:'Props',icon:'◇'},{id:'world',label:'World Building',icon:'◎'},{id:'outline',label:'Outline',icon:'≡'},{id:'beatboard',label:'Beat Board',icon:'▦'},{id:'library',label:'Document Library',icon:'📁'},{id:'writing',label:'Writing Desk',icon:'✦'}];
+const NAV_ITEMS=[{id:'writing',label:'Writing Desk',icon:'✦'},{id:'overview',label:'Overview',icon:'◈'},{id:'characters',label:'Characters',icon:'◉'},{id:'locations',label:'Locations',icon:'⬡'},{id:'scenes',label:'Scenes',icon:'◧'},{id:'props',label:'Props',icon:'◇'},{id:'world',label:'World Building',icon:'◎'},{id:'outline',label:'Outline',icon:'≡'},{id:'beatboard',label:'Beat Board',icon:'▦'},{id:'library',label:'Document Library',icon:'📁'}];
 
 async function renderSidebar(sb, projectId, active){
   sb.innerHTML='';
@@ -5348,12 +5622,16 @@ async function renderWritingDesk(container, projectId){
   const wrap = el('div',{class:'page'});
   const header = el('div',{class:'page-header'});
   header.innerHTML='<div><div class="page-title">Writing Desk</div><div class="page-subtitle">'+docs.length+' document'+(docs.length!==1?'s':'')+'</div></div>';
-  const actions = el('div',{style:'display:flex;gap:8px;'});
-  const nb=el('button',{class:'btn btn-ghost',onclick:()=>createDoc(projectId,'narrative')});nb.textContent='+ Narrative';
-  const sb=el('button',{class:'btn btn-primary',onclick:()=>createDoc(projectId,'screenplay')});sb.textContent='+ Screenplay';
-  actions.append(nb,sb); header.appendChild(actions); wrap.appendChild(header);
+  const actions = el('div',{style:'display:flex;gap:8px;flex-wrap:wrap;'});
+  // The story's own kind gets the main button; older stories default to screenplay.
+  const proj = await fsGet('projects',projectId);
+  const kind = (proj && proj.kind) || (docs[0] && docs[0].type==='narrative' ? 'manuscript' : 'screenplay');
+  const nb=el('button',{class:'btn '+(kind==='manuscript'?'btn-primary':'btn-ghost'),onclick:()=>createDoc(projectId,'narrative')});nb.textContent='+ Manuscript';
+  const sb=el('button',{class:'btn '+(kind==='manuscript'?'btn-ghost':'btn-primary'),onclick:()=>createDoc(projectId,'screenplay')});sb.textContent='+ Screenplay';
+  if(kind==='manuscript') actions.append(sb,nb); else actions.append(nb,sb);
+  header.appendChild(actions); wrap.appendChild(header);
   const _hintWD=toolHintBanner('writing'); if(_hintWD) wrap.appendChild(_hintWD);
-  if(docs.length===0){wrap.appendChild(emptyState('✦','Empty Desk','Start writing — a narrative document or a screenplay.'));}
+  if(docs.length===0){wrap.appendChild(emptyState('✦','Empty Desk','Start a screenplay or a manuscript.'));}
   else{
     const list=el('div',{class:'doc-list'});
     docs.forEach(d=>{
@@ -5365,7 +5643,7 @@ async function renderWritingDesk(container, projectId){
       if(d.type==='screenplay' && (d.formatVersion||'v1')==='v2'){
         v2Tag = '<span class="doc-item-badge" style="background:rgba(94,202,200,0.1);color:var(--teal);border-color:rgba(94,202,200,0.22);margin-left:6px;font-size:9px;">✦ scene-aware</span>';
       }
-      left.innerHTML='<h3>'+esc(d.title||'Untitled')+'</h3><span class="doc-item-badge '+(d.type==='screenplay'?'badge-screenplay':'badge-narrative')+'">'+d.type+'</span>'+v2Tag;
+      left.innerHTML='<h3>'+esc(d.title||'Untitled')+'</h3><span class="doc-item-badge '+(d.type==='screenplay'?'badge-screenplay':'badge-narrative')+'">'+(d.type==='screenplay'?'screenplay':'manuscript')+'</span>'+v2Tag;
       const right=el('div',{style:'display:flex;align-items:center;gap:10px;'});
       const meta=el('div',{style:'font-size:11px;color:var(--fg3);'},[relativeTime(d.updatedAt)]);
       const pdfDBtn=el('button',{class:'btn btn-ghost btn-sm',onclick:e=>{e.stopPropagation();generateWritingDeskPdf(projectId,d);}});pdfDBtn.textContent='📄';pdfDBtn.title='Export as PDF';
@@ -5378,7 +5656,7 @@ async function renderWritingDesk(container, projectId){
 }
 
 async function createDoc(projectId, type){
-  const base = {storyProjectId:projectId,type,title:type==='screenplay'?'Untitled Screenplay':'Untitled Document',content:'',titlePage:{title:'',writtenBy:'',basedOn:'',contact:''}};
+  const base = {storyProjectId:projectId,type,title:type==='screenplay'?'Untitled Screenplay':'Untitled Manuscript',content:'',titlePage:{title:'',writtenBy:'',basedOn:'',contact:''}};
   // New screenplays use the v2 (scene-aware) format. Narrative docs are unversioned.
   if(type==='screenplay'){
     base.formatVersion = 'v2';
@@ -5404,7 +5682,7 @@ async function renderEditor(container, projectId, docId){
 }
 
 function renderNarrativeEditor(view, doc, projectId){
-  const toolbar=el('div',{class:'editor-topbar'});
+  const toolbar=el('div',{class:'editor-topbar ms-toolbar'});
   const titleIn=el('input',{class:'editor-title-input',value:doc.title||'',placeholder:'Document title...'});
   titleIn.addEventListener('blur',async()=>{ showSaving(); await fsUpdate('documents',doc.id,{title:titleIn.value}); showSaved(); });
   toolbar.appendChild(titleIn); toolbar.appendChild(el('div',{class:'editor-divider'}));
@@ -5415,19 +5693,35 @@ function renderNarrativeEditor(view, doc, projectId){
     toolbar.appendChild(btn);
   });
   toolbar.appendChild(el('div',{class:'editor-divider'}));
-  ['H1','H2','H3'].forEach((h,i)=>{
-    const btn=el('button',{class:'toolbar-btn',title:'Heading '+(i+1)}); btn.textContent=h;
-    btn.addEventListener('click',()=>{document.execCommand('formatBlock',false,'h'+(i+1)); editor.focus();});
-    toolbar.appendChild(btn);
+  // Chapters are H1s. "+ Chapter" adds the next one where the cursor is
+  // (or at the end); the menu beside it jumps between them.
+  const chapterBtn=el('button',{class:'toolbar-btn',title:'Start a new chapter here'}); chapterBtn.textContent='+ Chapter';
+  chapterBtn.addEventListener('click',()=>{
+    placeCaretInEditor();
+    const n=editor.querySelectorAll('h1').length+1;
+    document.execCommand('insertHTML',false,'<h1>Chapter '+n+'</h1><p><br></p>');
+    refreshChapters();
   });
+  const headBtn=el('button',{class:'toolbar-btn',title:'Section heading'}); headBtn.textContent='Heading';
+  headBtn.addEventListener('click',()=>{placeCaretInEditor(); document.execCommand('formatBlock',false,'h2'); editor.focus();});
+  const chapterJump=el('select',{class:'select ms-chapter-jump','aria-label':'Jump to a chapter'});
+  chapterJump.addEventListener('change',()=>{
+    const h=editor.querySelectorAll('h1')[Number(chapterJump.value)];
+    if(h) h.scrollIntoView({block:'start',behavior:'smooth'});
+    chapterJump.selectedIndex=0;
+  });
+  toolbar.append(chapterBtn,headBtn,chapterJump);
   toolbar.appendChild(el('div',{class:'editor-divider'}));
   const listBtn=el('button',{class:'toolbar-btn'}); listBtn.textContent='• List';
   listBtn.addEventListener('click',()=>{document.execCommand('insertUnorderedList'); editor.focus();});
   toolbar.appendChild(listBtn); toolbar.appendChild(el('div',{class:'editor-divider'}));
   const backBtn=el('button',{class:'btn btn-ghost btn-sm',onclick:()=>navigate('dashboard',projectId,'writing')}); backBtn.textContent='← Back';
-  const exportNarrBtn=el('button',{class:'btn btn-ghost btn-sm',onclick:()=>generateWritingDeskPdf(projectId,doc)});exportNarrBtn.textContent='📄 Export';
+  // Export what is on screen now, not what was last saved.
+  const liveDoc=()=>({...doc,title:titleIn.value,content:editor.innerHTML});
+  const msBtn=el('button',{class:'btn btn-ghost btn-sm',title:'Standard manuscript format: double-spaced, 1-inch margins, page headers',onclick:()=>generateManuscriptPdf(projectId,liveDoc())});msBtn.textContent='📄 Manuscript';
+  const readBtn=el('button',{class:'btn btn-ghost btn-sm',title:'A nicely set copy for reading',onclick:()=>generateWritingDeskPdf(projectId,liveDoc())});readBtn.textContent='📄 Reading copy';
   toolbar.appendChild(backBtn);
-  toolbar.appendChild(exportNarrBtn);
+  toolbar.append(msBtn,readBtn);
 
   const body=el('div',{class:'editor-body'});
   const editor=el('div',{class:'editor-content',contenteditable:'true','data-placeholder':'Begin your story here...'});
@@ -5438,9 +5732,31 @@ function renderNarrativeEditor(view, doc, projectId){
   const narrativeLinkBtn = addLinkToolbarBtn(toolbar, editor, projectId);
   toolbar.appendChild(narrativeLinkBtn);
   toolbar.appendChild(buildCompactToggle(toolbar));
-  const wc=el('div',{class:'editor-word-count'},[wordCount(editor.innerHTML)+' words · 🔗 select text then Link to tag characters, locations, scenes & props']);
+  const wc=el('div',{class:'editor-word-count'});
+  function countLine(){
+    const words=wordCount(editor.innerHTML), ch=editor.querySelectorAll('h1').length;
+    return words.toLocaleString()+' words · '+ch+' chapter'+(ch!==1?'s':'')+' · about '+Math.max(1,Math.ceil(words/250))+' manuscript page'+(Math.ceil(words/250)>1?'s':'');
+  }
+  function refreshChapters(){
+    const hs=[...editor.querySelectorAll('h1')];
+    chapterJump.innerHTML='';
+    const first=el('option',{value:''});first.textContent=hs.length?'Chapters ('+hs.length+')':'No chapters yet';chapterJump.appendChild(first);
+    hs.forEach((h,i)=>{const o=el('option',{value:String(i)});o.textContent=(h.textContent||'Chapter '+(i+1)).trim().slice(0,40);chapterJump.appendChild(o);});
+    chapterJump.disabled=!hs.length;
+    wc.textContent=countLine();
+  }
+  function placeCaretInEditor(){
+    const sel=window.getSelection();
+    if(sel.rangeCount && editor.contains(sel.anchorNode)) return;
+    editor.focus();
+    const r=document.createRange(); r.selectNodeContents(editor); r.collapse(false);
+    sel.removeAllRanges(); sel.addRange(r);
+  }
+  refreshChapters();
+  wc.textContent=countLine()+' · 🔗 select text then Link to tag characters, locations, scenes & props';
+  let chapterTimer=null;
   editor.addEventListener('input',()=>{
-    wc.textContent=wordCount(editor.innerHTML)+' words';
+    clearTimeout(chapterTimer); chapterTimer=setTimeout(refreshChapters,400);
     clearTimeout(editorSaveTimer);
     editorSaveTimer=setTimeout(async()=>{ showSaving(); await fsUpdate('documents',doc.id,{content:editor.innerHTML}); showSaved(); },1000);
   });
@@ -7582,7 +7898,7 @@ const TOOL_TIPS = {
   outline:    { icon:'≡', tip:`Organize your story's structure. Use the templates for common formats (Three-Act, Hero's Journey, etc.). Items are auto-synced to the Beat Board.` },
   beatboard:  { icon:'▦', tip:`A visual card layout synced from your Outline. Drag cards to reorder. Add detail — location, characters, notes — to each beat.` },
   library:    { icon:'📁', tip:`Every document you generate is versioned and stored here. Use Preview to view, Download to save as a printable PDF.` },
-  writing:    { icon:'✦', tip:`Your writing workspace. Create narrative documents or feature-length screenplays with autofill, CONT'D tagging, and entity linking.` },
+  writing:    { icon:'✦', tip:`Your writing workspace. Write screenplays and manuscripts here. Screenplays get autofill and CONT'D tagging; manuscripts get chapters and a standard-format export.` },
 };
 
 function toolHintBanner(toolId){
@@ -7878,7 +8194,7 @@ function buildScreenplayPdf(project,doc){
   });
   const tp=doc.titlePage||{};
   const titlePage=`<div style="min-height:90vh;display:flex;flex-direction:column;align-items:center;justify-content:center;page-break-after:always;text-align:center;"><div style="margin-bottom:60px;"><div style="font-size:22px;font-weight:bold;text-transform:uppercase;margin-bottom:12px;">${escHtml(tp.title||doc.title||'Untitled')}</div>${tp.writtenBy?`<div style="margin-top:20px;font-size:14px;">Written by</div><div style="font-size:16px;font-weight:bold;">${escHtml(tp.writtenBy)}</div>`:''}${tp.basedOn?`<div style="margin-top:16px;font-size:13px;color:#555;">${escHtml(tp.basedOn)}</div>`:''}</div>${tp.contact?`<div style="margin-top:40px;font-size:12px;color:#555;text-align:left;">${escHtml(tp.contact)}</div>`:''}</div>`;
-  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>*{box-sizing:border-box;margin:0;padding:0;}body{background:white;color:#111;font-family:'Courier New',Courier,monospace;font-size:12pt;line-height:1.7;}.sp-page{max-width:680px;margin:0 auto;padding:72px 72px 72px 96px;}@media print{.sp-page{padding:1in 1in 1in 1.5in;}}</style></head><body><div class="sp-page">${titlePage}${body}</div></body></html>`;
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><link rel="stylesheet" href="${new URL('fonts/fonts.css', location.href).href}"><style>*{box-sizing:border-box;margin:0;padding:0;}body{background:white;color:#111;font-family:'Courier Prime','Courier New',Courier,monospace;font-size:12pt;line-height:1.7;}.sp-page{max-width:680px;margin:0 auto;padding:72px 72px 72px 96px;}@media print{.sp-page{padding:1in 1in 1in 1.5in;}}</style></head><body><div class="sp-page">${titlePage}${body}</div></body></html>`;
 }
 
 function buildNarrativePdf(project,doc){
@@ -7903,7 +8219,7 @@ function buildNarrativePdf(project,doc){
     });
     rawHtml = tmp.innerHTML;
   } catch(e){ /* non-fatal — fall through with original HTML */ }
-  return `<!DOCTYPE html><html><head><meta charset="UTF-8">${pdfBaseStyles()}<style>.narrative-body{max-width:640px;margin:0 auto;font-size:14px;line-height:1.9;}.narrative-body h1,.narrative-body h2,.narrative-body h3{font-family:'Belleza',serif;color:#2d6a4f;margin:1.4em 0 0.5em;}.narrative-body p{margin-bottom:0.8em;}.narrative-body ul,.narrative-body ol{padding-left:1.6em;margin-bottom:0.8em;}</style></head><body><div class="pdf-page">${pdfHeader(project.name,escHtml(doc.title||'Untitled'),'Narrative document')}<div class="narrative-body">${rawHtml}</div>${pdfFooter(project.name)}</div></body></html>`;
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8">${pdfBaseStyles()}<style>.narrative-body{max-width:640px;margin:0 auto;font-size:14px;line-height:1.9;}.narrative-body h1,.narrative-body h2,.narrative-body h3{font-family:'Belleza',serif;color:#2d6a4f;margin:1.4em 0 0.5em;}.narrative-body p{margin-bottom:0.8em;}.narrative-body ul,.narrative-body ol{padding-left:1.6em;margin-bottom:0.8em;}</style></head><body><div class="pdf-page">${pdfHeader(project.name,escHtml(doc.title||'Untitled'),'Manuscript')}<div class="narrative-body">${rawHtml}</div>${pdfFooter(project.name)}</div></body></html>`;
 }
 
 function showPdfOverlay(title,htmlContent,onDownload){
@@ -7946,7 +8262,8 @@ const DOC_TYPES={
   'world':{label:'World Building',icon:'◎'},
   'outline':{label:'Outline',icon:'≡'},
   'screenplay':{label:'Screenplay',icon:'✦'},
-  'narrative':{label:'Narrative Document',icon:'✦'},
+  'narrative':{label:'Manuscript (reading copy)',icon:'✦'},
+  'manuscript':{label:'Manuscript (standard format)',icon:'✦'},
 };
 
 
@@ -8056,6 +8373,63 @@ async function generateFullProjectPdf(projectId,project){
   await generateAndStorePdf('project',projectId,project,'project','Full Project — '+project.name,html,
     {project,chars,locs,scenes,world,outlineItems,outlineName});
 }
+// Standard manuscript format: Courier 12pt, double-spaced, 1-inch margins,
+// half-inch paragraph indents, "Name / TITLE / page" in the top-right corner
+// from page 2, word count on page 1, each chapter on a new page.
+function buildManuscriptPdf(project,doc){
+  const author = currentUser.displayName || '';
+  const title = (doc.title || (project && project.name) || 'Untitled').trim();
+  const tmp = document.createElement('div');
+  tmp.innerHTML = doc.content || '';
+  tmp.querySelectorAll('.link-btn').forEach(span => {
+    if(span.firstChild && span.firstChild.nodeType === 3) span.firstChild.textContent = (span.firstChild.textContent||'').replace(/^[◉⬡◧◇]\s*/, '');
+    span.replaceWith(...span.childNodes);
+  });
+  tmp.querySelectorAll('[style]').forEach(n => n.removeAttribute('style'));
+  // A line that is only *, # or ~ is a scene break.
+  tmp.querySelectorAll('p,div').forEach(p => { if(/^\s*[*#~](\s*[*#~])*\s*$/.test(p.textContent)) { p.className = 'ms-break'; p.textContent = '#'; } });
+  tmp.querySelectorAll('h1').forEach((h, i) => { h.className = 'ms-chapter' + (i === 0 ? ' ms-first' : ''); });
+  const words = wordCount(tmp.innerHTML);
+  const rounded = words < 1000 ? Math.max(100, Math.round(words/100)*100) : Math.round(words/1000)*1000;
+  const keyword = title.toUpperCase().split(/\s+/).slice(0, 3).join(' ');
+  const css = (s) => String(s).replace(/\\/g,'\\\\').replace(/"/g,'\\"');
+  const font = `'Courier Prime','Courier New',Courier,monospace`;
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${escHtml(title)}</title>
+<link rel="stylesheet" href="${new URL('fonts/fonts.css', location.href).href}">
+<style>
+  @page { size: letter; margin: 1in;
+    @top-right { content: "${css(author)} / ${css(keyword)} / " counter(page); font-family: ${font}; font-size: 12pt; } }
+  @page :first { @top-right { content: none; } }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html{background:#e9e9e6;}
+  body{font-family:${font};font-size:12pt;line-height:2;color:#000;}
+  .ms-sheet{background:#fff;max-width:8.5in;margin:0 auto;padding:1in;min-height:11in;}
+  .ms-top{display:flex;justify-content:space-between;gap:1em;flex-wrap:wrap;line-height:1.2;}
+  .ms-title{text-align:center;margin-top:2.4in;}
+  .ms-title h2{font-size:12pt;font-weight:normal;text-transform:uppercase;}
+  .ms-body p,.ms-body div{text-indent:0.5in;margin:0;}
+  .ms-body h1{font-size:12pt;font-weight:normal;text-align:center;text-transform:uppercase;break-before:page;page-break-before:always;padding-top:2in;margin-bottom:1em;}
+  .ms-body h1.ms-first{break-before:auto;page-break-before:auto;padding-top:1em;}
+  .ms-body h2,.ms-body h3{font-size:12pt;font-weight:normal;text-align:center;margin:1em 0;}
+  .ms-body p.ms-break{text-indent:0;text-align:center;}
+  .ms-body ul,.ms-body ol{margin-left:1in;}
+  .ms-end{text-align:center;margin-top:2em;}
+  @media screen{ .ms-body h1{border-top:1px dashed #bbb;margin-top:1em;} .ms-body h1.ms-first{border-top:none;} }
+  @media print{ html{background:#fff;} .ms-sheet{padding:0;max-width:none;min-height:0;} }
+  @media screen and (max-width:600px){ body{font-size:11pt;} .ms-sheet{padding:28px 18px;min-height:0;} .ms-title{margin-top:1in;} .ms-body h1{padding-top:0.6in;} }
+</style></head><body><div class="ms-sheet">
+  <div class="ms-top"><span>${escHtml(author)}</span><span>about ${rounded.toLocaleString()} words</span></div>
+  <div class="ms-title"><h2>${escHtml(title)}</h2><p>by ${escHtml(author)}</p></div>
+  <div class="ms-body">${tmp.innerHTML || '<p></p>'}</div>
+  <p class="ms-end">THE END</p>
+</div></body></html>`;
+}
+
+async function generateManuscriptPdf(projectId,doc){
+  const project=await fsGet('projects',projectId);
+  await generateAndStorePdf('manuscript',projectId,project,'ms-'+doc.id,doc.title||'Untitled',buildManuscriptPdf(project,doc),null);
+}
+
 async function generateWritingDeskPdf(projectId,doc){
   const project=await fsGet('projects',projectId);
   const html=doc.type==='screenplay'?buildScreenplayPdf(project,doc):buildNarrativePdf(project,doc);
