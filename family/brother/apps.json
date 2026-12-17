@@ -1,0 +1,32 @@
+{
+  "apps": [
+    {
+      "label": "Light Lab",
+      "title": "",
+      "slug": "light-lab",
+      "status": "live",
+      "description": "Set up lights around a model and watch the portrait change."
+    },
+    {
+      "label": "Narrative Studio",
+      "title": "",
+      "slug": "narrative-studio",
+      "status": "coming-soon",
+      "description": "Plan and write your stories."
+    },
+    {
+      "label": "The Table",
+      "title": "",
+      "slug": "the-table",
+      "status": "coming-soon",
+      "description": "Your tabletop game."
+    },
+    {
+      "label": "Virtual Claymation Studio",
+      "title": "",
+      "slug": "claymation",
+      "status": "coming-soon",
+      "description": "Pose clay characters and shoot stop-motion."
+    }
+  ]
+}

@@ -35,7 +35,7 @@ This was chosen over wrapping apps in an iframe, which would break deep links, f
 
 ### Roles
 - Each user has a profile at `users/{uid}/profile/main` (the one Narrative Studio already kept) with `role: student | teacher`, plus `isAdmin` and `isMaster` flags. The Firestore rules (`platform/firestore.rules`) stop anyone setting their own role; Tom's account is the master, by account ID.
-- **Teacher accounts:** an account whose email ends in `.org` or `.edu` becomes a teacher on sign-up, once it has confirmed the email (Firebase sends a link, and `email_verified` must be true). The Firestore rules enforce this from the sign-in token (`request.auth.token.email` and `request.auth.token.email_verified`), so the app alone can't grant it. Anyone else (another domain, or a student account that needs teacher tools) gets an invite code from Tom, who asks at help@walshclassroom.com. Students at ACS have `.charter` emails, so they don't match. Accepted risk: some schools give students `.org` or `.edu` addresses; Tom can demote an account from the admin panel. This needs no paid plan or Cloud Functions.
+- **Teacher accounts:** an account on an allowed staff domain (today only `atlantiscs.org`) becomes a teacher on sign-up, once it has confirmed the email (Firebase sends a link, and `email_verified` must be true). The Firestore rules enforce this from the sign-in token (`request.auth.token.email` and `request.auth.token.email_verified`), so the app alone can't grant it. The domain list lives in two places that must match: `TEACHER_DOMAINS` in `platform/auth.js` and `confirmedTeacherEmail()` in `platform/firestore.rules`; adding a school means editing both and publishing the rules. Anyone else (another school, or a student account that needs teacher tools) gets an invite code from Tom, who asks at help@walshclassroom.com. ACS students use `@atlantischarter.school`, so they don't match. Until Nov 20 2026 any confirmed `.org`/`.edu` email qualified; it was narrowed because some schools give students `.org` addresses. This needs no paid plan or Cloud Functions.
 - **Student accounts:** students sign up with email and password and join a class with a join code.
 
 ### Data model (sketch)
@@ -65,7 +65,7 @@ The code of every app is public on GitHub Pages; only listing and data access ca
 
 ## Locked (Tom, Nov 5 2026)
 - The platform uses **Narrative Studio's Firebase project**, so existing accounts and work carry over.
-- **Teacher access** (changed Nov 12 2026): verified `.org` and `.edu` emails become teachers on sign-up; everyone else uses an invite code from Tom.
+- **Teacher access** (changed Nov 20 2026): verified `atlantiscs.org` emails become teachers on sign-up; everyone else uses an invite code from Tom. (Nov 12 to Nov 20 it was any verified `.org`/`.edu` email.)
 - **Student accounts:** students sign up themselves, then join a class with a class code.
 - The architecture above is accepted.
 
@@ -89,7 +89,7 @@ The code of every app is public on GitHub Pages; only listing and data access ca
 - `platform/auth.js`, loaded on demand by `wc.js`: `wc.user()`, `wc.role()`, `wc.onAuth()`, `wc.signOut()`, `wc.signInUrl()`. It reuses the page's Firebase app and reads the role over Firestore's REST API, so apps keep control of their own Firestore settings.
 - Narrative Studio's own login form is gone. Signed-out visitors go to the hub's account page and come back. One sign-in covers the whole site, because the hub and the apps share walshclassroom.com.
 - Security rules (published Nov 13 2026, copy in `platform/firestore.rules`): roles are protected; a confirmed .org/.edu email makes a teacher; invite codes, comment templates and teacher tips work again; teachers can make their own classrooms. Tested in the Rules Playground before publishing.
-- **Phase 3.1 (Nov 19 2026, drafted, not yet published):** a live test showed any signed-in account could list every class with its join code, so anyone could join any class. Fix: join codes live in `classCodes/{code}` (look up, never list); students find their classes through `enrollments/{classroomId}_{uid}`; classes are readable only by their teacher, students and Tom; a membership must carry the class code. The hub (`platform/classes.js`) and Narrative Studio fall back to the old way while the old rules are live. After publishing, opening the hub Classes page as a teacher fills in codes and enrollments for existing classes.
+- **Phase 3.1 (published Nov 20 2026; live test passed):** a live test showed any signed-in account could list every class with its join code, so anyone could join any class. Fix: join codes live in `classCodes/{code}` (look up, never list); students find their classes through `enrollments/{classroomId}_{uid}`; classes are readable only by their teacher, students and Tom; a membership must carry the class code. The hub (`platform/classes.js`) and Narrative Studio fall back to the old way while the old rules are live. After publishing, opening the hub Classes page as a teacher fills in codes and enrollments for existing classes.
 - Not yet tested live: redeeming an invite code (needs a second, non-teacher account), and the full log out / log in round trip through Narrative Studio.
 - Still Tom-only until Phase 3: reading student workspaces and comments.
 
@@ -113,3 +113,35 @@ Narrative Studio's `classrooms` become the site's classes. Same data, nothing mo
 **Moved out of Phase 3:** the admin mail panel (its own project: a Cloudflare Worker plus an email service).
 
 **Before other teachers' students join:** the ACS student data privacy check (see Still to check).
+
+## Phase 4: assignments, design (agreed Nov 20 2026)
+Tom posts an assignment to a class, students see it and turn work in, and Tom sees who turned in what.
+
+**Decisions (Tom, Nov 20 2026)**
+- **Turning in** = a Turn in button, with optional attached work: a project from the student's own workspace (e.g. a Narrative Studio project) or a link.
+- **Where:** the hub (Classes page and signed-in home page) **and** Narrative Studio, in this phase.
+- **Undo:** a student can unsubmit and turn in again **any time**. The teacher sees the latest turn-in time.
+- **Feedback:** the teacher can mark a submission **returned** and leave a **short note** the student sees. No scores; grades stay in Tom's gradebook. Passage comments in Narrative Studio carry on as before.
+
+**Data** (under the class, so the existing `inThis()` / `teachesThis()` rule helpers apply; this replaces the top-level `assignments/{id}` in the sketch above)
+| Path | Fields |
+|---|---|
+| `classrooms/{cid}/assignments/{aid}` | title, instructions, appId (or null = any), link (optional), dueAt (optional), posted (draft until true), teacherUid, createdAt, updatedAt |
+| `classrooms/{cid}/assignments/{aid}/submissions/{uid}` | status (`turnedIn` or `unsubmitted`), turnedInAt, attachment (`{kind:"project", appId, path, title}` or `{kind:"link", url}` or null), returned, note, returnedAt |
+
+Late, missing and resubmitted are worked out, not stored: late = `turnedInAt > dueAt`; missing = posted, past due, no turn-in; resubmitted after return = `turnedInAt > returnedAt`.
+
+**Rules (to write, test, and show Tom before publishing)**
+- Assignments: the class's teacher and Tom read and write. Students in the class read **posted** ones only (their query must say `posted == true`).
+- Submissions: a student creates or updates **only their own** (`{uid}` = them), only while in the class and only for a posted assignment, and can change only status, turnedInAt and attachment. An attached project path must start with `users/{their uid}/`, so nobody can point at someone else's work.
+- The teacher reads every submission in their class and can change only returned, note and returnedAt. Students never see classmates' submissions.
+- Deleting an assignment deletes its submissions from the app (Firestore doesn't cascade). Submissions stay when a student leaves a class, so the teacher keeps the record.
+
+**What gets built**
+1. `platform/assignments.js`, loaded by `wc.js` like `classes.js` (REST, the person's own token): list, create, post, edit, delete (teacher); list mine, turn in, unsubmit (student); return with a note (teacher). Exposed as `wc.assignments` for any app.
+2. Hub teacher view (`/classes/`, per class): an Assignments list with "N of M turned in", a new/edit form (title, instructions, app from the class's apps, optional link, optional due date, Save draft / Post), and an assignment page: the roster with status (turned in, late, missing, returned), time, a link to open the attached work, and Return with a note.
+3. Hub student view: each class lists To do / Turned in / Returned (with the note); the assignment page has Turn in (attach a project or a link) and Unsubmit. The signed-in home page gets "Due soon" for students and "To review" counts for teachers.
+4. Narrative Studio: a "Turn in" action in a project, listing posted assignments for that student's classes whose app is Narrative Studio or any; it attaches the open project through `wc.assignments`. The teacher's attachment link opens the existing read-only student workspace.
+5. Live test with a fresh test student account (and delete it afterwards, as on Nov 20).
+
+**Not in Phase 4:** scores and grades, notifications or email to students, scheduled posting, other apps' Turn in buttons (any app can add one later through `wc.assignments`).

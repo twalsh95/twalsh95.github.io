@@ -1,0 +1,210 @@
+/* Cocktail Lab: app controller. Loads data, owns state, routes between views. */
+import * as store from './store.js';
+import { indexInventory } from './engine.js';
+import { analyze } from './balance.js';
+import { mountBuilder, blankRecipe } from './builder.js';
+import { mountSettings } from './settings.js';
+import { mountInventory } from './inventory.js';
+import { mountRecipes } from './recipes.js';
+import { decodeHash } from './share.js';
+import { h, uid, toast } from './ui.js';
+
+const VIEWS = ['build', 'recipes', 'inventory', 'settings'];
+
+const listeners = {};
+const app = {
+  state: {
+    inventory: [], seed: null, classics: [], recipes: [], menus: [], costs: {},
+    settings: { unitPref: 'oz', showKcal: false, strictZero: false, showCost: false, currency: '$', batchN: 8, assumptions: {} },
+    draft: blankRecipe()
+  },
+  invIndex: new Map(),
+
+  on(evt, fn) { (listeners[evt] = listeners[evt] || []).push(fn); },
+  emit(evt, data) { (listeners[evt] || []).forEach((fn) => fn(data)); },
+
+  ingredient(id) { return app.invIndex.get(id) || null; },
+
+  analyze(recipe) {
+    // Shared recipes may carry ingredient snapshots; the engine falls back to them.
+    return analyze(recipe, app.invIndex, app.state.settings.assumptions, {
+      strictZero: app.state.settings.strictZero, pref: app.state.settings.unitPref
+    });
+  },
+
+  draftChanged() {
+    store.save('draft', app.state.draft);
+    app.emit('draft:change');
+  },
+  replaceDraft(recipe) {
+    app.state.draft = Object.assign(blankRecipe(), JSON.parse(JSON.stringify(recipe)));
+    store.save('draft', app.state.draft);
+    app.emit('draft:replace');
+    app.go('build');
+    window.scrollTo(0, 0);
+  },
+
+  /* Store a recipe (a copy) and return it. */
+  addRecipe(recipe) {
+    const now = Date.now();
+    const r = Object.assign(blankRecipe(), JSON.parse(JSON.stringify(recipe)), { id: uid('r'), createdAt: now, updatedAt: now });
+    app.state.recipes.push(r);
+    app.saveRecipes();
+    return r;
+  },
+
+  /* Save the draft: update its saved recipe if it has one, else create one.
+   * asVariation: always a new recipe, linked to the one it came from. */
+  saveDraft(asVariation) {
+    const d = app.state.draft;
+    const existing = d.id && app.state.recipes.find((r) => r.id === d.id);
+    if (existing && !asVariation) {
+      Object.assign(existing, JSON.parse(JSON.stringify(d)), { updatedAt: Date.now() });
+      app.saveRecipes();
+      toast('Saved');
+    } else {
+      const copy = JSON.parse(JSON.stringify(d));
+      if (asVariation) { copy.parentId = existing ? existing.id : undefined; copy.name = (d.name || 'Untitled') + ' (variation)'; }
+      const r = app.addRecipe(copy);
+      app.state.draft = JSON.parse(JSON.stringify(r));
+      app.draftChanged();
+      app.emit('draft:replace');
+      toast(asVariation ? 'Saved as a variation' : 'Saved to Recipes');
+    }
+  },
+
+  saveRecipes() { store.save('recipes', app.state.recipes); store.save('menus', app.state.menus); app.emit('recipes'); },
+  saveCosts() { store.save('costs', app.state.costs); app.emit('costs'); },
+
+  saveSettings() {
+    store.save('settings', app.state.settings);
+    app.emit('settings');
+  },
+
+  setInventory(list, opts = {}) {
+    app.state.inventory = list;
+    app.invIndex = indexInventory(list);
+    if (opts.persist !== false) store.save('inventory', { seedVersion: app.state.seedVersion, ingredients: list });
+    app.emit('inventory');
+  },
+
+  go(view) {
+    if (!VIEWS.includes(view)) view = 'build';
+    if (location.hash !== '#' + view && !location.hash.startsWith('#r=')) history.replaceState(null, '', '#' + view);
+    showView(view);
+  }
+};
+window.CocktailLab = app; // handy for debugging in the console
+
+function showView(view) {
+  for (const v of VIEWS) {
+    const sec = document.getElementById('view-' + v);
+    if (sec) sec.hidden = v !== view;
+  }
+  document.querySelectorAll('[data-tab]').forEach((a) => {
+    if (a.dataset.tab === view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+}
+
+/* A shared recipe link (#r=...): offer to open or save it. */
+function handleShared(hash) {
+  let r;
+  try { r = decodeHash(hash); }
+  catch (e) { toast(e.message); history.replaceState(null, '', '#build'); return; }
+  history.replaceState(null, '', '#build');
+  const missing = r.lines.filter((l) => !app.ingredient(l.ingredientId) && l.snapshot);
+  const dlg = h('dialog', { class: 'fam-gift cl-shared', 'aria-labelledby': 'sh-h' });
+  const close = () => { dlg.close(); dlg.remove(); };
+  dlg.append(h('div', { class: 'fam-gift__body' },
+    h('h2', { id: 'sh-h' }, 'Shared recipe'),
+    h('p', { class: 'cl-label' }, r.name || 'Untitled'),
+    h('p', { class: 'cl-muted' }, r.lines.length + ' ingredients' + (missing.length ? `, ${missing.length} not in your inventory (their values came with the link)` : '') + '.'),
+    h('button', { type: 'button', class: 'fam-btn', onclick: () => { close(); app.replaceDraft(r); } }, 'Open in builder'),
+    h('button', { type: 'button', class: 'fam-btn fam-btn--outline', onclick: () => { close(); const s = app.addRecipe(r); app.replaceDraft(s); toast('Saved to Recipes'); } }, 'Save to my recipes'),
+    missing.length ? h('button', { type: 'button', class: 'fam-btn fam-btn--quiet', onclick: () => {
+      const add = missing.map((l) => Object.assign({ inStock: false, estimated: true, verified: false, notes: 'Added from a shared recipe.' }, l.snapshot));
+      const seen = new Set(app.state.inventory.map((i) => i.id));
+      app.setInventory(app.state.inventory.concat(add.filter((i) => !seen.has(i.id) && seen.add(i.id))));
+      toast(`Added ${add.length} to inventory (out of stock)`);
+    } }, 'Add missing ingredients to inventory') : null,
+    h('button', { type: 'button', class: 'fam-btn fam-btn--quiet', onclick: close }, 'Not now')));
+  document.body.append(dlg);
+  if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
+}
+
+function route() {
+  const hash = location.hash.slice(1);
+  if (hash.startsWith('r=')) { handleShared(hash); showView('build'); return; }
+  if (hash === 'results') return; // in-page jump to the results panel
+  showView(VIEWS.includes(hash) ? hash : 'build');
+  app.emit('route', hash);
+}
+
+async function fetchJson(url) {
+  const res = await fetch(url, { cache: 'no-cache' });
+  if (!res.ok) throw new Error(url + ' ' + res.status);
+  return res.json();
+}
+
+/* Keep --cl-head-h equal to the sticky header's height so the results strip sits right under it. */
+function trackHeader() {
+  const head = document.querySelector('.fam-header');
+  if (!head) return;
+  const set = () => document.documentElement.style.setProperty('--cl-head-h', Math.round(head.getBoundingClientRect().height) + 'px');
+  set();
+  if ('ResizeObserver' in window) new ResizeObserver(set).observe(head);
+}
+
+async function boot() {
+  trackHeader();
+  const root = document.getElementById('app');
+  let seed, classics;
+  try {
+    [seed, classics] = await Promise.all([fetchJson('data/inventory.seed.json'), fetchJson('data/classics.json')]);
+  } catch (e) {
+    root.prepend(h('p', { class: 'cl-warn' }, 'Could not load the ingredient library. Check the connection and reload.'));
+    return;
+  }
+  app.state.seed = seed;
+  app.state.seedVersion = seed.seedVersion;
+  app.state.classics = classics.recipes || [];
+
+  const saved = store.load('inventory', null);
+  const list = saved && Array.isArray(saved.ingredients) ? saved.ingredients : seed.ingredients;
+  app.state.seedVersion = saved && saved.seedVersion ? saved.seedVersion : seed.seedVersion;
+  app.setInventory(list, { persist: false });
+
+  app.state.settings = Object.assign(app.state.settings, store.load('settings', {}));
+  app.state.recipes = store.load('recipes', []);
+  app.state.menus = store.load('menus', []);
+  app.state.costs = store.load('costs', {});
+  const draft = store.load('draft', null);
+  if (draft && Array.isArray(draft.lines)) app.state.draft = Object.assign(blankRecipe(), draft);
+
+  if (!store.available()) {
+    root.prepend(h('p', { class: 'cl-warn' }, 'This browser is not letting the app save (private mode?). Your work will be lost when you close the tab; use Export to keep it.'));
+  }
+
+  mountBuilder(document.getElementById('view-build'), app);
+  mountRecipes(document.getElementById('view-recipes'), app);
+  mountInventory(document.getElementById('view-inventory'), app);
+  mountSettings(document.getElementById('view-settings'), app);
+
+  window.addEventListener('hashchange', route);
+  route();
+  registerOffline();
+}
+
+/* Offline support: sw.js caches the app once it has loaded (https or localhost only). */
+function registerOffline() {
+  if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').catch(() => { /* offline mode is a bonus; ignore */ });
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController) toast('Cocktail Lab was updated. Reload to use the new version.');
+  });
+}
+
+export default app;
+
+boot();
