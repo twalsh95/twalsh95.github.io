@@ -1,7 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#1d6b47"/>
-  <circle cx="256" cy="256" r="176" fill="#fbf6ee"/>
-  <circle cx="256" cy="256" r="176" fill="none" stroke="#a3262f" stroke-width="34" stroke-dasharray="46 46"/>
-  <circle cx="256" cy="256" r="132" fill="#1d6b47"/>
-  <path fill="#fbf6ee" d="M256 158c-34 44-92 72-92 120 0 30 24 52 52 52 15 0 28-6 34-14-4 22-14 40-30 52h72c-16-12-26-30-30-52 6 8 19 14 34 14 28 0 52-22 52-52 0-48-58-76-92-120z"/>
+  <defs>
+    <pattern id="lattice" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(45 256 256)">
+      <path d="M0 0H28M0 0V28" stroke="#ffffff" stroke-opacity=".22" stroke-width="3" fill="none"/>
+    </pattern>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="#b3121f"/>
+  <rect x="52" y="52" width="408" height="408" rx="64" fill="url(#lattice)"/>
+  <rect x="52" y="52" width="408" height="408" rx="64" fill="none" stroke="#ffffff" stroke-width="14"/>
+  <circle cx="256" cy="256" r="148" fill="#ffffff"/>
+  <circle cx="256" cy="256" r="132" fill="none" stroke="#2140a6" stroke-width="6"/>
+  <path fill="#141414" d="M256 158c-34 44-92 72-92 120 0 30 24 52 52 52 15 0 28-6 34-14-4 22-14 40-30 52h72c-16-12-26-30-30-52 6 8 19 14 34 14 28 0 52-22 52-52 0-48-58-76-92-120z"/>
 </svg>

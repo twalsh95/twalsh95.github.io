@@ -9,7 +9,7 @@ rule 1, nothing links to them, and they hold nothing personal. The repo is publi
 ```
 league/
   index.html                Page shell (from family/template), gift card, bottom tab bar
-  app.css                   Styles on top of ../shared/family.css (felt-green accent)
+  app.css                   Styles on top of ../shared/family.css (playing-card deck: red, black, white; royal blue and maroon accents)
   manifest.json, icons/     Installable app (scope ./)
   sw.js                     Offline app shell, scoped to /family/league/; bump VERSION on every change
   js/scoring.js             Points, ties, standings, drop-worst-N, tiebreakers, Vegas winner (pure)

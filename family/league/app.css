@@ -1,25 +1,69 @@
-/* League Night: styles on top of ../shared/family.css. Felt-green accent, family tokens throughout. */
+/* League Night: styles on top of ../shared/family.css.
+ * Look: a classic playing-card deck. Red, black and white first; royal blue and maroon as accents.
+ * Red is the "card back" (header band, chips, selected tiles); black is the tab bar and the ink;
+ * white is the card face. Royal blue marks info and progress; maroon marks labels and warnings. */
 
 body.lg {
-  /* felt green: white on it 6.5:1, it on the paper background 6.0:1 */
-  --fam-accent: #1d6b47;
+  --fam-bg: #f3f1ed;          /* card stock */
+  --fam-surface: #ffffff;     /* card face */
+  --fam-surface-2: #e9e5df;
+  --fam-ink: #141414;         /* 17:1 on bg */
+  --fam-ink-soft: #4b4744;    /* 8.3:1 on bg */
+  --fam-line: #d6d0c8;
+  --fam-accent: #b3121f;      /* card red: 5.9:1 on bg; white on it 6.9:1 */
   --fam-accent-ink: #ffffff;
-  --lg-felt-soft: #e3f0e8;
-  --lg-ok: #1d6b47;
-  --lg-warn: #8a4b00;     /* 6.2:1 on paper */
-  --lg-danger: #a3262f;
+  --fam-focus: #2140a6;       /* royal blue: 8.0:1 on bg */
+  --lg-red: #b3121f;
+  --lg-back: #b3121f;         /* the header band, like a red card back */
+  --lg-black: #141414;
+  --lg-blue: #2140a6;         /* royal blue: white on it 8.7:1 */
+  --lg-maroon: #7a1f2b;       /* 9.6:1 on bg; white on it 10.6:1 */
+  --lg-tint: #fbe8ea;         /* soft red: ink on it 16:1 */
+  --lg-blue-soft: #e5eafb;    /* soft blue: ink on it 16:1 */
+  --lg-ok: #2140a6;
+  --lg-warn: #7a1f2b;
+  --lg-danger: #7a1f2b;
   --lg-tabbar-h: 64px;
 }
 @media (prefers-color-scheme: dark) {
   body.lg {
-    --fam-accent: #7fd3a6;     /* 10:1 on the dark background */
-    --fam-accent-ink: #0d2418; /* 9.6:1 on the felt */
-    --lg-felt-soft: #1f3a2c;
-    --lg-ok: #8fd1b2;
-    --lg-warn: #f2b56b;
-    --lg-danger: #f08c8c;
+    --fam-bg: #0f0f10;
+    --fam-surface: #1b1a1a;
+    --fam-surface-2: #262424;
+    --fam-ink: #f6f3ee;       /* 17:1 on bg */
+    --fam-ink-soft: #bdb7b0;  /* 9.6:1 on bg */
+    --fam-line: #35312f;
+    --fam-accent: #ff6f6f;    /* 7.0:1 on bg; dark text on it 7.4:1 */
+    --fam-accent-ink: #1a0507;
+    --fam-focus: #94a9ff;     /* 8.6:1 on bg */
+    --lg-red: #ff6f6f;
+    --lg-back: #8e0f1a;       /* white on it 9.4:1 */
+    --lg-black: #000000;
+    --lg-blue: #94a9ff;
+    --lg-maroon: #f0a3ae;     /* 9.4:1 on bg */
+    --lg-tint: #3a1519;
+    --lg-blue-soft: #19213f;
+    --lg-ok: #94a9ff;
+    --lg-warn: #f0a3ae;
+    --lg-danger: #f0a3ae;
   }
 }
+
+/* header: a red card-back band with a fine diamond lattice and a white inner rule */
+.lg .fam-header {
+  background-color: var(--lg-back);
+  background-image:
+    repeating-linear-gradient(45deg, rgb(255 255 255 / .10) 0 1px, transparent 1px 9px),
+    repeating-linear-gradient(-45deg, rgb(255 255 255 / .10) 0 1px, transparent 1px 9px);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  border-bottom: 0;
+  box-shadow: inset 0 -4px 0 var(--lg-back), inset 0 -6px 0 rgb(255 255 255 / .85);
+  color: #fff;
+}
+.lg .fam-header__title { color: #fff; letter-spacing: .02em; }
+.lg .fam-header .fam-btn--quiet { color: #fff; }
+.lg .fam-header .fam-btn--quiet:hover { background: rgb(255 255 255 / .16); }
+.lg .fam-header :focus-visible { outline-color: #fff; }
 
 .lg .app { padding-top: var(--fam-space-4); padding-bottom: calc(var(--lg-tabbar-h) + var(--fam-safe-bottom) + var(--fam-space-6)); }
 .lg h2 { font-size: var(--fam-size-3); margin-bottom: var(--fam-space-2); }
@@ -34,13 +78,13 @@ body.lg {
 /* header: keep the title room on a 375px phone */
 .lg .fam-header { gap: var(--fam-space-1); }
 @media (max-width: 400px) { .lg-backlink__text { display: none; } }
-#lg-gear[aria-current="page"] { color: var(--fam-accent); background: var(--fam-surface-2); }
+.lg .fam-header #lg-gear[aria-current="page"] { color: var(--lg-back); background: #fff; }
 
 /* status badges under the header */
 .lg-statusbar { display: flex; flex-wrap: wrap; gap: var(--fam-space-2); margin-bottom: var(--fam-space-3); }
 .lg-badge--demo { background: #fff2c7; color: #5c4300; border: 1px dashed #8a6a00; }
 .lg-badge--offline { background: var(--fam-surface-2); color: var(--fam-ink); }
-.lg-badge--sync { background: var(--lg-felt-soft); color: var(--fam-ink); }
+.lg-badge--sync { background: var(--lg-blue-soft); color: var(--fam-ink); box-shadow: inset 0 0 0 1px var(--lg-blue); }
 @media (prefers-color-scheme: dark) { .lg-badge--demo { background: #3d3212; color: #ffe08a; border-color: #b8952b; } }
 
 /* bottom tab bar */
@@ -75,7 +119,7 @@ body.lg {
 .lg-empty { color: var(--fam-ink-soft); padding: var(--fam-space-4); text-align: center; background: var(--fam-surface-2); border-radius: var(--fam-radius-sm); }
 .lg-error { color: var(--lg-danger); font-weight: 600; margin: var(--fam-space-2) 0; }
 .lg-error:empty { display: none; }
-.lg-eyebrow { text-transform: uppercase; letter-spacing: .06em; font-size: .8125rem; font-weight: 700; color: var(--fam-accent); margin-bottom: var(--fam-space-1); }
+.lg-eyebrow { text-transform: uppercase; letter-spacing: .06em; font-size: .8125rem; font-weight: 700; color: var(--lg-maroon); margin-bottom: var(--fam-space-1); }
 .lg-code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; overflow-wrap: anywhere; }
 .lg-actions { display: flex; flex-wrap: wrap; gap: var(--fam-space-2); margin-top: var(--fam-space-3); }
 .lg-actions--split { justify-content: space-between; align-items: center; }
@@ -83,7 +127,7 @@ body.lg {
 .lg-grow { flex: 1; min-width: 0; }
 .lg-back { margin: 0 0 var(--fam-space-2) calc(-1 * var(--fam-space-3)); }
 .lg-btn--danger { background: var(--lg-danger); color: #fff; }
-@media (prefers-color-scheme: dark) { .lg-btn--danger { color: #2a0e10; } }
+@media (prefers-color-scheme: dark) { .lg-btn--danger { color: #1a0507; } }
 .lg-btn--danger-outline { color: var(--lg-danger); }
 .lg-list { list-style: none; margin: 0 0 var(--fam-space-3); padding: 0; border: 1px solid var(--fam-line); border-radius: var(--fam-radius-sm); background: var(--fam-surface); overflow: hidden; }
 .lg-list > li { padding: var(--fam-space-3); border-top: 1px solid var(--fam-line); }
@@ -116,7 +160,6 @@ body.lg {
 .lg-hist.is-dropped .lg-hist__pts { text-decoration: line-through; color: var(--fam-ink-soft); }
 
 /* calendar */
-.lg-next { border-left: 6px solid var(--fam-accent); }
 .lg-next__date { font-family: var(--fam-font-display); font-size: var(--fam-size-2); font-weight: 700; margin: 0; }
 .lg-next__time { font-size: var(--fam-size-1); margin-bottom: var(--fam-space-2); }
 .lg-dl { display: grid; grid-template-columns: auto 1fr; gap: 2px var(--fam-space-3); margin: 0; }
@@ -129,16 +172,16 @@ body.lg {
 .lg-event__line { font-size: .9375rem; }
 .lg-event__actions { display: flex; flex-direction: column; gap: var(--fam-space-1); align-items: flex-end; }
 .lg-event.is-cancelled .lg-event__date strong { text-decoration: line-through; }
-.lg-status--scheduled { background: var(--lg-felt-soft); color: var(--fam-ink); }
+.lg-status--scheduled { background: var(--lg-blue-soft); color: var(--fam-ink); }
 .lg-status--played { background: var(--fam-surface-2); color: var(--fam-ink-soft); }
 .lg-status--cancelled { background: var(--fam-surface-2); color: var(--lg-danger); }
-.lg-status--paid { background: var(--lg-felt-soft); color: var(--fam-ink); }
+.lg-status--paid { background: var(--lg-blue-soft); color: var(--fam-ink); }
 .lg-status--owes { background: color-mix(in srgb, var(--lg-warn) 16%, var(--fam-surface)); color: var(--fam-ink); }
 
 /* night calculator */
 .lg-steps { display: flex; gap: 4px; list-style: none; padding: 0; margin: 0 0 var(--fam-space-3); counter-reset: s; }
 .lg-steps li { flex: 1; text-align: center; font-size: .8125rem; font-weight: 600; color: var(--fam-ink-soft); padding-top: 6px; border-top: 4px solid var(--fam-line); }
-.lg-steps li.is-done { border-top-color: color-mix(in srgb, var(--fam-accent) 45%, var(--fam-line)); }
+.lg-steps li.is-done { border-top-color: var(--lg-blue); }
 .lg-steps li.is-on { border-top-color: var(--fam-accent); color: var(--fam-ink); }
 .lg-picklist { list-style: none; padding: 0; margin: 0 0 var(--fam-space-3); display: grid; gap: var(--fam-space-2); }
 .lg-pick {
@@ -186,7 +229,7 @@ body.lg {
 .lg-places { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr)); gap: var(--fam-space-1); }
 .lg-places li { display: flex; flex-direction: column; align-items: center; padding: var(--fam-space-2) 0; background: var(--fam-surface); border: 1px solid var(--fam-line); border-radius: var(--fam-radius-sm); font-variant-numeric: tabular-nums; }
 .lg-places li span { font-size: .8125rem; color: var(--fam-ink-soft); font-weight: 600; }
-.lg-places li.is-next { border: 2px solid var(--fam-accent); background: var(--lg-felt-soft); }
+.lg-places li.is-next { border: 2px solid var(--fam-accent); background: var(--lg-tint); }
 .lg-calc__n { font-weight: 700; font-size: var(--fam-size-1); }
 .lg-post-status:empty { display: none; }
 .lg-post-status { font-weight: 600; }
@@ -194,13 +237,13 @@ body.lg {
 .lg-done__icon { font-size: 2.5rem; color: var(--fam-accent); margin: 0; }
 .lg-done .lg-actions { justify-content: center; }
 .lg-details { margin: var(--fam-space-3) 0; }
-.lg-details > summary { min-height: var(--fam-tap); display: flex; align-items: center; cursor: pointer; font-weight: 700; color: var(--fam-accent); }
+.lg-details > summary { min-height: var(--fam-tap); display: flex; align-items: center; cursor: pointer; font-weight: 700; color: var(--lg-blue); }
 
 /* money */
 .lg-vegas__amt { font-size: var(--fam-size-1); margin-bottom: var(--fam-space-2); }
 .lg-vegas__amt strong { font-family: var(--fam-font-display); font-size: var(--fam-size-3); }
 .lg-progress { height: 16px; border-radius: 999px; background: var(--fam-surface-2); overflow: hidden; border: 1px solid var(--fam-line); }
-.lg-progress span { display: block; height: 100%; background: var(--fam-accent); border-radius: 999px; min-width: 4px; }
+.lg-progress span { display: block; height: 100%; background: var(--lg-blue); border-radius: 999px; min-width: 4px; }
 .lg-dues li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--fam-space-2); }
 .lg-dues__name { flex: 1; min-width: 8rem; font-weight: 600; }
 .lg-dues__paid { color: var(--fam-ink-soft); font-size: .875rem; font-variant-numeric: tabular-nums; }
@@ -218,7 +261,7 @@ body.lg {
 .lg-rich ul, .lg-rich ol, .lg-auto ul { padding-left: 1.25rem; }
 .lg-rich h3, .lg-rich h4 { margin: var(--fam-space-3) 0 var(--fam-space-2); }
 .lg-rich > :last-child { margin-bottom: 0; }
-.lg-auto { margin-top: var(--fam-space-3); padding: var(--fam-space-3); background: var(--lg-felt-soft); border-radius: var(--fam-radius-sm); }
+.lg-auto { margin-top: var(--fam-space-3); padding: var(--fam-space-3); background: var(--lg-blue-soft); border-left: 4px solid var(--lg-blue); border-radius: var(--fam-radius-sm); }
 .lg-auto ul { margin: 0; }
 .lg-preview { padding: var(--fam-space-3); border: 1px dashed var(--fam-line); border-radius: var(--fam-radius-sm); min-height: 3rem; }
 .lg-mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
@@ -292,3 +335,52 @@ body.lg {
 @media (prefers-reduced-motion: reduce) {
   .lg-tile, .lg-toast, .lg-group > summary::after { transition: none; }
 }
+
+/* ---- the deck: details that make it read as playing cards ---- */
+
+/* black tab bar; the open tab gets a red top edge, like a red-suit index */
+.lg-tabbar { background: var(--lg-black); border-top: 1px solid #000; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.lg-tabbar a { color: #c9c5c0; }                       /* 11:1 on black */
+.lg-tabbar a[aria-current="page"] { color: #fff; border-top-color: #ff4d5a; }
+.lg-tabbar a:active { background: #2a2a2a; }
+.lg-tabbar a:focus-visible { outline-color: #fff; outline-offset: -3px; }
+
+/* cards look like card faces: white, square-ish corners, a fine inner frame */
+.lg .fam-card { border-radius: 12px; box-shadow: var(--fam-shadow), inset 0 0 0 5px var(--fam-surface), inset 0 0 0 6px var(--fam-line); }
+
+/* the Next game card is a face card with corner indices */
+.lg .lg-next { position: relative; border-left: 1px solid var(--fam-line); padding-left: calc(var(--fam-space-4) + 1.4rem); padding-right: calc(var(--fam-space-4) + 1.4rem); }
+.lg-next::before, .lg-next::after {
+  position: absolute; font: 700 1.125rem/1.1 var(--fam-font-display); pointer-events: none;
+}
+.lg-next::before { content: "A\A♠"; content: "A\A♠" / ""; white-space: pre; text-align: center; top: 13px; left: 12px; color: var(--fam-ink); }
+.lg-next::after { content: "A\A♥"; content: "A\A♥" / ""; white-space: pre; text-align: center; bottom: 13px; right: 12px; color: var(--lg-red); transform: rotate(180deg); }
+
+/* poker chip: red with white edge spots */
+.lg-chip {
+  background:
+    radial-gradient(circle, var(--lg-back) 0 56%, #fff 57% 61%, transparent 62%),
+    repeating-conic-gradient(#fff 0 18deg, var(--lg-back) 18deg 45deg);
+  color: #fff; box-shadow: 0 0 0 1px var(--fam-line);
+  font-size: 1.15rem;
+}
+
+/* the leader's rank is a red pip; ranks read like card indices */
+.lg-standings tbody td:first-child { font-family: var(--fam-font-display); font-weight: 700; }
+.lg-standings tr.is-top td:first-child { color: var(--lg-red); }
+
+/* view headings get a small spade pip (hidden from screen readers) */
+.lg-view > h2::after, .lg-titlerow h2::after { content: " ♠"; content: " ♠" / ""; color: var(--fam-ink); font-size: .7em; vertical-align: .12em; }
+
+/* selected tiles are red card backs; bust tiles get a maroon edge */
+.lg-tile.is-on {
+  background-image:
+    repeating-linear-gradient(45deg, rgb(255 255 255 / .09) 0 1px, transparent 1px 8px),
+    repeating-linear-gradient(-45deg, rgb(255 255 255 / .09) 0 1px, transparent 1px 8px);
+}
+.lg-tile--bust { border-color: color-mix(in srgb, var(--lg-maroon) 55%, var(--fam-line)); }
+
+/* settings group titles and the rules contents use the accents */
+.lg-group > summary h3 { color: var(--lg-maroon); }
+.lg-toc a { box-shadow: inset 0 0 0 1px var(--fam-line); border-radius: 999px; background: var(--fam-surface); }
+.lg-toc a:hover { box-shadow: inset 0 0 0 2px var(--lg-blue); }
