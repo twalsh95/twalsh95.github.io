@@ -1,6 +1,6 @@
 # Smarter DM (optional AI)
 
-The game plays fully offline. "Smarter DM (uses AI)" is a setting a player can turn on to have an AI read their typed actions more flexibly than the built-in keyword matcher. It is **off by default**, and turning it off (or losing the connection) silently brings back the offline matcher.
+The game plays fully offline. "Smarter DM (uses AI)" is a setting a player can turn on to have an AI read their typed actions more flexibly than the built-in keyword matcher. It is **off by default**, it needs the player's own API key, and turning it off (or losing the connection) silently brings back the offline matcher.
 
 ## What it does
 
@@ -25,18 +25,20 @@ Party members' names are replaced with their class ("the fighter") before anythi
 
 ## Where it goes
 
-Two ways to connect, chosen in Settings:
+There is no game server. The player picks an AI company in Settings and pastes their own API key; requests go straight from the browser to that company, which bills the player's own account.
 
-1. **Game proxy (access code):** requests go to this game's own Cloudflare Worker (`proxy/`), which holds the Anthropic API key as a secret, checks the origin and an access code, rate-limits, caps spending, writes the prompt itself from a fixed request shape, and calls Claude Haiku 5.5. It stores only running cost and request counts. See [proxy/README.md](../proxy/README.md).
-2. **My own Anthropic key:** the player pastes their own API key. It is stored only in that browser and sent only to `api.anthropic.com`, which bills the player's own account.
+| Company | Model | Sent to |
+|---|---|---|
+| Anthropic (Claude) | `claude-haiku-5-5` | `api.anthropic.com` |
+| OpenAI (ChatGPT) | `gpt-6-luna` (reasoning off, `store: false`) | `api.openai.com` |
+| Google (Gemini) | `gemini-3.1-flash-lite` (minimal thinking) | `generativelanguage.googleapis.com` |
 
-Anthropic processes the request under its API terms; the game keeps nothing about it.
+All three get the same prompt, context, and answer schema, and their answers go through the same checks. A chat subscription (ChatGPT Plus, Claude Pro, Gemini Advanced) is not an API key: players need a key from the company's developer console, with billing set up. Each company processes the request under its own API terms; the game keeps nothing about it.
 
 ## What is stored
 
-- On the device: the on/off settings, plus the access code or own key under a separate `secret:ai` record. Exports never include it ("Export all saves" skips it), and "Forget AI settings on this device" deletes it.
+- On the device: the on/off settings, the chosen company, and the player's keys under a separate `secret:ai` record. Exports never include it ("Export all saves" skips it), and "Forget AI settings on this device" deletes it.
 - In saves: the AI's checked answer becomes part of the command that used it (`{ t: 'freeText', text, aiInterp }`, `{ t: 'aiFlavor', sceneId, text }`). That is what lets a saved game replay exactly from its command log without calling the AI again.
-- In the Worker: one counter per month (estimated spend and request counts). Request logs are off.
 
 ## Guardrails
 
@@ -47,20 +49,20 @@ Anthropic processes the request under its API terms; the game keeps nothing abou
 
 ## Timeouts and failures
 
-The game waits up to 6 seconds ("The DM is thinking…", with a "Use the quick reading instead" button). A timeout, network error, refusal, spending cap, or invalid answer all fall back to the offline matcher.
+The game waits up to 6 seconds ("The DM is thinking…", with a "Use the quick reading instead" button). A timeout, network error, refusal, rejected key, empty account, or invalid answer all fall back to the offline matcher.
 
 ## Cost
 
-Claude Haiku 5.5 costs $0.10 per million input tokens and $0.50 per million output tokens. A free-text reading is about 1,500-2,500 tokens in and 300-600 out, roughly **$0.0005 each**. With scene color on, add about $0.0003 per new scene.
+The player pays their own AI company. A free-text reading is about 1,500-2,500 tokens in and 300-600 out; scene color is smaller.
 
-| Use | Per month |
-|---|---|
-| 1,000 typed actions + 1,000 scene arrivals | about $0.80 |
-| A heavy month (3,000 + 3,000) | about $2.40 |
+| Company | Price per million tokens (in / out) | Per typed action | 1,000 actions + 1,000 scene arrivals |
+|---|---|---|---|
+| Anthropic, Claude Haiku 5.5 | $0.10 / $0.50 | about $0.0005 | about $0.80 |
+| OpenAI, GPT-6 Luna | $0.10 / $0.50 | about $0.0005 | about $0.80 |
+| Google, Gemini 3.1 Flash-Lite | $0.25 / $1.50 | about $0.0012 | about $1.90 |
 
-The proxy stops at `MONTHLY_CAP_USD` (default $5), and a $5 spend limit on the Anthropic Console workspace is the hard backstop. Cloudflare's free plan covers the Worker. With your own key, use is billed to your own account.
+Google also has a free tier for Gemini; check Google's terms for how free-tier requests may be used. Players should set a monthly spending limit on their key in the company's console. The game owner pays nothing.
 
 ## Turning it off
 
-- **For a player:** Settings, then untick "Smarter DM (uses AI)". "Forget AI settings on this device" also deletes the stored code or key.
-- **For everyone:** delete or disable the Worker, or change `TABLE_KEYS` to revoke codes. The game falls back to offline on its own.
+Settings, then untick "Smarter DM (uses AI)". "Forget AI settings on this device" also deletes the stored keys. Deleting the key in the company's console stops it everywhere.

@@ -27,4 +27,4 @@ node tools/pack-decrypt.mjs     recover pack sources into the private folder
 ```
 The pack tools read the passkey from `PACK_PASSKEY` or prompt for it. They never print or store it.
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/SCHEMAS.md](docs/SCHEMAS.md), and [docs/AI.md](docs/AI.md). The optional AI proxy lives in `proxy/` with its own deploy notes.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/SCHEMAS.md](docs/SCHEMAS.md), and [docs/AI.md](docs/AI.md). The optional Smarter DM uses each player's own Anthropic, OpenAI, or Gemini API key; there is no game server.

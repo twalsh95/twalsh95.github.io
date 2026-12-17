@@ -14,8 +14,7 @@ core/text.js                      conditions, templating, anti-repeat narration
 core/variety.js                   story slots, event decks, loot, quirk items, NPCs, encounter budgets
 core/lexicon.js                   free-text interpretation for "Try something creative" (the offline matcher)
 core/interp.js                    optional AI: request shape, prompt, and answer validators (pure, no network)
-ui/ai-client.js                   optional AI: Offline / Remote (proxy) / Direct (own key) interpreters; the only code that calls out
-proxy/                            the game's own Cloudflare Worker for the AI (deployed by hand)
+ui/ai-client.js                   optional AI: Offline / own-key interpreters (Anthropic, OpenAI, Gemini); the only code that calls out
 core/characters.js                sheets, validation, party building, companion scaling
 core/validate.js                  campaign + pack validators and the consistency checker
 core/rng.js                       seeded ChaCha20 random streams, rejection-sampled dice
