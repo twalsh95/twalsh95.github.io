@@ -187,6 +187,10 @@
   (function gift() {
     if (!GIFT) return;
     var dlg = document.getElementById('gift');
+    // the note stays hidden until its placeholder text is replaced with a real message
+    var ready = !/\[[^\]]*\]/.test(dlg.textContent);
+    document.getElementById('back-hub').hidden = false;
+    if (!ready) return;
     document.querySelectorAll('.gift-only').forEach(function (el) { el.hidden = false; });
     document.getElementById('gift-open').addEventListener('click', function () { dlg.showModal(); });
     document.getElementById('gift-close').addEventListener('click', function () { dlg.close(); });
