@@ -828,10 +828,12 @@
 
 <script type="module">
 // ══════════════════════════════════════════════
-//  ON-DEVICE STORAGE
-//  This copy keeps everything in one IndexedDB database on this device.
-//  Nothing is sent anywhere and there is no sign-in. Backup (top bar)
-//  downloads a file of everything; restoring a backup reads that file back.
+//  STORAGE
+//  Signed in on his studio page: everything saves online (Firestore, under
+//  his account), with Firebase's offline copy so writing never waits for the
+//  internet. Signed out: everything stays in one IndexedDB database on this
+//  device, as before. Backup (top bar) downloads a file of everything either
+//  way; restoring a backup reads that file back.
 //  The helpers below keep the names the rest of the app already uses
 //  (where, orderBy, limit, serverTimestamp), so the tools are unchanged.
 // ══════════════════════════════════════════════
@@ -892,8 +894,8 @@ function plainValue(v){
   return v;
 }
 
-// One object store, "records": { key: "<collection>/<id>", col, id, data }.
-const LocalDB = (() => {
+// On this device: one object store, "records": { key: "<collection>/<id>", col, id, data }.
+const DeviceDB = (() => {
   let opening = null, memory = null;
   function open(){
     if(opening) return opening;
@@ -955,6 +957,117 @@ const LocalDB = (() => {
       records.forEach(r => s.put(rec(r.col, r.id, r.data)));
       await finished(t);
     }
+  };
+})();
+
+// Online: the same records as Firestore documents under
+// users/{uid}/narrative-studio/{collection~id}, each { col, id, json }.
+// The record is kept as a JSON string so any shape the tools save is accepted.
+// Writes don't wait for the server: Firebase applies them to its offline copy
+// at once and sends them when it can, so saving never hangs without internet.
+const CLOUD_APP = 'narrative-studio';
+let cloudApi = null;
+function makeCloudDB(cloud){
+  const docId = (col, id) => (col + '~' + id).replace(/\//g, '%2F');
+  const ref = (col, id) => cloud.appDoc(CLOUD_APP, docId(col, id));
+  const toRec = snap => {
+    const v = snap.data();
+    let data = {};
+    try { data = JSON.parse(v.json); } catch(e){ /* unreadable record: treat as empty */ }
+    return { key: v.col + '/' + v.id, col: v.col, id: v.id, data };
+  };
+  let lastWarned = 0;
+  const report = e => {
+    console.warn('Online save failed:', e);
+    if(Date.now() - lastWarned < 30000) return;
+    lastWarned = Date.now();
+    toast(/permission/.test((e && e.code) || '') ? 'This account can’t save here. Sign in again on your studio page.' : 'Couldn’t save online just now. Your work is kept on this device and will try again.', 'error');
+  };
+  const body = (col, id, data) => {
+    const json = JSON.stringify(data);
+    if(json.length > 900000) toast('“' + (data.title || data.name || 'This item') + '” is close to the size limit for one save. Split it into two documents to be safe.', 'error');
+    return { col, id: String(id), json, savedAt: Date.now() };
+  };
+  return {
+    isCloud: true,
+    async open(){ return null; },
+    isMemory(){ return false; },
+    async get(col, id){ const s = await cloud.getDoc(ref(col, id)); return s.exists() ? toRec(s) : null; },
+    async all(col){
+      const c = cloud.appCollection(CLOUD_APP);
+      const s = await cloud.getDocs(col ? cloud.query(c, cloud.where('col', '==', col)) : c);
+      return s.docs.map(toRec);
+    },
+    async put(col, id, data){ cloud.setDoc(ref(col, id), body(col, id, data)).catch(report); },
+    async remove(keys){
+      keys.forEach(k => { const i = k.indexOf('/'); cloud.deleteDoc(ref(k.slice(0, i), k.slice(i + 1))).catch(report); });
+    },
+    // Restore: remove what isn't in the backup, then write the backup's records.
+    async replaceAll(records){
+      const keep = new Set(records.map(r => docId(r.col, r.id)));
+      const existing = await this.all();
+      const ops = [
+        ...existing.filter(r => !keep.has(docId(r.col, r.id))).map(r => b => b.delete(ref(r.col, r.id))),
+        ...records.map(r => b => b.set(ref(r.col, r.id), body(r.col, r.id, r.data))),
+      ];
+      for(let i = 0; i < ops.length; i += 400){
+        const batch = cloud.writeBatch(cloud.db);
+        ops.slice(i, i + 400).forEach(op => op(batch));
+        batch.commit().catch(report);
+      }
+    }
+  };
+}
+
+// The first time he signs in on a device, stories already on that device are
+// copied up, unless his online space already has stories.
+async function copyDeviceToCloud(cloudDB, user){
+  const flag = 'copiedOnline:' + user.uid;
+  if(prefStore.get(flag)) return;
+  const local = await DeviceDB.all();
+  if(local.length){
+    const online = await cloudDB.all('projects');
+    if(!online.length){
+      for(const r of local) await cloudDB.put(r.col, r.id, r.data);
+      setTimeout(() => toast('Your stories on this device are now saved online too.'), 600);
+    }
+  }
+  prefStore.set(flag, String(Date.now()));
+}
+
+async function connectCloud(){
+  try {
+    cloudApi = await import('../cloud/cloud.js');
+    if(!cloudApi.configured) return null;
+    const user = await Promise.race([cloudApi.whenReady(), new Promise(r => setTimeout(() => r(null), 4000))]);
+    if(!user) return null;
+    const cloudDB = makeCloudDB(cloudApi);
+    await copyDeviceToCloud(cloudDB, user);
+    // Signed out (or someone else signed in) on another page: start over.
+    cloudApi.onUserChange(u => { if(!u || u.uid !== user.uid) location.reload(); });
+    return cloudDB;
+  } catch(e){
+    console.warn('Online saving is unavailable; using this device.', e);
+    return null;
+  }
+}
+
+// What the app uses: online when signed in, this device otherwise.
+const LocalDB = (() => {
+  let backend = DeviceDB, opening = null;
+  return {
+    open(){
+      if(!opening) opening = (async () => { await DeviceDB.open(); const c = await connectCloud(); if(c) backend = c; })();
+      return opening;
+    },
+    isMemory(){ return backend.isMemory(); },
+    isCloud(){ return !!backend.isCloud; },
+    cloudOffered(){ return !!(cloudApi && cloudApi.configured); },
+    get: (...a) => backend.get(...a),
+    all: (...a) => backend.all(...a),
+    put: (...a) => backend.put(...a),
+    remove: (...a) => backend.remove(...a),
+    replaceAll: (...a) => backend.replaceAll(...a),
   };
 })();
 
@@ -1256,7 +1369,7 @@ async function restoreBackup(file){
   p1.textContent = 'It has ' + stories + ' stor' + (stories === 1 ? 'y' : 'ies')
     + (made && !isNaN(made) ? ' and was made ' + made.toLocaleDateString() + '.' : '.');
   const p2 = el('p', { style:'color:var(--fg3);font-size:13px;margin-top:8px;' });
-  p2.textContent = 'Everything in Narrative Studio on this device will be replaced with what is in the file. If you want to keep what is here now, close this and download a backup first.';
+  p2.textContent = (LocalDB.isCloud() ? 'Everything in Narrative Studio (saved online) will be replaced' : 'Everything in Narrative Studio on this device will be replaced')+' with what is in the file. If you want to keep what is here now, close this and download a backup first.';
   const footer = el('div', { class:'modal-footer' });
   const cancel = el('button', { class:'btn btn-ghost', onclick:() => overlay.remove() }); cancel.textContent = 'Cancel';
   const go = el('button', { class:'btn btn-danger', onclick: async () => {
@@ -1284,7 +1397,7 @@ function openBackupModal(){
   const modal = el('div', { class:'modal' });
   const title = el('div', { class:'modal-title' }); title.textContent = 'Backup';
   const p1 = el('p', { style:'color:var(--fg2);font-size:14px;' });
-  p1.textContent = 'Your stories are saved in this browser on this device only. Download a backup now and then, so you can get them back if the browser is cleared or you switch devices.';
+  p1.textContent = LocalDB.isCloud() ? 'Your stories are saved online to your account, so they’re safe if this browser is cleared. A backup file is an extra copy you can keep yourself.' : 'You’re not signed in, so your stories are saved in this browser on this device only. Sign in on your studio page to save them online, or download a backup now and then.';
   const last = lastBackupAt();
   const p2 = el('p', { style:'color:var(--fg3);font-size:13px;margin-top:8px;' });
   p2.textContent = last ? 'Last backup: ' + new Date(last).toLocaleDateString() + '.' : 'No backup yet.';
@@ -1431,9 +1544,9 @@ async function renderHome(container){
   hero.appendChild(newBtn);
   wrap.appendChild(hero);
 
-  // Backup reminder: stories live only on this device, so nudge after two weeks.
+  // Backup reminder: only when signed out, since stories then live only on this device.
   const lastBackup = lastBackupAt();
-  if(projects.length && Date.now() - lastBackup > 14*24*60*60*1000){
+  if(!LocalDB.isCloud() && projects.length && Date.now() - lastBackup > 14*24*60*60*1000){
     const nudge = el('div',{class:'backup-nudge'});
     const msg = el('span');
     msg.textContent = lastBackup
@@ -9779,6 +9892,10 @@ window.addEventListener('popstate', e => {
   await loadUserTheme();
   openRequestedPage(requestedHash);
   if(LocalDB.isMemory()) toast('This browser is not keeping your work. Use Backup to save a copy before you leave.', 'error');
+  else if(LocalDB.cloudOffered() && !LocalDB.isCloud() && !sessionStorage.getItem(STORE_PREFIX + ':signinHint')){
+    sessionStorage.setItem(STORE_PREFIX + ':signinHint', '1');
+    toast('Not signed in: this saves on this device only. Sign in on your studio page to save online.', 'error');
+  }
 })();
 </script>
 </body>
