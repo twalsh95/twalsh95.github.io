@@ -53,6 +53,24 @@
     .hub-card--soon .fam-badge { align-self: flex-start; margin-top: auto; }
 
     .hub-msg { text-align: center; color: var(--fam-ink-soft); }
+
+    /* Sign-in: one account for every app's online saving. */
+    .account { margin: 0 0 var(--fam-space-5); padding: var(--fam-space-4) var(--fam-space-5);
+      border: 1px solid var(--fam-line); border-radius: var(--fam-radius); background: var(--fam-surface); box-shadow: var(--fam-shadow); }
+    .account[hidden] { display: none; }
+    .account h2 { font-family: var(--fam-font-display); font-size: var(--fam-size-2); margin: 0 0 var(--fam-space-1); }
+    .account p { margin: 0 0 var(--fam-space-3); color: var(--fam-ink-soft); }
+    .account form { display: grid; gap: var(--fam-space-3); }
+    .account label { display: grid; gap: 4px; font-weight: 600; }
+    .account input { font: inherit; min-height: 44px; padding: 8px 12px; border: 1px solid var(--fam-line);
+      border-radius: calc(var(--fam-radius) / 2); background: var(--fam-bg, transparent); color: var(--fam-ink); width: 100%; box-sizing: border-box; }
+    .account input:focus { outline: 2px solid var(--fam-pine); outline-offset: 1px; }
+    .account__row { display: flex; flex-wrap: wrap; gap: var(--fam-space-2); align-items: center; }
+    .account .fam-btn { min-height: 44px; }
+    .account__msg { min-height: 1.4em; margin: 0; font-size: 0.95em; }
+    .account__msg.is-error { color: #b3261e; }
+    @media (prefers-color-scheme: dark) { .account__msg.is-error { color: #f2b8b5; } }
+    .account__who { font-weight: 600; color: var(--fam-ink); word-break: break-all; }
   </style>
 </head>
 <body>
@@ -82,7 +100,34 @@
 
   <main class="fam-wrap">
     <section class="studio-intro">
-      <p>Your own copies of the studio apps. Everything you make stays on this device.</p>
+      <p>Your own copies of the studio apps.</p>
+    </section>
+
+    <!-- Shown only once online saving is set up (cloud/config.js). -->
+    <section class="account" id="account" hidden aria-labelledby="account-heading">
+      <div id="account-out" hidden>
+        <h2 id="account-heading">Sign in</h2>
+        <p>Sign in once and your work saves online, so it’s safe if this browser is cleared and it follows you to other devices.</p>
+        <form id="signin-form" novalidate>
+          <label>Email
+            <input type="email" name="email" autocomplete="username" inputmode="email" required>
+          </label>
+          <label>Password
+            <input type="password" name="password" autocomplete="current-password" required>
+          </label>
+          <div class="account__row">
+            <button class="fam-btn" type="submit">Sign in</button>
+            <button class="fam-btn fam-btn--quiet" type="button" id="forgot-btn">Forgot password?</button>
+          </div>
+          <p class="account__msg" id="signin-msg" role="status" aria-live="polite"></p>
+        </form>
+      </div>
+      <div id="account-in" hidden>
+        <p>Signed in as <span class="account__who" id="account-who"></span>. Your work saves online and on this device. (Claymation saves on this device only.)</p>
+        <div class="account__row">
+          <button class="fam-btn fam-btn--outline" type="button" id="signout-btn">Sign out</button>
+        </div>
+      </div>
     </section>
 
     <ul class="hub-list" id="apps" aria-live="polite"></ul>
@@ -123,6 +168,46 @@
           list.appendChild(el('li', { className: 'hub-msg', text: 'Your apps didn’t load. Check your connection and refresh.' }));
         });
     });
+  </script>
+  <script type="module">
+    import * as cloud from './cloud/cloud.js';
+
+    const box = document.getElementById('account');
+    const outEl = document.getElementById('account-out');
+    const inEl = document.getElementById('account-in');
+    const form = document.getElementById('signin-form');
+    const msg = document.getElementById('signin-msg');
+    const say = (text, isError) => { msg.textContent = text || ''; msg.classList.toggle('is-error', !!isError); };
+
+    if (cloud.configured) {
+      box.hidden = false;
+      cloud.onUserChange((user) => {
+        outEl.hidden = !!user;
+        inEl.hidden = !user;
+        if (user) document.getElementById('account-who').textContent = user.email || 'your account';
+      });
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = form.querySelector('[type=submit]');
+        btn.disabled = true; say('Signing in…');
+        try {
+          await cloud.signIn(form.email.value, form.password.value);
+          form.reset(); say('');
+        } catch (err) { say(cloud.friendlyError(err), true); }
+        finally { btn.disabled = false; }
+      });
+
+      document.getElementById('forgot-btn').addEventListener('click', async () => {
+        if (!form.email.value.trim()) { say('Type your email first, then tap “Forgot password?” again.', true); form.email.focus(); return; }
+        try {
+          await cloud.resetPassword(form.email.value);
+          say('If that email has an account, a link to reset the password is on its way.');
+        } catch (err) { say(cloud.friendlyError(err), true); }
+      });
+
+      document.getElementById('signout-btn').addEventListener('click', () => cloud.signOutUser());
+    }
   </script>
 </body>
 </html>
