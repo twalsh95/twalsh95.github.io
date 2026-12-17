@@ -539,8 +539,8 @@ async function submitFreeText(v, text) {
   if (APP.aiBusy?.token !== token) return; // the player chose the quick reading meanwhile
   APP.aiBusy = null;
   const pre = raw ? validateAiAnswer(raw, allowedFromView(v, APP.base.common, APP.base.srd)) : null;
-  if (raw && !pre.ok && APP.settings.debug) toast(`Smarter DM answer not used (${pre.why}).`);
-  if (!raw && !pre) toast('The Smarter DM couldn\'t answer just now, so the DM used the quick reading.', 3000);
+  if (raw && !pre.ok) toast(pre.why === 'unclear' ? 'The Smarter DM wasn\'t sure what you meant either, so the DM used the quick reading.' : `The Smarter DM's answer didn't pass the game's checks (${pre.why}), so the DM used the quick reading.`, 5000);
+  if (!raw && !pre) toast(`The Smarter DM couldn't answer just now (${it.lastWhy || 'no answer'}), so the DM used the quick reading.`, 5000);
   dispatch({ t: 'freeText', seat: v.you, text, ...(pre?.ok ? { aiInterp: pre.value } : {}) });
 }
 function thinkingPanel() {

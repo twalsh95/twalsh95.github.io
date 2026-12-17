@@ -4,11 +4,16 @@ The game plays fully offline. "Smarter DM (uses AI)" is a setting a player can t
 
 ## What it does
 
-- **Free text:** reads "say what you do" and suggests one of three things: a written option, an improvised check (a skill, a DC, and a short outcome for each result), or an in-character reply from an NPC in the scene. Every reading still goes through "Did you mean…", labelled **Smarter DM**, with the offline readings listed underneath.
+- **Free text:** reads "say what you do" the way a human DM would, following what the player wants even when it isn't a written option. It suggests one of: a written option, an improvised check (a skill, a DC, and a short outcome for each result), an in-character reply from an NPC in the scene, or a fight. Every reading still goes through "Did you mean…", labelled **Smarter DM**, with the offline readings listed underneath.
 - **NPC dialogue:** when you speak to someone in the scene and no written option fits, they answer in a line or two. Talk only: no effects, no roll, and the same decision stays open.
+- **Lasting marks:** an improvised move aimed at an NPC can shift their attitude (at most 2 steps either way; one more on a critical). Charm them and they warm up; threaten them and they remember.
+- **Fights the story didn't plan:** attacking an NPC in the scene becomes a fight, unless the written story still needs that NPC.
+  - *Not needed later:* the player picks the stakes. **Rough them up** runs a short tactical fight; win, and they're knocked out, alive, and hostile (attitude -3). **Fight for real**: win, and they're gone from the game. Losing either way leaves the party on the ground with 1 HP and the NPC a little more hostile.
+  - *Still needed* (named in a scene the party hasn't finished, or a later encounter): **the DM pushes back.** Something in the scene stops the fight (written by the AI), and the move becomes a check instead, usually intimidation or athletics.
+  - The fight itself is built from fixed parts: a stat block from a short list of everyday people and animals (commoner, noble, watchman, bandit, scout, tough, guard hound, wolf, giant rat), up to two unnamed friends, and one of two generic maps. The AI only picks which stat block fits and how many friends join in.
 - **Scene color (optional):** one sentence of sensory detail when the party arrives somewhere. This has its own on/off switch under the AI setting.
 
-The engine stays in charge. The AI never rolls dice, sets DCs outside a narrow range (the scene's improvised DC ±4, within 5-20), applies effects, or changes state. Effects for improvised checks are the same fixed ones the offline version uses.
+The engine stays in charge. The AI never rolls dice, sets DCs outside a narrow range (the scene's improvised DC ±4, within 5-20), or changes state directly. Everything it suggests is checked and clamped, and the effects come from a fixed set: tension and an edge, as in the offline version, plus the attitude shifts and fight outcomes above.
 
 ## What is sent
 

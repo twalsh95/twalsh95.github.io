@@ -4,7 +4,7 @@ import { loadData, makeGame, seatsFor } from './harness.mjs';
 import { computerCommand } from '../core/ai.js';
 import { replay } from '../core/game.js';
 import { validateAiAnswer, validateFlavor, checkRequestShape, buildAiContext, allowedFromView, answerFromMessage, buildMessagesRequest, buildOpenAIRequest, buildGeminiRequest, answerFromOpenAI, answerFromGemini, namesIn, LIMITS } from '../core/interp.js';
-import { OfflineInterpreter, KeyInterpreter, PROVIDERS, pickInterpreter, migrateCreds, interpreterForTest } from '../ui/ai-client.js';
+import { OfflineInterpreter, KeyInterpreter, PROVIDERS, pickInterpreter, migrateCreds, interpreterForTest, SAMPLE } from '../ui/ai-client.js';
 
 const KEYS = { anthropic: 'sk-ant-' + 'x'.repeat(30), openai: 'sk-proj-' + 'y'.repeat(30), gemini: 'AIza' + 'z'.repeat(35) };
 // A well-formed provider response carrying `answer` as its JSON text.
@@ -85,6 +85,13 @@ test('AI answers: garbage and malicious answers are rejected', () => {
     'tiers as array': { ...imp, tiers: ['a', 'b', 'c', 'd'] }
   };
   for (const [name, raw] of Object.entries(bad)) assert(!validateAiAnswer(raw, A).ok, 'should reject: ' + name);
+  // wordy or name-dropping answers are trimmed, not thrown away; unsafe text is still rejected
+  const wordy = validateAiAnswer({ ...imp, why: 'you want to lean on him. ' + 'He looks nervous and keeps glancing at the door, so pressure might work here. '.repeat(3), tiers: { ...imp.tiers, success: 'He cracks. ' + 'He tells you everything he knows about the chest and the man who left it. '.repeat(5) } }, A);
+  assert(wordy.ok && wordy.value.tiers.success.length <= LIMITS.tier && /[.]$/.test(wordy.value.tiers.success) && wordy.value.why.length <= LIMITS.why && wordy.value.why.startsWith('you want to lean on him.'), 'trimmed at a sentence: ' + JSON.stringify(wordy));
+  const terms = validateAiAnswer({ ...imp, label: 'Make an Intimidation check against him', why: 'you want the Fighter to scare him' }, A);
+  assert(terms.ok && terms.value.why, 'skill and class names are game terms: ' + JSON.stringify(terms));
+  const named = validateAiAnswer({ ...imp, why: 'you sound like Zorblax' }, A);
+  assert(named.ok && named.value.why === null, 'an optional line with a new name is dropped, not the answer');
   // a "__proto__" key from JSON can't pollute anything
   const evil = JSON.parse('{"__proto__": {"polluted": 1}, "kind": "option", "optionId": "nope"}');
   assert(!validateAiAnswer(evil, A).ok && ({}).polluted === undefined, 'prototype pollution');
@@ -113,7 +120,7 @@ test('AI context: minimal, names scrubbed, and accepted by the request shape che
   // all three providers get the same prompt, context, and schema
   const oa = buildOpenAIRequest(ctx); const ge = buildGeminiRequest(ctx);
   eq(oa.model, 'gpt-6-luna'); eq(oa.instructions, req.system); eq(oa.input, req.messages[0].content);
-  assert(oa.store === false && oa.reasoning.effort === 'none' && oa.text.format.strict === true && oa.text.format.schema.required.length === 11, 'OpenAI: not stored, no reasoning, strict schema');
+  assert(oa.store === false && oa.reasoning.effort === 'none' && oa.text.format.strict === true && oa.text.format.schema.required.length === Object.keys(oa.text.format.schema.properties).length, 'OpenAI: not stored, no reasoning, strict schema');
   eq(ge.systemInstruction.parts[0].text, req.system); eq(ge.contents[0].parts[0].text, req.messages[0].content);
   assert(ge.generationConfig.responseMimeType === 'application/json' && ge.generationConfig.responseJsonSchema === oa.text.format.schema && ge.generationConfig.thinkingConfig.thinkingLevel === 'minimal', 'Gemini: JSON schema, minimal thinking');
 });
@@ -141,6 +148,23 @@ test('AI fallback: timeouts, errors, refusals and junk all become null (offline)
     const other = Object.keys(KEYS).find((k) => k !== prov && !(prov === 'gemini'));
     if (other) assert(!new KeyInterpreter({ provider: prov, apiKey: KEYS[other] }).ready(), prov + ' rejects a ' + other + ' key');
   }
+  // the reason for a failure is kept, in plain words, without the key
+  const failing = new KeyInterpreter({ provider: 'anthropic', apiKey: KEYS.anthropic, timeoutMs: 60, fetchImpl: async () => ({ ok: false, status: 400, json: async () => ({ type: 'error', error: { type: 'invalid_request_error', message: 'Your credit balance is too low.' } }) }) });
+  eq(await failing.interpretFreeText(ctx), null);
+  assert(/Anthropic said: Your credit balance is too low\. \(400\)/.test(failing.lastWhy) && !failing.lastWhy.includes(KEYS.anthropic), 'error reason: ' + failing.lastWhy);
+  const slow = new KeyInterpreter({ provider: 'openai', apiKey: KEYS.openai, timeoutMs: 40, fetchImpl: () => new Promise(() => {}) });
+  eq(await slow.interpretFreeText(ctx), null); eq(slow.lastWhy, 'took too long');
+  // Test connection asks one real (sample) question after the free key check
+  assert(checkRequestShape(SAMPLE).ok, 'the sample question passes the shape check: ' + checkRequestShape(SAMPLE).why);
+  for (const prov of Object.keys(PROVIDERS)) {
+    const seen = [];
+    const it = new KeyInterpreter({ provider: prov, apiKey: KEYS[prov], timeoutMs: 60, fetchImpl: async (url, init) => { seen.push(init.method); return { ok: true, status: 200, json: async () => (init.method === 'GET' ? {} : wrap[prov](good.talk)) }; } });
+    const r = await it.test();
+    assert(r.ok && /answered a sample question/.test(r.note) && seen.join() === 'GET,POST', prov + ' test: ' + r.note);
+  }
+  // the schema's nullable fields use anyOf, which all three strict modes accept
+  assert(!/"type":\[/.test(JSON.stringify(buildMessagesRequest(ctx).output_config.format.schema)), 'no type-array shorthand in the schema');
+  eq(buildMessagesRequest(ctx).thinking.type, 'disabled', 'Haiku thinking off for speed');
   // refusals, cut-off answers, and prose are dropped for every provider
   eq(answerFromMessage({ stop_reason: 'refusal', content: [] }), null, 'anthropic refusal');
   eq(answerFromMessage({ stop_reason: 'max_tokens', content: [{ type: 'text', text: '{"kind":' }] }), null, 'anthropic truncated');
@@ -212,6 +236,58 @@ test('AI in the engine: improvised checks use the AI\'s outcomes; NPCs answer; f
   eq(F2.log.filter((e) => e.k === 'flavor').length, 1, 'once per visit');
   eq(F3.log.length, S.log.length, 'wrong scene ignored'); eq(F4.log.length, S.log.length, 'bad flavor ignored');
   assert(!F1.error && !F3.error, 'flavor never raises an error');
+});
+
+test('AI fights: attacks start fights, or the DM pushes back when the story needs that NPC', () => {
+  const fight = { kind: 'fight', npcId: 'pell', monster: 'tough', helpers: 1, line: 'Two clerks step between you before a fist can land.', why: 'you went for him',
+    skill: 'intimidation', approach: 'intimidate', dc: 13, label: 'Square up to him', tiers: good.improvise.tiers, moodWin: 3, moodLose: -9 };
+  // Pell matters to scenes still ahead: no fight, the DM steps in, and it becomes a check
+  let S = atPell('AI-FIGHT');
+  const P = game.reduce(S, { t: 'freeText', seat: 's1', text: 'I punch Pell', aiInterp: fight });
+  const pb = P.pending.candidates[0];
+  assert(pb.ai && pb.pushback && pb.improv && !pb.fight && /won't allow a fight/.test(pb.label), 'pushback reading: ' + JSON.stringify(pb));
+  let T = game.reduce(P, { t: 'confirm', seat: 's1', pick: 0 });
+  assert(T.log.some((e) => e.text.includes('Two clerks step between you')), 'the DM narrates the pushback');
+  assert(!T.combat, 'no fight started');
+  // a version of the campaign where Pell isn't needed later: the player picks the stakes
+  const camp = JSON.parse(JSON.stringify(data.campaigns.hollowtooth));
+  for (const ch of camp.chapters) for (const [sid, sc] of Object.entries(ch.scenes)) if (sid !== 'c1_pell') ch.scenes[sid] = JSON.parse(JSON.stringify(sc).replace(/"pell"/g, '"pell_elsewhere"'));
+  const g2 = makeGame({ ...data, campaigns: { ...data.campaigns, hollowtooth: camp } });
+  const opts = initOpts('AI-FIGHT2');
+  let U = g2.init(opts);
+  U = g2.reduce(U, { t: 'choose', seat: 's1', choice: 'askWork' });
+  for (let i = 0; i < 4 && U.pending.kind !== 'choice'; i++) U = g2.reduce(U, U.pending.kind === 'actor' ? { t: 'actor', seat: 's1', char: 'grushka' } : U.pending.kind === 'roll' ? { t: 'roll', seat: 's1' } : { t: 'reroll', seat: 's1', use: 'none' });
+  eq(U.sceneId, 'c1_pell');
+  const F = g2.reduce(U, { t: 'freeText', seat: 's1', text: 'I punch Pell', aiInterp: fight });
+  const picks = F.pending.candidates.filter((c) => c.fight);
+  eq(picks.map((c) => c.stakes).join(','), 'brawl,lethal', 'both stakes offered');
+  const B = g2.reduce(F, { t: 'confirm', seat: 's1', pick: F.pending.candidates.findIndex((c) => c.stakes === 'brawl') });
+  assert(B.combat && B.improvEnc, 'a fight started');
+  const foes = Object.values(B.combat.units).filter((u) => u.team === 'foe');
+  assert(foes.some((u) => u.name === B.npcs.pell.name && u.monster === 'tough') && foes.length === 2, 'the target plus one friend: ' + foes.map((u) => u.name + ':' + u.monster).join());
+  // win the brawl by knocking everyone out, then continue
+  let W = JSON.parse(JSON.stringify(B));
+  for (const u of Object.values(W.combat.units)) if (u.team === 'foe') u.hp = 0;
+  W.combat.result = 'win';
+  W = g2.reduce(W, { t: 'endTurn', seat: W.pending.seat });
+  if (W.pending.kind === 'combatEnd') W = g2.reduce(W, { t: 'continue', seat: W.pending.seat });
+  assert(!W.combat && !W.improvEnc && W.npcs.pell && !W.npcs.pell.gone && W.npcs.pell.attitude === -3, 'brawl: alive and hostile (' + W.npcs.pell.attitude + ')');
+  assert(W.log.some((e) => e.text.includes('very much alive')), 'brawl outcome narrated');
+  // a real fight that's won: they're gone from the scene for good
+  const L = g2.reduce(F, { t: 'confirm', seat: 's1', pick: F.pending.candidates.findIndex((c) => c.stakes === 'lethal') });
+  let Z = JSON.parse(JSON.stringify(L));
+  for (const u of Object.values(Z.combat.units)) if (u.team === 'foe') u.hp = 0;
+  Z.combat.result = 'win';
+  Z = g2.reduce(Z, { t: 'endTurn', seat: Z.pending.seat });
+  if (Z.pending.kind === 'combatEnd') Z = g2.reduce(Z, { t: 'continue', seat: Z.pending.seat });
+  assert(Z.npcs.pell.gone && !g2.view(Z, 's1').scene.npcs.some((n) => n.id === 'pell'), 'lethal: gone from the scene');
+  // improvised moves aimed at someone shift their attitude, within limits
+  const M = game.reduce(S, { t: 'freeText', seat: 's1', text: 'I compliment his ledgers', aiInterp: { ...good.improvise, skill: 'persuasion', approach: 'persuade', npcId: 'pell', moodWin: 9, moodLose: -1 } });
+  const mc = M.pending.candidates.find((c) => c.ai);
+  assert(mc.mood && mc.mood.npc === 'pell' && mc.mood.win === 2 && mc.mood.lose === -1, 'mood clamped to ±2: ' + JSON.stringify(mc.mood));
+  let N = game.reduce(M, { t: 'confirm', seat: 's1', pick: M.pending.candidates.indexOf(mc) });
+  N = advance(N, (X) => X.pending.kind === 'choice' || X.sceneId !== 'c1_pell', 20);
+  assert(N.npcs.pell.attitude !== S.npcs.pell.attitude, 'attitude changed after the move');
 });
 
 test('AI determinism: a game with recorded AI answers replays exactly, without the AI', () => {

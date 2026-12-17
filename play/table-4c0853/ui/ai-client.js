@@ -80,14 +80,26 @@ export class KeyInterpreter {
     this.timeoutMs = timeoutMs;
   }
   ready() { return !!this.p && this.p.keyOk(this.key); }
-  async call(context) {
-    if (!this.ready() || !checkRequestShape(context).ok) return null;
+  // Sends one request. Returns the raw answer or null; this.lastWhy says why it was null
+  // (shown to the player in plain words, never the key).
+  async call(context, timeoutMs = this.timeoutMs) {
+    this.lastWhy = null;
+    if (!this.ready()) { this.lastWhy = 'no usable key'; return null; }
+    if (!checkRequestShape(context).ok) { this.lastWhy = 'request not allowed'; return null; }
     const p = this.p;
-    return withTimeout(async (signal) => {
-      const res = await this.fetch(p.url(p.model), { method: 'POST', signal, credentials: 'omit', referrerPolicy: 'no-referrer', headers: p.headers(this.key), body: JSON.stringify(p.body(context, p.model)) });
-      if (!res || !res.ok) return null;
-      return p.read(await res.json());
-    }, this.timeoutMs);
+    let why = 'took too long';
+    const out = await withTimeout(async (signal) => {
+      let res;
+      try { res = await this.fetch(p.url(p.model), { method: 'POST', signal, credentials: 'omit', referrerPolicy: 'no-referrer', headers: p.headers(this.key), body: JSON.stringify(p.body(context, p.model)) }); }
+      catch { why = signal?.aborted ? 'took too long' : `couldn't reach ${p.company} (offline, or the browser blocked it)`; return null; }
+      const body = await res.json().catch(() => null);
+      if (!res.ok) { why = `${p.company} said: ${errorText(body, res.status)}`; return null; }
+      const ans = p.read(body);
+      if (!ans) why = `${p.company} answered, but not in the expected format`;
+      return ans;
+    }, timeoutMs);
+    if (!out) this.lastWhy = why;
+    return out;
   }
   interpretFreeText(context) { return this.call(context); }
   sceneFlavor(context) { return this.call(context); }
@@ -96,7 +108,16 @@ export class KeyInterpreter {
     if (!p) return { ok: false, note: 'Pick an AI company first.' };
     if (!this.ready()) return { ok: false, note: p.badKey };
     const r = await withTimeout(async (signal) => (await this.fetch(p.check(p.model), { method: 'GET', signal, credentials: 'omit', referrerPolicy: 'no-referrer', headers: p.headers(this.key) })).status, this.timeoutMs);
-    if (r === 200) return { ok: true, note: `Your key works. Use is billed to your own ${p.company} account.` };
+    if (r === 200) {
+      // The key works; now ask one real sample question (costs a fraction of a cent) so
+      // problems with the request itself show up here, not mid-game. It also warms up the
+      // provider's cache for the answer format, which makes the first real answer faster.
+      const t0 = Date.now();
+      const ans = await this.call(SAMPLE, 20000);
+      const secs = ((Date.now() - t0) / 1000).toFixed(1);
+      if (ans) return { ok: true, note: `Connected: ${p.company} answered a sample question in ${secs} s. Use is billed to your own ${p.company} account.` };
+      return { ok: false, note: `Your key works, but a sample question failed: ${this.lastWhy}.` };
+    }
     if (r === 400 || r === 401 || r === 403) return { ok: false, note: `${p.company} did not accept that key.` };
     if (r === 404) return { ok: false, note: `Your key works, but it can't use ${p.model}. Check your ${p.company} account.` };
     return { ok: false, note: r ? `${p.company} answered ${r}.` : `No answer from ${p.company} (offline?).` };
@@ -107,6 +128,22 @@ export class KeyInterpreter {
 export function interpreterForTest(creds = {}, fetchImpl) {
   return new KeyInterpreter({ provider: creds.provider, apiKey: creds.keys?.[creds.provider], fetchImpl });
 }
+
+// Pull a short, plain message out of a provider's error body. All three use { error: { message } }.
+function errorText(body, status) {
+  const m = body && typeof body === 'object' && body.error && typeof body.error.message === 'string' ? body.error.message : '';
+  return (m ? m.replace(/[^\x20-\x7e]/g, ' ').slice(0, 160) : 'error') + ` (${status})`;
+}
+
+// A made-up scene for Test connection. No game or player data.
+export const SAMPLE = {
+  v: 1, task: 'interpret', tone: 'comedy and grit',
+  scene: { title: 'A muddy road', text: ['A cart is stuck in the mud. The carter sighs.'] },
+  npcs: [{ id: 'carter', name: 'The carter', attitude: 1 }],
+  party: ['the fighter'], actor: { role: 'the fighter', skills: { athletics: 5, persuasion: 1 } }, improvDC: 12,
+  options: [{ id: 'help', label: 'Help push the cart', approach: 'force', skill: 'athletics', dc: 10 }],
+  said: 'I ask the carter where he is headed'
+};
 
 // Pick the interpreter for the current settings. AI off (the default), or no usable
 // key, always means offline.
