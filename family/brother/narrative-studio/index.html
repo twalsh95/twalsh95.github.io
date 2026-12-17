@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex, nofollow" />
 <meta name="referrer" content="no-referrer" />
 <title>Narrative Studio</title>
+<link rel="stylesheet" href="fonts/fonts.css" />
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -889,7 +890,7 @@ function withSchemaVersion(entityType, data){
 // ══════════════════════════════════════════════
 //  SAVE HELPERS (on this device)
 // ══════════════════════════════════════════════
-const currentUser = { uid: 'local', displayName: '[PLACEHOLDER: his name]' };
+const currentUser = { uid: 'local', displayName: 'Dillon' };
 
 function newId(){
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
@@ -7652,7 +7653,7 @@ const PDF_COLORS = {
 };
 
 function pdfBaseStyles(){
-  return `<style>
+  return `<link rel="stylesheet" href="${new URL('fonts/fonts.css', location.href).href}"><style>
     *{box-sizing:border-box;margin:0;padding:0;}
     body{background:#f8f8f4;color:#1a2e22;font-family:'Lora',Georgia,serif;font-size:13px;line-height:1.7;}
     .pdf-page{max-width:780px;margin:0 auto;padding:48px 56px;}
@@ -9423,7 +9424,7 @@ async function maybeSeedStarter(){
   await fsSet('documents', pid + '-draft', {
     storyProjectId:pid, title:'[PLACEHOLDER] First draft', type:'screenplay',
     content:'', formatVersion:'v2', sceneBlocks:[], lockState:'draft',
-    titlePage:{ title:'[PLACEHOLDER] Your first story', writtenBy:'[PLACEHOLDER: his name]', basedOn:'', contact:'' },
+    titlePage:{ title:'[PLACEHOLDER] Your first story', writtenBy:'Dillon', basedOn:'', contact:'' },
     createdAt:t(), updatedAt:t()
   });
   await fsSet('userPrefs', 'prefs', { starterAdded:true });
