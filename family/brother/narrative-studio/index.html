@@ -9384,53 +9384,6 @@ function openBeatDrawer(beat,projectId,chars,locs,nextOrder){
 }
 
 // ══════════════════════════════════════════════
-//  STARTER STORY — added once, the first time the studio opens empty.
-//  [PLACEHOLDER] content until the personal details are in.
-// ══════════════════════════════════════════════
-const STARTER_ID = 'starter-v1';
-
-async function maybeSeedStarter(){
-  const prefs = await fsGet('userPrefs', 'prefs');
-  if(prefs && prefs.starterAdded) return;
-  const existing = await fsQuery('projects', limit(1));
-  if(existing.length){ await fsSet('userPrefs', 'prefs', { starterAdded:true }); return; }
-
-  const pid = STARTER_ID;
-  const t = serverTimestamp;
-  await fsSet('projects', pid, {
-    name: '[PLACEHOLDER] Your first story', colorLabel: 'gold',
-    description: '[PLACEHOLDER] A one-line idea for a story he would love to tell.',
-    tags: ['[PLACEHOLDER]'],
-    createdAt: t(), updatedAt: t()
-  });
-  const chars = [
-    { _id:'hero',  name:'[PLACEHOLDER] Main character', age:'[PLACEHOLDER]', pronouns:'he/him', occupation:'[PLACEHOLDER]',
-      traits:'[PLACEHOLDER] Three words that sum this person up.', backstory:'[PLACEHOLDER] Where they come from and what they want.' },
-    { _id:'friend', name:'[PLACEHOLDER] Best friend', age:'[PLACEHOLDER]', pronouns:'[PLACEHOLDER]', occupation:'[PLACEHOLDER]',
-      traits:'[PLACEHOLDER] An inside joke could live here.', backstory:'[PLACEHOLDER]' }
-  ];
-  for(const c of chars){ const { _id, ...data } = c; await fsSet('characters', pid + '-' + _id, { storyProjectId:pid, ...data, createdAt:t(), updatedAt:t() }); }
-  await fsSet('locations', pid + '-home', {
-    storyProjectId:pid, name:'[PLACEHOLDER] A place he knows', description:'[PLACEHOLDER] What it looks like.',
-    atmosphere:'[PLACEHOLDER] What it feels and smells like.', storyRole:'[PLACEHOLDER] Why the story goes here.',
-    createdAt:t(), updatedAt:t()
-  });
-  await fsSet('scenes', pid + '-s01', {
-    storyProjectId:pid, sequenceNumber:1, title:'[PLACEHOLDER] Opening scene',
-    description:'[PLACEHOLDER] What happens first.', locationId:pid + '-home', characterIds:[pid + '-hero', pid + '-friend'],
-    createdAt:t(), updatedAt:t()
-  });
-  // Same shape as a new screenplay from the Writing Desk (scene-aware format).
-  await fsSet('documents', pid + '-draft', {
-    storyProjectId:pid, title:'[PLACEHOLDER] First draft', type:'screenplay',
-    content:'', formatVersion:'v2', sceneBlocks:[], lockState:'draft',
-    titlePage:{ title:'[PLACEHOLDER] Your first story', writtenBy:'Dillon', basedOn:'', contact:'' },
-    createdAt:t(), updatedAt:t()
-  });
-  await fsSet('userPrefs', 'prefs', { starterAdded:true });
-}
-
-// ══════════════════════════════════════════════
 //  START
 // ══════════════════════════════════════════════
 window.openBackupModal = openBackupModal;
@@ -9450,7 +9403,6 @@ window.addEventListener('popstate', e => {
   const requestedHash = location.hash;
   history.replaceState({ type:'project', page:'home', projectId:null, sub:null, subId:null }, '', '#home');
   await loadUserTheme();
-  try { await maybeSeedStarter(); } catch(e){ console.warn('Starter story not added:', e); }
   openRequestedPage(requestedHash);
   if(LocalDB.isMemory()) toast('This browser is not keeping your work. Use Backup to save a copy before you leave.', 'error');
 })();
