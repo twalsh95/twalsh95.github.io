@@ -4,7 +4,7 @@ import { loadData, makeGame, seatsFor } from './harness.mjs';
 import { computerCommand } from '../core/ai.js';
 import { replay } from '../core/game.js';
 import { validateAiAnswer, validateFlavor, checkRequestShape, buildAiContext, allowedFromView, answerFromMessage, buildMessagesRequest, buildOpenAIRequest, buildGeminiRequest, answerFromOpenAI, answerFromGemini, namesIn, LIMITS } from '../core/interp.js';
-import { OfflineInterpreter, KeyInterpreter, PROVIDERS, pickInterpreter, migrateCreds } from '../ui/ai-client.js';
+import { OfflineInterpreter, KeyInterpreter, PROVIDERS, pickInterpreter, migrateCreds, interpreterForTest } from '../ui/ai-client.js';
 
 const KEYS = { anthropic: 'sk-ant-' + 'x'.repeat(30), openai: 'sk-proj-' + 'y'.repeat(30), gemini: 'AIza' + 'z'.repeat(35) };
 // A well-formed provider response carrying `answer` as its JSON text.
@@ -168,6 +168,10 @@ test('AI off (the default) means no network at all', async () => {
     assert(pickInterpreter({ ai: true }, migrateCreds(null)) instanceof OfflineInterpreter, 'on but no key stays offline');
     assert(pickInterpreter({ ai: true }, { provider: 'gemini', keys: { openai: KEYS.openai } }) instanceof OfflineInterpreter, 'no key for the chosen company stays offline');
     eq(pickInterpreter({ ai: true }, creds, counting).kind, 'openai', 'on with a key picks that company');
+    // Google keys come in two formats; both are accepted
+    for (const k of ['AIza' + 'a'.repeat(35), 'AQ.Ab8' + 'b'.repeat(40) + '.c_d-e']) assert(new KeyInterpreter({ provider: 'gemini', apiKey: k }).ready(), 'gemini key format ' + k.slice(0, 4));
+    assert(!new KeyInterpreter({ provider: 'gemini', apiKey: 'AIza has spaces ' + 'a'.repeat(30) }).ready(), 'gemini key with spaces');
+    eq((await interpreterForTest({ provider: 'gemini', keys: { gemini: 'short' } }).test()).note, PROVIDERS.gemini.badKey, 'a bad key says so');
     // settings saved before this change: the Anthropic key survives, the old proxy fields are dropped
     const old = migrateCreds({ mode: 'remote', url: 'https://x.workers.dev', secret: 'code-123456', apiKey: KEYS.anthropic });
     eq(JSON.stringify(old), JSON.stringify({ provider: 'anthropic', keys: { anthropic: KEYS.anthropic, openai: '', gemini: '' } }), 'old settings migrate');

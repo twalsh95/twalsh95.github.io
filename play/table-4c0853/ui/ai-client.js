@@ -41,7 +41,7 @@ export const PROVIDERS = {
   },
   gemini: {
     name: 'Google (Gemini)', company: 'Google', host: 'generativelanguage.googleapis.com', model: AI_MODELS.gemini,
-    keyHint: 'AIza…', keyOk: (k) => /^[A-Za-z0-9_-]{30,}$/.test(k),
+    keyHint: 'AIza… or AQ.…', keyOk: (k) => /^[A-Za-z0-9._-]{30,300}$/.test(k), // older keys: AIza…; newer ones can contain dots
     badKey: 'That doesn\'t look like a Gemini API key (from Google AI Studio).',
     headers: (k) => ({ 'content-type': 'application/json', 'x-goog-api-key': k }),
     url: (model) => GEMINI_BASE + model + ':generateContent',
@@ -101,6 +101,11 @@ export class KeyInterpreter {
     if (r === 404) return { ok: false, note: `Your key works, but it can't use ${p.model}. Check your ${p.company} account.` };
     return { ok: false, note: r ? `${p.company} answered ${r}.` : `No answer from ${p.company} (offline?).` };
   }
+}
+
+// For "Test connection": always the chosen company, so a bad key gets a useful message.
+export function interpreterForTest(creds = {}, fetchImpl) {
+  return new KeyInterpreter({ provider: creds.provider, apiKey: creds.keys?.[creds.provider], fetchImpl });
 }
 
 // Pick the interpreter for the current settings. AI off (the default), or no usable

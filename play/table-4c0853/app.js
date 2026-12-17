@@ -11,7 +11,7 @@ import { shortName } from './core/text.js';
 import { sceneSVG, campaignMapSVG, d20SVG } from './ui/art.js';
 import { ambientStart, ambientStop, ambientVolume, speak, stopSpeaking } from './ui/audio.js';
 import { buildAiContext, allowedFromView, validateAiAnswer, validateFlavor } from './core/interp.js';
-import { pickInterpreter, migrateCreds, PROVIDERS } from './ui/ai-client.js';
+import { pickInterpreter, interpreterForTest, migrateCreds, PROVIDERS } from './ui/ai-client.js';
 
 const store = new Store(new LocalStorageAdapter('tbl1'));
 const $app = document.getElementById('app');
@@ -578,7 +578,7 @@ function aiSettings(st) {
       h('p', { class: 'small muted' }, `Uses ${p.model}. Your key is stored only in this browser and sent only to ${p.host}. Use is billed to your own ${p.company} account, so give the key a spending limit there. A chat subscription (like ChatGPT Plus, Claude Pro, or Gemini Advanced) is not an API key. Anyone using this device could find the key; use "Forget" below on shared devices.`),
       h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!st.aiFlavor, onchange: async (e) => { st.aiFlavor = e.target.checked; await saveSettings(); } }), 'Scene color when you arrive somewhere', h('span', { class: 'small muted' }, ' (one extra AI call per new scene)')),
       h('div', { class: 'row', style: 'margin-top:8px' },
-        btn('Test connection', async (e) => { e.currentTarget.disabled = true; c.keys[c.provider] = keyField.value.trim(); await saveCreds(); const r = await interpreter().test(); toast(r.note, 6000); render(); }, 'primary'),
+        btn('Test connection', async (e) => { e.currentTarget.disabled = true; c.keys[c.provider] = keyField.value.trim(); await saveCreds(); const r = await interpreterForTest(APP.aiCreds).test(); toast(r.note, 6000); render(); }, 'primary'),
         btn('Forget AI settings on this device', async () => { APP.aiCreds = migrateCreds(null); await store.remove('secret:ai'); st.ai = false; await saveSettings(); render(); }, 'danger'))) : null
   ];
 }
