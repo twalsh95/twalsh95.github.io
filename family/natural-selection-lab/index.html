@@ -1,0 +1,2112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <!-- No network requests: no external scripts, styles, fonts or images. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+  <title>Natural Selection Lab</title>
+  <meta name="application-name" content="Natural Selection Lab">
+  <meta name="theme-color" content="#fbf6ee" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1b1614" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23255c45'/%3E%3Cpath d='M8 22c4-10 12-10 16 0' stroke='%23fff' stroke-width='3' fill='none'/%3E%3Ccircle cx='11' cy='11' r='3' fill='%23E69F00'/%3E%3Ccircle cx='21' cy='11' r='3' fill='%2356B4E9'/%3E%3C/svg%3E">
+  <style>:root {
+  --bg: #fbf6ee; --surface: #fff; --surface-2: #f3ebdd; --ink: #2b211c; --ink-soft: #5e5048; --line: #e3d6c2;
+  --accent: #255c45; --accent-ink: #fff; --warn-bg: #fff4d6; --warn-line: #b07a1c; --danger: #a3262f; --focus: #1f5fbf;
+  /* Okabe-Ito colors: safe for common color-blindness; shapes and dashes carry the meaning too */
+  --v0: #0072B2; --v1: #D55E00; --v2: #7B5AA6; --band: #8a7a6a;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --r: 14px; --tap: 44px; --max: 64rem; --scale: 1;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #1b1614; --surface: #251e1b; --surface-2: #2f2622; --ink: #f5ece2; --ink-soft: #c9b9aa; --line: #3d322c;
+    --accent: #7fc4a3; --accent-ink: #10231a; --warn-bg: #3a2e14; --warn-line: #e0b050; --danger: #ff8a8a; --focus: #8ab4ff;
+    --v0: #56B4E9; --v1: #E69F00; --v2: #CC79A7; --band: #b8a898; }
+}
+* { box-sizing: border-box; }
+html { font-size: calc(100% * var(--scale)); -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 1rem/1.55 var(--font); overflow-x: hidden; }
+h1, h2, h3 { font-family: var(--display); line-height: 1.2; margin: 0 0 .5rem; }
+h1 { font-size: clamp(1.75rem, 5vw, 2.4rem); } h2 { font-size: 1.5rem; } h3 { font-size: 1.15rem; }
+p { margin: 0 0 .75rem; }
+a { color: var(--accent); }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip { position: absolute; left: -999px; top: 0; background: var(--surface); padding: .5rem 1rem; z-index: 10; }
+.skip:focus { left: .5rem; }
+.small { font-size: .875rem; color: var(--ink-soft); }
+.wrap { max-width: var(--max); margin: 0 auto; padding: 1rem max(1rem, env(safe-area-inset-left)) 4rem; }
+[hidden] { display: none !important; }
+
+/* header */
+.top { background: var(--surface); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; padding-top: env(safe-area-inset-top); }
+.top__row { max-width: var(--max); margin: 0 auto; display: flex; align-items: center; gap: .5rem; padding: .25rem 1rem; flex-wrap: wrap; }
+.top__title { margin: 0; flex: 1 1 auto; font-family: var(--display); font-size: 1.15rem; font-weight: 700; }
+.top__tools { display: flex; gap: .25rem; align-items: center; position: relative; }
+.linkish { background: none; border: 0; font: inherit; color: inherit; cursor: pointer; min-height: var(--tap); padding: 0 .25rem; text-align: left; }
+.menu > summary { list-style: none; }
+.menu > summary::-webkit-details-marker { display: none; }
+.menu__panel { position: absolute; right: 0; top: calc(100% + .25rem); width: min(18rem, 90vw); background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--r); padding: .75rem; box-shadow: 0 6px 24px rgb(0 0 0 / .15); display: grid; gap: .5rem; z-index: 6; }
+.menu__label { margin: 0; font-weight: 600; }
+
+/* buttons and inputs */
+.btn { min-height: var(--tap); min-width: var(--tap); padding: .5rem 1rem; border-radius: 10px; border: 1px solid var(--line); background: var(--surface);
+  color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: .4rem; text-decoration: none; }
+.btn:hover { border-color: var(--ink-soft); }
+.btn--primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn--quiet { background: transparent; border-color: transparent; }
+.btn--danger { color: var(--danger); border-color: var(--danger); }
+.btn[disabled] { opacity: .5; cursor: not-allowed; }
+.btn--small { min-height: var(--tap); padding: .25rem .6rem; font-size: .9rem; }
+.row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.row--end { justify-content: flex-end; }
+.seg { display: flex; gap: .5rem; }
+select, input[type=text], input[type=number], textarea { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--ink-soft);
+  border-radius: 8px; min-height: var(--tap); padding: .4rem .6rem; max-width: 100%; }
+textarea { width: 100%; min-height: 6rem; resize: vertical; }
+label { font-weight: 600; }
+.check { display: flex; gap: .5rem; align-items: center; min-height: var(--tap); font-weight: 500; }
+.check input, .radio input { width: 1.25rem; height: 1.25rem; accent-color: var(--accent); }
+fieldset { border: 1px solid var(--line); border-radius: var(--r); padding: .75rem 1rem; margin: 0 0 1rem; background: var(--surface); }
+legend { font-weight: 700; padding: 0 .25rem; }
+.radios { display: flex; flex-wrap: wrap; gap: .25rem .5rem; }
+.radio { display: inline-flex; align-items: center; gap: .4rem; min-height: var(--tap); padding: 0 .6rem; border: 1px solid var(--line); border-radius: 10px; font-weight: 500; cursor: pointer; }
+.radio:has(input:checked) { border-color: var(--accent); background: var(--surface-2); }
+
+/* cards and layout */
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 1rem; margin-bottom: 1rem; }
+.grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); }
+.split { display: grid; gap: 1rem; grid-template-columns: 1fr; }
+@media (min-width: 900px) { .split { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); } }
+.scen { text-align: left; display: grid; grid-template-columns: 3.5rem 1fr; gap: .75rem; align-items: start; width: 100%; padding: 1rem; height: 100%; font-weight: 400; }
+.scen svg { width: 3.5rem; height: 3.5rem; color: var(--accent); }
+.scen strong { display: block; font-size: 1.1rem; }
+.badge { display: inline-block; font-size: .8rem; font-weight: 700; padding: .1rem .5rem; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--line); }
+.callout { border-left: 4px solid var(--accent); background: var(--surface-2); padding: .75rem 1rem; border-radius: 0 var(--r) var(--r) 0; margin-bottom: 1rem; }
+.coach { border-left-color: var(--warn-line); }
+.steps { display: flex; flex-wrap: wrap; gap: .25rem; list-style: none; padding: 0; margin: 0 0 1rem; font-size: .9rem; }
+.steps li { padding: .2rem .6rem; border-radius: 99px; border: 1px solid var(--line); color: var(--ink-soft); }
+.steps li[aria-current] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+ul.guide { margin: 0 0 .5rem; padding-left: 1.25rem; }
+.speak { float: right; margin-left: .5rem; }
+body:not(.can-speak) .speak { display: none; }
+
+/* tables */
+.tablewrap { overflow-x: auto; max-width: 100%; position: relative; }
+table { border-collapse: collapse; width: 100%; font-size: .92rem; }
+th, td { border-bottom: 1px solid var(--line); padding: .35rem .5rem; text-align: left; vertical-align: top; }
+thead th { background: var(--surface-2); }
+td.sym { text-align: center; font-weight: 700; white-space: nowrap; }
+.sym--pos { color: var(--accent); } .sym--neg { color: var(--danger); }
+
+/* founding mix */
+.mixrow { display: grid; gap: .25rem .75rem; grid-template-columns: 1fr; padding: .5rem 0; border-bottom: 1px solid var(--line); }
+@media (min-width: 640px) { .mixrow { grid-template-columns: 11rem 1fr 14rem; align-items: center; } }
+.stack { display: flex; height: 1.6rem; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); background: var(--surface-2); }
+.stack span { display: flex; align-items: center; justify-content: center; font-size: .75rem; font-weight: 700; color: #fff; overflow: hidden; white-space: nowrap; }
+.stack .s0 { background: var(--v0); } .stack .s1 { background: var(--v1); } .stack .s2 { background: var(--v2); }
+.stack .s1 { background-image: repeating-linear-gradient(45deg, transparent 0 4px, rgb(255 255 255 / .25) 4px 6px); }
+.stack .s2 { background-image: radial-gradient(rgb(255 255 255 / .3) 1px, transparent 1.5px); background-size: 6px 6px; }
+@media (prefers-color-scheme: dark) { .stack span { color: #111; } }
+
+/* simulation */
+.simbar { position: sticky; top: 0; z-index: 4; display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: space-between;
+  background: var(--bg); border-bottom: 1px solid var(--line); padding: .5rem 0; margin-bottom: .5rem; }
+.simbar__stats { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; align-items: center; }
+.simbar__stats b { font-size: 1.2rem; font-family: var(--display); }
+.simbar__btns { display: flex; flex-wrap: wrap; gap: .4rem; }
+.badge { display: inline-block; padding: .1rem .5rem; border-radius: 99px; font-size: .8rem; font-weight: 700; border: 1.5px solid var(--line); vertical-align: middle; cursor: help; }
+.badge--ok { border-color: var(--accent); color: var(--accent); }
+.badge--crowded { border-color: var(--warn-line); background: var(--warn-bg); }
+.badge--over { border-color: var(--danger); color: var(--danger); background: var(--warn-bg); }
+.badge--few { border-color: var(--danger); color: var(--danger); }
+.cards { display: grid; gap: .35rem; margin: .5rem 0; }
+.ev { border: 2px solid var(--line); border-radius: var(--r); padding: .35rem .7rem; background: var(--surface); display: flex; gap: .5rem; align-items: center; }
+.ev p { margin: 0; }
+.ev--dens { border-style: dashed; border-color: var(--warn-line); }
+.simgrid { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); align-items: start; margin-bottom: 1rem; }
+@media (min-width: 900px) { .simgrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.h3 { font-family: var(--font); font-size: 1rem; margin: .75rem 0 .25rem; }
+.h4 { font-family: var(--font); font-size: .95rem; margin: .75rem 0 .25rem; }
+.row--between { justify-content: space-between; }
+.tabs { display: flex; flex-wrap: wrap; gap: .25rem; margin-bottom: .4rem; }
+.tab { min-height: var(--tap); padding: .3rem .7rem; border: 1.5px solid var(--line); border-radius: 99px; background: var(--surface); color: var(--ink); font: inherit; font-size: .9rem; cursor: pointer; }
+.tab[aria-selected=true] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+.chart--big .h3 { margin: 0; }
+.hit { cursor: pointer; }
+.hit:hover { fill: var(--focus); fill-opacity: .08; }
+svg text.mark { font-size: 9px; }
+.explorer { margin: 0; }
+.explorer .row--between { flex-wrap: nowrap; }
+.chips { display: flex; flex-wrap: wrap; gap: .3rem; margin: .25rem 0; }
+.chip { padding: .1rem .55rem; border-radius: 99px; border: 1.5px solid var(--line); font-size: .85rem; }
+.chip--ev { border-color: var(--danger); font-weight: 700; }
+.chip--dens { border-color: var(--warn-line); background: var(--warn-bg); }
+.ranks { list-style: none; padding: 0; margin: 0; display: grid; gap: .2rem; }
+.rank { width: 100%; min-height: var(--tap); display: grid; grid-template-columns: 9rem 1fr; grid-template-rows: auto auto; gap: 0 .5rem; align-items: center; text-align: left;
+  background: transparent; border: 1.5px solid transparent; border-radius: var(--r); padding: .2rem .4rem; color: var(--ink); font: inherit; cursor: pointer; }
+.rank:hover { border-color: var(--line); }
+.rank--on { border-color: var(--accent); background: var(--surface-2); }
+.rank__name { font-weight: 700; font-size: .9rem; }
+.rank__bar { height: .7rem; background: var(--surface-2); border-radius: 99px; overflow: hidden; border: 1px solid var(--line); }
+.rank__bar span { display: block; height: 100%; background: var(--ink-soft); }
+.rank--on .rank__bar span { background: var(--accent); }
+.rank__why { grid-column: 1 / -1; color: var(--ink-soft); }
+body:has(.simbar) .top { position: static; }
+.exptable { font-size: .9rem; }
+.exptable td, .exptable th { padding: .3rem .4rem; }
+.exptable td, .exptable tbody th { white-space: nowrap; }
+.exptable .dot { width: 1rem; height: 1rem; vertical-align: -2px; margin-right: .3rem; }
+.up { color: var(--accent); font-weight: 700; } .down { color: var(--danger); font-weight: 700; }
+details.card > summary { cursor: pointer; min-height: var(--tap); display: flex; align-items: center; }
+.ev--warning { border-color: var(--warn-line); background: var(--warn-bg); }
+.ev--now { border-color: var(--danger); }
+.ev--ended { border-color: var(--accent); }
+.ev h3 { margin: 0 0 .25rem; font-family: var(--font); font-size: 1rem; }
+.controls { position: sticky; bottom: 0; background: var(--bg); padding: .5rem 0; border-top: 1px solid var(--line); z-index: 3; }
+.summary { min-height: 3em; font-size: 1.05rem; margin: .25rem 0 .75rem; }
+.icons svg { width: 100%; height: auto; max-width: 32rem; display: block; }
+.legend { display: flex; flex-wrap: wrap; gap: .25rem 1rem; font-size: .9rem; margin: .25rem 0; }
+.legend span { display: inline-flex; align-items: center; gap: .3rem; }
+.legend svg, .chart .legend svg { width: 2.2rem; height: 1rem; flex: none; }
+.charts { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); }
+.chart { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: .5rem .75rem; }
+.chart h3 { font-family: var(--font); font-size: .95rem; margin: 0; }
+.chart svg { width: 100%; height: auto; display: block; }
+svg text { fill: var(--ink-soft); font: 10px var(--font); }
+.c0 { stroke: var(--v0); fill: var(--v0); } .c1 { stroke: var(--v1); fill: var(--v1); } .c2 { stroke: var(--v2); fill: var(--v2); } .cn { stroke: var(--ink); fill: var(--ink); }
+.follow { border: 2px dashed var(--accent); }
+.done { border: 2px solid var(--accent); }
+.bad { border-color: var(--danger); }
+
+dialog { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); color: var(--ink); max-width: min(34rem, 94vw); padding: 1.25rem; }
+dialog::backdrop { background: rgb(0 0 0 / .45); }
+
+/* gift card (only when opened from the family hub or with ?gift=1) */
+.gift { padding: 0; overflow: hidden; }
+.gift__ribbon { height: .75rem; background: repeating-linear-gradient(90deg, #a3262f 0 1.5rem, #255c45 1.5rem 3rem); }
+.gift__body { padding: 1.5rem; text-align: center; }
+.gift__message { white-space: pre-line; font-family: var(--display); font-size: 1.15rem; }
+.gift__sign { font-style: italic; }
+
+.motion-ok .grow { transition: width .4s ease; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+.reduce-motion * { transition: none !important; animation: none !important; }
+
+#print-out { display: none; }
+@media print {
+  body > *:not(#print-out) { display: none !important; }
+  #print-out { display: block !important; color: #000; font: 11pt/1.45 Georgia, serif; }
+  #print-out h1 { font-size: 18pt; } #print-out h2 { font-size: 14pt; margin-top: 14pt; border-bottom: 1px solid #999; }
+  #print-out table { font-size: 9.5pt; } #print-out svg { max-width: 100%; height: auto; }
+  #print-out svg text { fill: #333; }
+  .c0 { stroke: #0072B2; fill: #0072B2; } .c1 { stroke: #D55E00; fill: #D55E00; } .c2 { stroke: #7B5AA6; fill: #7B5AA6; }
+  #print-out .avoid { break-inside: avoid; }
+}
+
+.cite .row > span { display: flex; flex-direction: column; max-width: 100%; min-width: 0; }
+.cite select { max-width: 100%; }
+.toast { position: fixed; left: 50%; bottom: 5.5rem; transform: translateX(-50%); width: max-content; max-width: min(30rem, 92vw); background: var(--ink); color: var(--bg);
+  padding: .75rem 1rem; border-radius: 10px; box-shadow: 0 6px 24px rgb(0 0 0 / .25); z-index: 20; }
+@media (max-width: 600px) {
+  .simbar { gap: .35rem; padding: .35rem 0; }
+  .simbar__stats { gap: .1rem .9rem; font-size: .9rem; }
+  .simbar__stats b { font-size: 1.05rem; }
+  .simbar .btn { padding-left: .7rem; padding-right: .7rem; }
+}
+
+/* Field Station (game mode) */
+.gamebanner { border: 2px dashed var(--warn-line); background: var(--warn-bg); border-radius: var(--r); padding: .4rem .75rem; margin: 0 0 .5rem; font-size: .95rem; }
+.gamecard { margin-top: 1.25rem; border: 2px dashed var(--warn-line); }
+.chip--hab { border-color: var(--accent); border-style: dashed; }
+dialog.shop { width: min(40rem, calc(100vw - 1.5rem)); max-width: none; max-height: calc(100vh - 2rem); overflow-y: auto; }
+.shoplist { display: grid; gap: .5rem; }
+.shopitem { border: 1px solid var(--line); border-radius: var(--r); padding: .5rem .75rem; background: var(--surface); }
+.shopitem p { margin: .2rem 0; }
+.shopitem .h4 { margin: 0; }
+.shopitem select { max-width: 11rem; }
+.cost { font-weight: 700; white-space: nowrap; }
+.side { color: var(--ink-soft); }
+.points b { font-size: 1.2rem; font-family: var(--display); }
+.scoreboard { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin: .5rem 0 1rem; }
+.scoreboard > div { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: .6rem; text-align: center; display: flex; flex-direction: column; }
+.scoreboard .big { font-family: var(--display); font-size: 1.8rem; font-weight: 700; }
+</style>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top">
+    <div class="top__row">
+      <a class="btn btn--quiet gift-only" id="back-hub" href="../" hidden><span aria-hidden="true">&larr;</span> All gifts</a>
+      <p class="top__title"><button class="linkish" type="button" data-go="home">Natural Selection Lab</button></p>
+      <div class="top__tools">
+        <button class="btn btn--quiet gift-only" type="button" id="gift-open" hidden aria-label="Read the note again"><span aria-hidden="true">&#9993;</span></button>
+        <button class="btn btn--quiet" type="button" data-go="report">My report</button>
+        <details class="menu">
+          <summary class="btn btn--quiet">Settings</summary>
+          <div class="menu__panel">
+            <p class="menu__label" id="ts-label">Text size</p>
+            <div class="seg" role="group" aria-labelledby="ts-label">
+              <button class="btn" type="button" data-text="-1" aria-label="Smaller text">A&minus;</button>
+              <button class="btn" type="button" data-text="1" aria-label="Larger text">A+</button>
+            </div>
+            <label class="check"><input type="checkbox" id="pref-speak"> Show read-aloud buttons</label>
+            <label class="check"><input type="checkbox" id="pref-motion"> Reduce motion</label>
+            <button class="btn btn--danger" type="button" id="clear-work">Clear my work</button>
+            <p class="small">Your work stays only in this browser tab. It's gone when you close the tab or press "Clear my work". Nothing is sent anywhere.</p>
+          </div>
+        </details>
+      </div>
+    </div>
+  </header>
+
+  <dialog class="gift" id="gift" aria-labelledby="gift-heading">
+    <div class="gift__ribbon" aria-hidden="true"></div>
+    <div class="gift__body">
+      <h2 id="gift-heading">Merry Christmas, Mom!</h2>
+      <p class="gift__message">[Your message goes here.]
+
+[A second line, if you like.]</p>
+      <p class="gift__sign">[Love, me]</p>
+      <button class="btn btn--primary" type="button" id="gift-close" autofocus>Open my gift</button>
+    </div>
+  </dialog>
+
+  <main id="main" class="wrap" tabindex="-1"></main>
+  <div id="live" class="sr-only" aria-live="polite"></div>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <div id="print-out" aria-hidden="true"></div>
+
+  <noscript><p class="wrap">This lab needs JavaScript turned on.</p></noscript>
+  <script>/* Natural Selection Lab: simulation engine.
+   No DOM code. Deterministic: the same scenario, seed, founding mix and actions give the same run.
+   Every run is a plain JSON-safe object, so it can be saved in sessionStorage.
+
+   Population size is not capped. Instead, thresholds change conditions:
+     fewer than sc.few individuals      -> "Too few": harder to find mates, fewer babies
+     more than sc.crowd                 -> "Crowded": fewer babies per pair, survival drops a little,
+                                           and the scenario's crowding effects hurt some variants more
+     more than 1.5 x sc.crowd           -> "Overcrowded": all of that, stronger
+   sc.cap is only a safety limit so a browser can never be flooded; tuning keeps runs far below it.
+
+   Game mode ("Field Station") uses the same rules, plus run.game: research points earned each
+   generation and spent on actions that change the habitat or who is in the population.
+   No action ever changes an individual's traits. */
+(function (root) {
+  'use strict';
+
+  var PTS = { '+++': 3, '++': 2, '+': 1, '0': 0, '-': -1, '--': -2, '---': -3 };
+  var STEP = 12.5;          // points per symbol (+ = 12.5, ++ = 25)
+  var P_MIN = 0.02, P_MAX = 0.95;
+  var DENSITY = { few: 'few', ok: 'ok', crowded: 'crowded', over: 'over' };
+
+  // mulberry32: tiny seeded PRNG. State is one 32-bit integer, so it saves easily.
+  function rngNext(run) {
+    var a = (run.rng + 0x6D2B79F5) >>> 0;
+    run.rng = a;
+    var t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  function makeRng(seed) { var o = { rng: seed >>> 0 }; return function () { return rngNext(o); }; }
+
+  function shuffle(arr, rand) {
+    for (var i = arr.length - 1; i > 0; i--) {
+      var j = Math.floor(rand() * (i + 1)); var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+    }
+    return arr;
+  }
+
+  /* Event schedule depends only on the seed, never on the student's choices. */
+  function schedule(sc, seed) {
+    var rand = makeRng((seed ^ 0x5bd1e995) >>> 0);
+    return sc.events.map(function (e) {
+      var lo = e.window[0], hi = e.window[1];
+      var start = lo + Math.floor(rand() * (hi - lo + 1));
+      return { id: e.id, cond: e.cond, start: start, end: start + e.duration - 1, warning: e.warning };
+    });
+  }
+
+  /* Game runs are longer, and the scenario's events come round again (new timings from the seed). */
+  var GAME = { start: 6, earn: { ok: 3, crowded: 1, over: 0, few: 1 }, corridorGens: 5, corridorPer: 2, captiveMax: 8,
+    cost: { migrants: 3, corridor: 5, captive: 4 } };
+  function gameSteps(sc) { return Math.round(sc.steps * 1.5); }
+  function gameSchedule(sc, seed) {
+    var n = gameSteps(sc);
+    var again = schedule(sc, (seed + 7919) >>> 0).map(function (e) {
+      return { id: e.id, cond: e.cond, start: e.start + sc.steps, end: e.end + sc.steps, warning: e.warning, round: 2 };
+    }).filter(function (e) { return e.end <= n; });
+    return schedule(sc, seed).concat(again);
+  }
+  function habDef(sc, id) { var l = (sc.game && sc.game.habitat) || []; for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
+
+  /* Scheduled conditions (normal + events) for a generation. Density is added in step(). */
+  function activeConds(run, gen) {
+    var out = ['normal'];
+    run.events.forEach(function (e) { if (gen >= e.start && gen <= e.end) out.push(e.cond); });
+    return out;
+  }
+
+  function density(sc, n) {
+    if (n < sc.few) return DENSITY.few;
+    if (n > sc.crowd * 1.5) return DENSITY.over;
+    if (n > sc.crowd) return DENSITY.crowded;
+    return DENSITY.ok;
+  }
+  function densityConds(sc, n) {
+    var d = density(sc, n);
+    return d === 'few' ? ['few'] : d === 'crowded' ? ['crowded'] : d === 'over' ? ['crowded*2'] : [];
+  }
+
+  /* A condition id may carry a strength, e.g. 'crowded*2'. Returns { c, w, harsh, births }. */
+  function cond(sc, cid) {
+    var parts = cid.split('*'), id = parts[0], w = parts[1] ? +parts[1] : 1;
+    if (id === 'few') return { c: { name: 'Too few' }, w: 1, harsh: 0, births: sc.fewBirths };
+    if (id.slice(0, 4) === 'hab:') { var d = habDef(sc, id.slice(4)); return { c: d, w: 1, harsh: d.harsh || 0, births: d.births == null ? 1 : d.births }; }
+    var c = sc.conditions[id];
+    if (id === 'crowded') return { c: c, w: w, harsh: sc.crowdHarsh[w - 1], births: sc.crowdBirths[w - 1] };
+    return { c: c, w: w, harsh: c.harsh || 0, births: c.births == null ? 1 : c.births };
+  }
+
+  /* Survival chance (0..1) for one genotype under a list of active condition ids. */
+  function survivalChance(sc, genes, conds) {
+    var p = sc.base;
+    conds.forEach(function (cid) {
+      var k = cond(sc, cid);
+      p += k.harsh;
+      sc.traits.forEach(function (t, ti) {
+        var row = k.c.s && k.c.s[t.id];
+        if (row) p += PTS[row[genes[ti]]] * STEP * k.w;
+      });
+    });
+    return Math.min(P_MAX, Math.max(P_MIN, p / 100));
+  }
+
+  function fertility(sc, genes, conds) {
+    var f = 1;
+    conds.forEach(function (cid) {
+      var c = cond(sc, cid).c;
+      sc.traits.forEach(function (t, ti) {
+        var row = c.f && c.f[t.id];
+        if (row) f *= row[genes[ti]];
+      });
+    });
+    return f;
+  }
+
+  function birthsFactor(sc, conds) {
+    var b = 1;
+    conds.forEach(function (cid) { b *= cond(sc, cid).births; });
+    return b;
+  }
+
+  /* Founding counts per trait from tenths, e.g. [6,2,2] of 40 -> [24,8,8]. Exact, not random. */
+  function foundingCounts(n, w) {
+    var tot = w[0] + w[1] + w[2];
+    var counts = w.map(function (x) { return Math.floor(n * x / tot); });
+    var left = n - counts[0] - counts[1] - counts[2];
+    var order = [0, 1, 2].sort(function (a, b) { return (n * w[b] / tot - counts[b]) - (n * w[a] / tot - counts[a]); });
+    for (var i = 0; left > 0; i = (i + 1) % 3) { if (w[order[i]] > 0) { counts[order[i]]++; left--; } }
+    return counts;
+  }
+
+  function tally(sc, list) {
+    return sc.traits.map(function (t, ti) {
+      var c = [0, 0, 0];
+      list.forEach(function (ind) { c[ind.g[ti]]++; });
+      return c;
+    });
+  }
+
+  /* Create a run. mix: { traitId: [tenths, tenths, tenths] }. */
+  function createRun(sc, opts) {
+    var seed = (opts.seed >>> 0) || 1;
+    var run = {
+      scenarioId: sc.id, seed: seed, mix: opts.mix, budget: opts.budget == null ? sc.actions : opts.budget,
+      control: !!opts.control, rng: (seed ^ 0x9e3779b9) >>> 0, gen: 0, nextId: 1,
+      steps: opts.game ? gameSteps(sc) : sc.steps,
+      events: opts.game ? gameSchedule(sc, seed) : schedule(sc, seed), pop: [], history: [], actions: [], over: false, extinct: false, survived: 0
+    };
+    if (opts.game) { run.game = { points: GAME.start, hab: {}, corridor: 0, captive: null }; run.control = false; run.budget = 0; }
+    attach(run, sc);
+    var n = sc.founders;
+    var rand = function () { return rngNext(run); };
+    var cols = sc.traits.map(function (t) {
+      var w = opts.mix[t.id] || [1, 1, 1];
+      var counts = foundingCounts(n, w), list = [];
+      counts.forEach(function (c, v) { for (var k = 0; k < c; k++) list.push(v); });
+      return shuffle(list, rand);
+    });
+    for (var i = 0; i < n; i++) {
+      run.pop.push({ id: run.nextId++, g: cols.map(function (l) { return l[i]; }), age: 0, born: 0 });
+    }
+    run.history.push({ gen: 0, n: n, counts: tally(sc, run.pop), conds: ['normal'], density: density(sc, n), migrants: 0 });
+    return run;
+  }
+
+  /* Re-attach the scenario after loading a saved run. */
+  function attach(run, sc) { Object.defineProperty(run, 'sc', { value: sc, enumerable: false, writable: true, configurable: true }); return run; }
+
+  function canAct(run) { return !run.over && !run.game && !run.control && run.actions.length < run.budget; }
+
+  /* n migrants; all carry `variant` for trait `traitIndex` (or nothing fixed if traitIndex is null). */
+  function pushMigrants(run, n, traitIndex, variant) {
+    var sc = run.sc;
+    for (var k = 0; k < n; k++) {
+      var g = sc.traits.map(function (t, ti) { return ti === traitIndex ? variant : Math.floor(rngNext(run) * 3); });
+      run.pop.push({ id: run.nextId++, g: g, age: 0, born: run.gen, migrant: true });
+    }
+  }
+  function refreshLast(run, migrants) {
+    var sc = run.sc, last = run.history[run.history.length - 1];
+    last.migrants = (last.migrants || 0) + migrants;
+    last.n = run.pop.length; last.counts = tally(sc, run.pop); last.density = density(sc, run.pop.length);
+  }
+
+  /* Gene flow: add migrants who all carry one chosen variant. Other traits are random. */
+  function addMigrants(run, traitIndex, variant) {
+    if (!canAct(run)) return false;
+    var n = run.sc.migrantGroup;
+    pushMigrants(run, n, traitIndex, variant);
+    run.actions.push({ gen: run.gen, trait: traitIndex, variant: variant, n: n });
+    refreshLast(run, n);
+    return true;
+  }
+
+  /* ---------- game actions ---------- */
+  /* Every action the game offers right now, with its cost and whether it can be bought. */
+  function gameActions(run) {
+    var sc = run.sc, G = run.game, out = [];
+    if (!G) return out;
+    var ok = function (cost) { return !run.over && G.points >= cost; };
+    ((sc.game && sc.game.habitat) || []).forEach(function (d) {
+      var until = G.hab[d.id] || 0;
+      out.push({ kind: 'hab', id: d.id, name: d.name, cost: d.cost, text: d.text, side: d.side, gens: d.gens, when: d.when,
+        activeUntil: until > run.gen ? until : 0, can: ok(d.cost) });
+    });
+    out.push({ kind: 'migrants', id: 'migrants', name: 'Bring in migrants', cost: GAME.cost.migrants, n: sc.migrantGroup, can: ok(GAME.cost.migrants) });
+    out.push({ kind: 'corridor', id: 'corridor', name: 'Open a wildlife corridor', cost: GAME.cost.corridor, gens: GAME.corridorGens, per: GAME.corridorPer,
+      activeUntil: G.corridor > run.gen ? G.corridor : 0, can: ok(GAME.cost.corridor) && G.corridor <= run.gen });
+    out.push({ kind: 'captive', id: 'captive', name: 'Captive breeding', cost: GAME.cost.captive, max: GAME.captiveMax,
+      can: ok(GAME.cost.captive) && !G.captive });
+    return out;
+  }
+
+  /* Buy one action. a: { kind, id?, trait?, variant? }. Returns true if it was bought. */
+  function buy(run, a) {
+    var G = run.game; if (!G || run.over) return false;
+    var opt = gameActions(run).filter(function (x) { return x.kind === a.kind && (a.kind !== 'hab' || x.id === a.id); })[0];
+    if (!opt || !opt.can) return false;
+    if ((a.kind === 'migrants' || a.kind === 'captive') && !(a.trait >= 0 && a.trait < run.sc.traits.length && a.variant >= 0 && a.variant <= 2)) return false;
+    G.points -= opt.cost;
+    var rec = { gen: run.gen, kind: a.kind, cost: opt.cost };
+    if (a.kind === 'hab') {
+      // starts next generation; buying again while active extends it
+      G.hab[a.id] = Math.max(G.hab[a.id] || 0, run.gen) + opt.gens; rec.id = a.id; rec.until = G.hab[a.id];
+    } else if (a.kind === 'migrants') {
+      pushMigrants(run, run.sc.migrantGroup, a.trait, a.variant); refreshLast(run, run.sc.migrantGroup);
+      rec.trait = a.trait; rec.variant = a.variant; rec.n = run.sc.migrantGroup;
+    } else if (a.kind === 'corridor') {
+      G.corridor = run.gen + GAME.corridorGens; rec.until = G.corridor;
+    } else if (a.kind === 'captive') {
+      G.captive = { trait: a.trait, variant: a.variant }; rec.trait = a.trait; rec.variant = a.variant;
+    }
+    run.actions.push(rec);
+    return true;
+  }
+
+  /* Score for a game: generations survived, and how much variation is left (variants at 5% or more). */
+  function gameScore(run) {
+    var last = run.history[run.history.length - 1], kept = 0, total = run.sc.traits.length * 3;
+    if (!run.extinct) run.sc.traits.forEach(function (t, ti) { freqPct(last, ti).forEach(function (f) { if (f >= 0.05) kept++; }); });
+    return { survived: run.over ? run.survived : run.gen, steps: run.steps, kept: kept, total: total,
+      points: (run.over ? run.survived : run.gen) * 10 + kept * 5 };
+  }
+
+  /* Advance one generation. Returns the new history entry, which records for every trait
+     how many of each variant were alive before (bf), survived (sv), and were born (bc). */
+  function step(run) {
+    if (run.over) return null;
+    var sc = run.sc, rand = function () { return rngNext(run); };
+    run.gen += 1;
+    var G = run.game, arrived = 0;
+    if (G && G.corridor >= run.gen) { pushMigrants(run, GAME.corridorPer, null, 0); arrived = GAME.corridorPer; }
+    var before = run.pop.length;
+    var conds = activeConds(run, run.gen).concat(densityConds(sc, before));
+    if (G) Object.keys(G.hab).forEach(function (id) {
+      var d = habDef(sc, id);
+      if (d && G.hab[id] >= run.gen && (!d.when || conds.indexOf(d.when) >= 0)) conds.push('hab:' + id);
+    });
+    // captive breeding: up to captiveMax individuals with the chosen variant are kept safe and breed only with each other
+    var captive = [];
+    if (G && G.captive) {
+      var ct = G.captive.trait, cv = G.captive.variant;
+      captive = shuffle(run.pop.filter(function (ind) { return ind.g[ct] === cv; }), rand).slice(0, GAME.captiveMax);
+      captive.forEach(function (ind) { ind.captive = true; });
+    }
+    var bf = tally(sc, run.pop);
+    var surv = run.pop.filter(function (ind) { return ind.captive || rand() < survivalChance(sc, ind.g, conds); });
+    var sv = tally(sc, surv);
+    var base = { gen: run.gen, before: before, conds: conds, density: density(sc, before), bf: bf, sv: sv, survivors: surv.length, migrants: arrived };
+    if (G) { base.captive = captive.length; G.captive = null; }
+
+    if (surv.length < 2) {
+      surv.forEach(function (ind) { delete ind.captive; });
+      run.pop = surv;
+      run.over = true; run.extinct = true; run.survived = run.gen - 1;
+      base.n = surv.length; base.counts = sv; base.births = 0; base.bc = sc.traits.map(function () { return [0, 0, 0]; });
+      base.oldAge = 0; base.extinct = true;
+      run.history.push(base);
+      return base;
+    }
+
+    var births = sc.brood * birthsFactor(sc, conds);
+    // captive animals pair only with each other; everyone else pairs at random
+    var cap = shuffle(surv.filter(function (x) { return x.captive; }), rand);
+    var wild = shuffle(surv.filter(function (x) { return !x.captive; }), rand);
+    if (cap.length % 2) { wild.push(cap.pop()); }
+    var parents = cap.concat(wild);
+    surv.forEach(function (ind) { delete ind.captive; });
+    var kids = [];
+    for (var i = 0; i + 1 < parents.length; i += 2) {
+      var a = parents[i], b = parents[i + 1];
+      var exp = births * (fertility(sc, a.g, conds) + fertility(sc, b.g, conds)) / 2;
+      var k = Math.floor(exp); if (rand() < exp - k) k++;
+      for (var j = 0; j < k; j++) {
+        var g = a.g.map(function (x, ti) {
+          var v = rand() < 0.5 ? x : b.g[ti];
+          if (rand() < sc.mutation) v = v === 1 ? (rand() < 0.5 ? 0 : 2) : 1; // shift to a neighbor
+          return v;
+        });
+        kids.push({ id: 0, g: g, age: 0, born: run.gen, mom: a.id, dad: b.id });
+      }
+    }
+    var adults = [], oldAge = 0;
+    surv.forEach(function (ind) {
+      ind.age += 1;
+      if (ind.age < sc.maxAge) adults.push(ind); else oldAge++;
+    });
+    if (adults.length + kids.length > sc.cap) { shuffle(kids, rand); kids = kids.slice(0, Math.max(0, sc.cap - adults.length)); }
+    kids.forEach(function (kid) { kid.id = run.nextId++; });
+    run.pop = adults.concat(kids);
+    var steps = run.steps || sc.steps;
+    if (run.gen >= steps) { run.over = true; run.survived = steps; }
+    base.n = run.pop.length; base.counts = tally(sc, run.pop); base.births = kids.length; base.bc = tally(sc, kids); base.oldAge = oldAge;
+    if (G) { base.earned = GAME.earn[density(sc, run.pop.length)]; G.points += base.earned; }
+    run.history.push(base);
+    return base;
+  }
+
+  /* Event cards to show after generation `gen` (before stepping to gen+1). */
+  function cards(run, gen) {
+    var sc = run.sc, out = [];
+    run.events.forEach(function (e) {
+      var def = sc.events.filter(function (d) { return d.id === e.id; })[0];
+      var untilStart = e.start - gen; // generations until the event's first generation
+      if (untilStart >= 1 && untilStart <= e.warning) out.push({ kind: 'warning', id: e.id, inGens: untilStart, title: def.title, text: def.warn });
+      if (gen >= e.start && gen <= e.end) out.push({ kind: 'now', id: e.id, title: def.title, text: def.now });
+      if (def.endText && gen === e.end + 1) out.push({ kind: 'ended', id: e.id, title: def.endTitle || def.title, text: def.endText });
+    });
+    return out;
+  }
+
+  function freqPct(h, ti) {
+    var c = h.counts[ti], n = c[0] + c[1] + c[2];
+    return n ? c.map(function (x) { return x / n; }) : [0, 0, 0];
+  }
+
+  /* For one generation: survival rate of each variant of each trait, and how big the gap was.
+     Variants with fewer than `minN` individuals before are left out (too few to compare fairly). */
+  function traitEffects(h, minN) {
+    if (!h.bf) return [];
+    minN = minN || 3;
+    return h.bf.map(function (bfr, ti) {
+      var rates = bfr.map(function (n, v) { return n >= minN ? h.sv[ti][v] / n : null; });
+      var known = rates.filter(function (r) { return r != null; });
+      var best = null, worst = null;
+      rates.forEach(function (r, v) {
+        if (r == null) return;
+        if (best == null || r > rates[best]) best = v;
+        if (worst == null || r < rates[worst]) worst = v;
+      });
+      return { trait: ti, rates: rates, gap: known.length > 1 ? rates[best] - rates[worst] : 0, best: best, worst: worst };
+    });
+  }
+
+  /* Post-mortem analysis. */
+  function analyze(run) {
+    var sc = run.sc, H = run.history;
+    var hits = run.events.filter(function (e) { return e.start <= run.gen; }).map(function (e) {
+      var pre = H[Math.max(0, e.start - 1)];
+      var last = H[Math.min(H.length - 1, e.end)];
+      var low = pre.n, lowRate = 1;
+      for (var g = e.start; g <= Math.min(e.end, H.length - 1); g++) {
+        if (H[g].survivors != null) { low = Math.min(low, H[g].survivors); lowRate = Math.min(lowRate, H[g].before ? H[g].survivors / H[g].before : 1); }
+      }
+      var shifts = sc.traits.map(function (t, ti) {
+        var a = freqPct(pre, ti), b = freqPct(last, ti);
+        var best = 0, bv = 0;
+        for (var v = 0; v < 3; v++) { if (Math.abs(b[v] - a[v]) > Math.abs(best)) { best = b[v] - a[v]; bv = v; } }
+        return { trait: ti, variant: bv, change: best, from: a[bv], to: b[bv] };
+      }).sort(function (x, y) { return Math.abs(y.change) - Math.abs(x.change); });
+      return { id: e.id, start: e.start, end: e.end, before: pre.n, lowest: low, survivalRate: lowRate, drop: 1 - lowRate, shifts: shifts };
+    });
+    var worst = hits.slice().sort(function (a, b) { return b.drop - a.drop; })[0] || null;
+    var first = H[0], end = H[H.length - 1];
+    var traitChanges = sc.traits.map(function (t, ti) { return { trait: ti, start: freqPct(first, ti), end: freqPct(end, ti) }; });
+    return { hits: hits, worst: worst, traitChanges: traitChanges, survived: run.over ? run.survived : run.gen, steps: run.steps || sc.steps };
+  }
+
+  /* Run a whole simulation with no UI (used by tests and the balance script). */
+  function simulate(sc, mix, seed, plan) {
+    var run = createRun(sc, { mix: mix, seed: seed, budget: plan ? plan.length : 0 });
+    while (!run.over) {
+      (plan || []).forEach(function (p) { if (p.gen === run.gen) addMigrants(run, p.trait, p.variant); });
+      step(run);
+    }
+    return run;
+  }
+
+  var api = {
+    PTS: PTS, STEP: STEP, P_MIN: P_MIN, P_MAX: P_MAX, makeRng: makeRng, schedule: schedule, activeConds: activeConds,
+    density: density, densityConds: densityConds, cond: cond,
+    survivalChance: survivalChance, foundingCounts: foundingCounts, createRun: createRun, attach: attach,
+    canAct: canAct, addMigrants: addMigrants, step: step, GAME: GAME, gameSteps: gameSteps, gameActions: gameActions, buy: buy, gameScore: gameScore, cards: cards, freqPct: freqPct, traitEffects: traitEffects,
+    analyze: analyze, simulate: simulate
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NSEngine = api;
+})(this);
+
+/* Natural Selection Lab: scenario data. Add a scenario by adding an object to SCENARIOS.
+   Effects use symbols: '++' big help, '+' some help, '0' none, '-' some harm, '--' big harm ('+++'/'---' moth soot only).
+   noun (optional): short word used in sentences, e.g. 'deep beak'.
+   Each row lists the effect on variants [0, 1, 2]. 'normal' is always on; event conditions add on top.
+   f: fertility multipliers per variant. births: multiplies babies per pair. harsh: points removed from everyone. */
+(function (root) {
+  'use strict';
+  // crowd: above this many the population is Crowded (above 1.5x: Overcrowded). few: below this, Too few.
+  // When Crowded / Overcrowded: crowdBirths multiplies babies per pair (less food per family) and crowdHarsh removes
+  // survival points from everyone. Crowding trait effects only harm (the 'favored' variant just suffers less).
+  // fewBirths: baby multiplier when Too few (harder to find a mate).
+  // cap: safety limit only, never reached in tuned runs.
+  var COMMON = { founders: 40, crowd: 80, few: 10, crowdHarsh: [0, -5], crowdBirths: [0.6, 0.3], fewBirths: 0.75, cap: 800, mutation: 0.01, migrantGroup: 6, actions: 3 };
+  /* Field Station (game mode) habitat actions. Each one changes the environment, never an animal's traits.
+     when: only works while that condition is on (bought ahead, like insurance). harsh/s/births work like a condition. */
+  var FOOD = { id: 'food', name: 'Plant more food plants', cost: 2, gens: 3, births: 1.3,
+    text: 'More food near the nests and burrows means more babies per pair.',
+    side: 'More babies means the population gets crowded sooner.' };
+  function S(o) { var r = {}; for (var k in COMMON) r[k] = COMMON[k]; for (var j in o) r[j] = o[j]; return r; }
+
+  var SCENARIOS = [
+    S({
+      game: { habitat: [
+        { id: 'cactus', name: 'Protect the cactus patches', cost: 3, gens: 4, when: 'drought', harsh: 15,
+          text: 'Cactus keeps making seeds in dry years. If a drought comes while this is on, it hits less hard.' },
+        { id: 'seeds', name: 'Scatter small seeds', cost: 2, gens: 3, harsh: 5, s: { beak: ['+', '0', '-'] },
+          text: 'More easy food for everyone.', side: 'Small seeds are easiest for shallow beaks, so this favors them. Is that what you want before a dry year?' },
+        FOOD] },
+      id: 'finch', tutorial: true, title: 'Finches of Daphne Major', subtitle: 'Tutorial · Galápagos, 1975–1986',
+      organism: 'medium ground finch', organisms: 'finches', place: 'Daphne Major, Galápagos Islands',
+      stepName: 'Year', stepPlural: 'years', yearOffset: 1974, steps: 12, base: 80, brood: 2, maxAge: 4,
+      accuracy: 'Based on Peter and Rosemary Grant\'s long-term study of finches on Daphne Major. The 1977 drought and the 1983 El Niño really happened. This is a simplified model. Its numbers are modeled, not real field data.',
+      intro: 'Daphne Major is a tiny volcanic island. Peter and Rosemary Grant studied its medium ground finches every year for decades. In 1977 almost no rain fell, and most of the finches died. You\'ll found a finch population and see what the drought does to it.',
+      guide: ['Daphne Major is a tiny, dry island. Finches here eat seeds.', 'In wet years there are lots of small, soft seeds.', 'In dry years the small seeds run out first. What\'s left are big, hard seeds.', 'Some years are much wetter or drier than others.'],
+      realFacts: 'In the real 1977 drought, about 85% of the medium ground finches on Daphne Major died. The survivors were, on average, larger with deeper beaks, and the next generation\'s beaks were a few percent deeper on average. After the very wet El Niño of 1983, small soft seeds took over, and smaller birds with smaller beaks did better.',
+      defaultMix: 'even',
+      traits: [
+        { id: 'beak', name: 'Beak depth', noun: 'beak', variants: ['shallow', 'medium', 'deep'], note: 'Deep beaks can crack big, hard seeds. Shallow beaks handle small seeds quickly.' },
+        { id: 'size', name: 'Body size', variants: ['small', 'medium', 'large'], note: 'Bigger birds need more food but can win fights over food.' },
+        { id: 'wing', name: 'Wing length', noun: 'wings', variants: ['short', 'medium', 'long'], note: 'Wing length varies from bird to bird.' },
+        { id: 'leg', name: 'Leg length', noun: 'legs', variants: ['short', 'medium', 'long'], note: 'Leg length varies from bird to bird.' },
+        { id: 'tail', name: 'Tail length', noun: 'tail', variants: ['short', 'medium', 'long'], note: 'Tail length varies from bird to bird.' }
+      ],
+      conditions: {
+        normal: { name: 'Normal year', s: { beak: ['+', '0', '-'] } },
+        crowded: { name: 'Crowded', text: 'Too many finches for the seeds on the island. Birds fight over food, and bigger birds usually win.', s: { size: ['-', '0', '0'] } },
+        drought: { name: '1977 drought', harsh: -50, births: 0, s: { beak: ['---', '-', '+++'], size: ['0', '0', '+'] } },
+        elnino: { name: '1983 El Niño', harsh: 0, births: 2, s: {} },
+        smallseed: { name: 'Small-seed years', harsh: -40, s: { beak: ['+', '0', '--'], size: ['+', '0', '-'] } }
+      },
+      events: [
+        { id: 'drought', cond: 'drought', window: [3, 3], duration: 1, warning: 1, title: 'Drought',
+          warn: 'The rainy season is late, and the seed plants are drying up. A very dry year is coming.',
+          now: 'Almost no rain fell this year. The small, soft seeds ran out, and only big, hard seeds were left. No finches raised chicks.',
+          hint: 'Which birds could still eat the seeds that were left? Compare beak depth before and after the drought.' },
+        { id: 'elnino', cond: 'elnino', window: [9, 9], duration: 1, warning: 1, title: 'El Niño rains',
+          warn: 'Warm ocean water is building up. Forecasters expect an extremely wet year.',
+          now: 'Huge rains fell. Plants grew everywhere, and the finches raised far more chicks than usual.',
+          hint: 'A good year for everyone still changes the population: more chicks means more new combinations of traits.' },
+        { id: 'smallseed', cond: 'smallseed', window: [10, 10], duration: 2, warning: 1, title: 'Small-seed years',
+          warn: 'After the floods, vines covered the big-seed plants. Next year will be dry, with mostly small seeds.',
+          now: 'Dry years with mostly small, soft seeds. Big, hard seeds are scarce.',
+          hint: 'Was the beak that helped in 1977 still helping now? Look at what happened to deep beaks.' }
+      ],
+      tips: {
+        intro: 'This tutorial walks you through the lab. Read the Habitat Guide, then predict which traits will matter.',
+        found: 'The real island had birds of every beak size, so the tutorial starts with an even mix. You can change it later.',
+        sim: 'Press "Next year" to move time forward. When the drought hits, pick Beak depth and use "Look closer" to see which beaks survived.',
+        post: 'Now try a rerun with the same seed, but start with only shallow beaks. What changes?'
+      }
+    }),
+
+    S({
+      game: { habitat: [
+        { id: 'cleanair', name: 'Clean-air rules', cost: 4, gens: 6, when: 'soot', s: { color: ['++', '0', '--'] },
+          text: 'Less soot settles on the trees. During soot years, pale moths stand out less.', side: 'If your population is mostly dark, this works against it.' },
+        { id: 'hedges', name: 'Plant hedgerows', cost: 3, gens: 4, when: 'bats', harsh: 15,
+          text: 'Moths can hide from bats in thick hedges. Helps if bats arrive while this is on.' },
+        FOOD] },
+      id: 'moth', title: 'The Peppered Moth', subtitle: 'Manchester, England · a squeezed timeline',
+      organism: 'peppered moth', organisms: 'moths', place: 'woods near Manchester, England',
+      stepName: 'Generation', stepPlural: 'generations', steps: 24, base: 70, brood: 4, maxAge: 1,
+      accuracy: 'Based on the real peppered moth. Light and dark moths really did change in frequency as soot darkened tree bark and then as the air got cleaner. The other events and traits are added for the model, and the timeline is squeezed: the real change took about 50 moth generations each way.',
+      intro: 'Peppered moths rest on tree bark during the day, and birds hunt them there. In the 1800s, factories filled the air near Manchester with soot. Your moths live one year: they emerge, mate, lay eggs, and die.',
+      guide: ['These woods have pale, lichen-covered trees. Birds hunt moths resting on the bark by day.', 'Industry is growing in the area.', 'Spring weather here is unpredictable, and some summers are hot and dry.', 'Bats hunt flying moths at night.'],
+      realFacts: 'The dark form was first recorded near Manchester in 1848. By the 1890s about 98% of moths there were dark. After clean-air laws in the 1950s, the dark form became rare again. In real moths dark color is dominant; this model skips that and gives each baby the color of one parent.',
+      defaultMix: 'even',
+      traits: [
+        { id: 'color', name: 'Wing color', variants: ['pale', 'speckled', 'dark'], note: 'Moths that match the bark are harder for birds to spot.' },
+        { id: 'size', name: 'Body size', variants: ['small', 'medium', 'large'], note: 'Large moths lay more eggs, but their caterpillars need more food.' },
+        { id: 'emerge', name: 'Emergence time', noun: 'emergence', variants: ['early', 'mid', 'late'], note: 'When adults come out in spring. Timing affects weather risks.' },
+        { id: 'hearing', name: 'Hearing', variants: ['dull', 'average', 'keen'], note: 'Moths can hear bat calls. Keen-eared moths hide at every sound, which cuts into mating time.' },
+        { id: 'wing', name: 'Wing length', noun: 'wings', variants: ['short', 'medium', 'long'], note: 'Long-winged moths fly farther each night.' }
+      ],
+      conditions: {
+        normal: { name: 'Normal (lichen bark)', s: { color: ['+', '0', '--'], hearing: ['+', '0', '-'] }, f: { size: [0.8, 1, 1.25] } },
+        crowded: { name: 'Crowded', text: 'Too many caterpillars for the leaves. Big caterpillars need the most food and run out first.', s: { size: ['0', '0', '-'] } },
+        soot: { name: 'Soot years', s: { color: ['---', '-', '+++'] } },
+        frost: { name: 'Late frost', harsh: -35, s: { emerge: ['--', '-', '++'], size: ['-', '0', '+'] } },
+        bats: { name: 'Bats arrive', harsh: -25, s: { hearing: ['--', '0', '++'], wing: ['+', '0', '-'] } },
+        heat: { name: 'Hot, dry summer', harsh: -30, s: { emerge: ['++', '-', '--'], size: ['+', '0', '-'], wing: ['-', '0', '+'] } }
+      },
+      events: [
+        { id: 'soot', cond: 'soot', window: [3, 4], duration: 12, warning: 2, title: 'Soot years',
+          warn: 'New factories are opening near the woods. Smoke is starting to drift over the trees.',
+          now: 'Soot has killed the pale lichens and blackened the tree bark.',
+          endTitle: 'Cleaner air', endText: 'New laws cut smoke from factories. Lichens slowly grow back, and the bark turns pale again.',
+          hint: 'Did your population still have dark moths when the soot came? And when the bark turned pale again, were any pale moths left?' },
+        { id: 'frost', cond: 'frost', window: [6, 10], duration: 1, warning: 1, title: 'Late frost',
+          warn: 'A cold spell is forecast for late spring.',
+          now: 'A hard frost hit after many moths had already come out.',
+          hint: 'Frost and heat favor opposite emergence times. What kind of population can handle both?' },
+        { id: 'bats', cond: 'bats', window: [11, 15], duration: 2, warning: 2, title: 'Bats arrive',
+          warn: 'A colony of bats has been seen roosting in an old barn nearby.',
+          now: 'Bats are hunting over the woods every night.',
+          hint: 'Which moths could hear bats coming? Was it worth keeping some of them even when there were no bats?' },
+        { id: 'heat', cond: 'heat', window: [18, 22], duration: 1, warning: 1, title: 'Hot, dry summer',
+          warn: 'A long dry spell is forecast for summer.',
+          now: 'Leaves dried up early. Late-hatching caterpillars ran short of food.',
+          hint: 'Frost and heat favor opposite emergence times. What kind of population can handle both?' }
+      ]
+    }),
+
+    S({
+      game: { habitat: [
+        { id: 'fences', name: 'Put up snow fences', cost: 3, gens: 4, when: 'cold', harsh: 15,
+          text: 'Fences catch deep drifts of snow, which keep burrows warmer. Helps in deep cold.' },
+        { id: 'posts', name: 'Take down old fence posts', cost: 3, gens: 4, when: 'owls', harsh: 15,
+          text: 'Owls hunt from posts. Fewer posts means fewer attacks in an owl year.' },
+        FOOD] },
+      id: 'tundra', title: 'Tundra: Wild Winters', subtitle: 'Brown lemmings · Arctic tundra',
+      organism: 'brown lemming', organisms: 'lemmings', place: 'the Arctic tundra',
+      stepName: 'Generation', stepPlural: 'generations', steps: 20, base: 74, brood: 3, maxAge: 2,
+      accuracy: 'An invented scenario using a real animal. Brown lemmings live in the Arctic tundra and spend winter under the snow. The traits are realistic, but the events and numbers are made up for the model.',
+      intro: 'Brown lemmings are small rodents that live in tunnels under the snow all winter. Their coat is the same color all year. Winters on this tundra are getting wilder.',
+      guide: ['Winters here are long and can get colder than usual.', 'Some springs warm up early and the snow vanishes fast; other years it lingers.', 'Sometimes winter rain freezes into ice over the plants.', 'Predators like snowy owls come and go.'],
+      defaultMix: 'even',
+      traits: [
+        { id: 'fur', name: 'Fur thickness', noun: 'fur', variants: ['thin', 'medium', 'thick'], note: 'Thick fur keeps heat in, and can overheat an animal in a warm spell.' },
+        { id: 'size', name: 'Body size', variants: ['small', 'medium', 'large'], note: 'Large bodies lose heat slowly and dig well. Small ones hide easily.' },
+        { id: 'coat', name: 'Coat shade', noun: 'coat', variants: ['dark', 'medium', 'pale'], note: 'Dark blends with bare ground; pale blends with snow.' },
+        { id: 'claws', name: 'Claw size', noun: 'claws', variants: ['small', 'medium', 'large'], note: 'Big claws dig through hard, icy snow, but take energy to grow.' },
+        { id: 'fat', name: 'Fat reserves', variants: ['low', 'medium', 'high'], note: 'Fat gets an animal through deep cold, but makes it slower.' },
+        { id: 'litter', name: 'Litter size', variants: ['small', 'medium', 'large'], note: 'Large litters mean more babies, but mothers struggle to feed them in hard times.' }
+      ],
+      conditions: {
+        normal: { name: 'Normal', s: { fur: ['0', '0', '-'], claws: ['0', '0', '-'], fat: ['+', '0', '-'] }, f: { litter: [0.7, 1, 1.3] } },
+        crowded: { name: 'Crowded', text: 'Lemmings have eaten the plants down. Mothers with big litters cannot feed them all, and animals with fat reserves last longer.', s: { fat: ['-', '0', '0'], litter: ['0', '0', '-'] } },
+        cold: { name: 'Deep cold', harsh: -35, s: { fur: ['--', '--', '++'], fat: ['--', '0', '++'], size: ['-', '0', '+'], litter: ['+', '0', '-'] } },
+        melt: { name: 'Early melt', harsh: -35, s: { coat: ['++', '-', '--'], fur: ['++', '0', '--'] } },
+        ice: { name: 'Ice crust', harsh: -35, s: { claws: ['--', '0', '++'], size: ['-', '0', '+'] } },
+        owls: { name: 'Snowy owl year', harsh: -35, s: { coat: ['--', '--', '++'], size: ['+', '0', '-'], fat: ['+', '0', '-'] } }
+      },
+      events: [
+        { id: 'cold', cond: 'cold', window: [4, 6], duration: 2, warning: 2, title: 'Deep cold',
+          warn: 'Fall is turning cold early. Forecasters expect brutal winters.',
+          now: 'Temperatures have dropped far below normal under the snow.',
+          hint: 'Which traits keep heat in? Did your population still have them when the cold came?' },
+        { id: 'melt', cond: 'melt', window: [8, 10], duration: 1, warning: 1, title: 'Early melt',
+          warn: 'A warm spring is coming. The snow will be gone weeks early and the ground will be bare and brown.',
+          now: 'The snow melted early. The ground is bare, brown, and warm.',
+          hint: 'Early melt favored dark coats; the owl year favored pale ones. What would a population need to handle both?' },
+        { id: 'ice', cond: 'ice', window: [12, 14], duration: 1, warning: 1, title: 'Ice crust',
+          warn: 'Winter rain is forecast. It will freeze into a hard layer of ice over the plants.',
+          now: 'A crust of ice covers the plants. Lemmings must dig through it to eat.',
+          hint: 'Only one trait really mattered here. Was it worth keeping a few individuals with it, even though it costs energy in normal years?' },
+        { id: 'owls', cond: 'owls', window: [16, 17], duration: 2, warning: 2, title: 'Snowy owl year',
+          warn: 'Snowy owls are gathering in the area. The snow is expected to linger late into spring.',
+          now: 'Snowy owls are hunting over the snow-covered tundra.',
+          hint: 'Early melt favored dark coats; the owl year favored pale ones. What would a population need to handle both?' }
+      ]
+    }),
+
+    S({
+      game: { habitat: [
+        { id: 'water', name: 'Install rain catchers', cost: 3, gens: 4, when: 'drought', harsh: 15,
+          text: 'Small tanks catch rain and keep plants alive. Helps during a drought.' },
+        { id: 'firebreak', name: 'Clear firebreaks', cost: 3, gens: 4, when: 'fire', harsh: 15,
+          text: 'Strips of bare ground stop a wildfire from spreading. Helps if a fire comes.' },
+        FOOD] },
+      id: 'desert', title: 'Desert: The Dry Years', subtitle: 'Kangaroo rats · Mojave Desert',
+      organism: 'kangaroo rat', organisms: 'kangaroo rats', place: 'the Mojave Desert',
+      stepName: 'Generation', stepPlural: 'generations', steps: 20, base: 82, brood: 3, maxAge: 2,
+      accuracy: 'An invented scenario using a real animal. Kangaroo rats really can live without drinking water, really have enlarged hearing chambers in their skulls, and really leap away from rattlesnake strikes. The events and numbers are made up for the model.',
+      intro: 'Kangaroo rats hop on long back legs and get almost all their water from the seeds they eat. They come out at night, when snakes and owls are hunting too.',
+      guide: ['This desert gets very little rain, and some years get none.', 'Summer days can be dangerously hot, but winter nights can freeze.', 'Snakes and owls hunt at night.', 'Lightning sometimes starts fires that leave the ground black.'],
+      defaultMix: 'even',
+      traits: [
+        { id: 'kidney', name: 'Water-saving kidneys', noun: 'water saving', variants: ['low', 'medium', 'high'], note: 'Highly efficient kidneys save water, but cost energy.' },
+        { id: 'hearing', name: 'Hearing chambers', variants: ['small', 'medium', 'large'], note: 'Large chambers hear the low sounds of a striking snake. They cost energy to build.' },
+        { id: 'size', name: 'Body size', variants: ['small', 'medium', 'large'], note: 'Small bodies shed heat and need less water; large bodies hold heat on cold nights.' },
+        { id: 'fur', name: 'Fur shade', noun: 'fur', variants: ['sandy', 'tan', 'dark'], note: 'Fur that matches the ground is harder for predators to see.' },
+        { id: 'legs', name: 'Hind leg length', noun: 'hind legs', variants: ['short', 'medium', 'long'], note: 'Long legs leap away from snake strikes, but cost energy to build.' }
+      ],
+      conditions: {
+        normal: { name: 'Normal', s: { kidney: ['0', '0', '-'], legs: ['0', '0', '-'] } },
+        crowded: { name: 'Crowded', text: 'Too many kangaroo rats for the seed supply. Small bodies need less food. Big hearing chambers cost energy to build, and energy is short.', s: { size: ['0', '0', '-'], hearing: ['0', '0', '-'] } },
+        drought: { name: 'Drought', harsh: -30, births: 0.5, s: { kidney: ['--', '--', '++'], size: ['+', '0', '-'] } },
+        heat: { name: 'Heat wave', harsh: -35, s: { size: ['++', '-', '--'], fur: ['+', '0', '-'] } },
+        snakes: { name: 'Rattlesnakes', harsh: -35, s: { legs: ['--', '-', '++'], hearing: ['--', '-', '++'] } },
+        fire: { name: 'Wildfire', harsh: -30, s: { fur: ['--', '-', '++'] } },
+        freeze: { name: 'Cold snap', harsh: -40, s: { size: ['--', '-', '++'] } }
+      },
+      events: [
+        { id: 'drought', cond: 'drought', window: [3, 5], duration: 2, warning: 2, title: 'Drought',
+          warn: 'The winter rains never came. Forecasters expect at least two dry years.',
+          now: 'No rain. Seeds are scarce and dry, and fewer babies are born.',
+          hint: 'Which kidneys let an animal get by without drinking? Was the everyday cost worth it here?' },
+        { id: 'heat', cond: 'heat', window: [8, 9], duration: 1, warning: 1, title: 'Heat wave',
+          warn: 'A record heat wave is forecast for this summer.',
+          now: 'Burrows are hot even at night. Shedding heat is everything.',
+          hint: 'The heat wave and the cold snap favor opposite body sizes. What happened to a population where every animal was the same size?' },
+        { id: 'snakes', cond: 'snakes', window: [10, 12], duration: 2, warning: 2, title: 'Rattlesnakes',
+          warn: 'Sidewinder rattlesnakes are moving into the area.',
+          now: 'Rattlesnakes are hunting near the burrows every night.',
+          hint: 'Which traits help an animal notice and escape a strike? Were they in your population when the snakes came?' },
+        { id: 'fire', cond: 'fire', window: [14, 15], duration: 1, warning: 1, title: 'Wildfire',
+          warn: 'Dry lightning is in the forecast.',
+          now: 'A fire burned the shrubs. The ground is black with ash.',
+          hint: 'After the fire, which fur shade blended in? Were any of those animals still around?' },
+        { id: 'freeze', cond: 'freeze', window: [17, 18], duration: 2, warning: 2, title: 'Cold snap',
+          warn: 'An unusual cold pattern is moving in. Nights may freeze for weeks.',
+          now: 'Freezing nights. Small bodies lose heat fast.',
+          hint: 'The heat wave and the cold snap favor opposite body sizes. What happened to a population where every animal was the same size?' }
+      ]
+    }),
+
+    S({
+      game: { habitat: [
+        { id: 'dunes', name: 'Plant dune grass', cost: 3, gens: 4, when: 'surge', harsh: 15,
+          text: 'Grass holds the dunes together and slows storm water. Helps in a storm surge.' },
+        { id: 'creek', name: 'Reopen the freshwater creek', cost: 3, gens: 4, when: 'salt', harsh: 15,
+          text: 'Fresh water washes salt out of the marsh. Helps during saltwater tides.' },
+        FOOD] },
+      id: 'marsh', title: 'Salt Marsh: Rising Tides', subtitle: 'Meadow voles · Narragansett Bay, Rhode Island',
+      organism: 'meadow vole', organisms: 'voles', place: 'a salt marsh on Narragansett Bay',
+      stepName: 'Generation', stepPlural: 'generations', steps: 20, base: 74, brood: 3, maxAge: 2,
+      accuracy: 'An invented scenario using a real animal and a local place. Meadow voles live in Rhode Island salt marshes and swim well. The traits are realistic, but the events and numbers are made up for the model.',
+      intro: 'Meadow voles are small rodents that run through tunnels in the marsh grass. Twice a day the tide comes in. Storms, hawks and saltwater all put pressure on the marsh.',
+      guide: ['This salt marsh floods twice a day at high tide. Big storms can push the sea much higher.', 'Hawks hunt low over the grass.', 'Very high tides sometimes turn the freshwater pools salty.', 'Some winters bring deep snow.'],
+      defaultMix: 'even',
+      traits: [
+        { id: 'swim', name: 'Swimming ability', noun: 'swimming', variants: ['weak', 'moderate', 'strong'], note: 'Strong swimmers survive floods, but the muscle costs energy every day.' },
+        { id: 'climb', name: 'Climbing ability', noun: 'climbing', variants: ['poor', 'fair', 'good'], note: 'Good climbers escape high water up grass stems, where hawks can see them.' },
+        { id: 'salt', name: 'Salt tolerance', variants: ['low', 'medium', 'high'], note: 'Some kidneys can handle salty water. That costs energy when fresh water is around.' },
+        { id: 'size', name: 'Body size', variants: ['small', 'medium', 'large'], note: 'Big bodies have stamina and stay warm; small ones hide easily.' },
+        { id: 'fur', name: 'Fur shade', noun: 'fur', variants: ['light', 'brown', 'dark'], note: 'Brown blends with marsh grass; light blends with snow.' }
+      ],
+      conditions: {
+        normal: { name: 'Normal', s: { swim: ['0', '0', '-'], salt: ['0', '0', '-'], fur: ['-', '0', '0'] } },
+        crowded: { name: 'Crowded', text: 'Crowded voles spread disease and draw hawks to the marsh. Small, well-hidden voles do better.', s: { fur: ['-', '0', '-'], size: ['0', '0', '-'] } },
+        surge: { name: 'Storm surge', harsh: -30, s: { swim: ['--', '--', '++'], climb: ['-', '-', '+'], size: ['-', '0', '+'] } },
+        hawks: { name: 'Hawks', harsh: -35, s: { fur: ['--', '++', '-'], climb: ['+', '0', '--'], size: ['+', '0', '-'] } },
+        salt: { name: 'Saltwater tides', harsh: -30, s: { salt: ['--', '--', '++'] } },
+        snow: { name: 'Snowy winter', harsh: -15, s: { fur: ['++', '--', '--'], size: ['--', '-', '+'] } }
+      },
+      events: [
+        { id: 'surge', cond: 'surge', window: [4, 6], duration: 1, warning: 1, title: 'Storm surge',
+          warn: 'A hurricane is heading up the coast toward Narragansett Bay.',
+          now: 'The storm pushed the sea far over the marsh. Everything is under water.',
+          hint: 'Which voles could get through deep water? Was the everyday cost worth carrying some of them?' },
+        { id: 'hawks', cond: 'hawks', window: [8, 10], duration: 2, warning: 2, title: 'Hawks',
+          warn: 'Northern harriers (marsh hawks) are nesting nearby this year.',
+          now: 'Hawks are gliding low over the marsh all day.',
+          hint: 'Brown fur hid voles from hawks but stood out on snow. Climbing helped in the flood but hurt with hawks around. What kind of population handles both?' },
+        { id: 'salt', cond: 'salt', window: [12, 14], duration: 2, warning: 1, title: 'Saltwater tides',
+          warn: 'Very high "king tides" are expected. They may flood the freshwater pools with seawater.',
+          now: 'The freshwater pools have turned salty.',
+          hint: 'Only one trait really mattered. Did your population still have it, or had normal years made it rare?' },
+        { id: 'snow', cond: 'snow', window: [17, 18], duration: 1, warning: 1, title: 'Snowy winter',
+          warn: 'A snowy winter is forecast.',
+          now: 'Deep snow covers the marsh.',
+          hint: 'Brown fur hid voles from hawks but stood out on snow. What kind of population handles both?' }
+      ]
+    })
+  ];
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = SCENARIOS; else root.NS_SCENARIOS = SCENARIOS;
+})(this);
+
+/* Natural Selection Lab: lab report structure. Change the sections, questions and sentence
+   starters here; the app builds the report screen, the copied text and the printout from this list.
+   kind: 'prediction' | 'data' | 'questions' */
+(function (root) {
+  'use strict';
+  var REPORT = {
+    title: 'Natural Selection Lab Report',
+    sections: [
+      { id: 'prediction', kind: 'prediction', title: '1. Prediction',
+        help: 'What you predicted before your first run. You can still add to your reasons.' },
+      { id: 'data', kind: 'data', title: '2. Data',
+        help: 'Pick the runs to include, then cite specific generations as evidence.' },
+      { id: 'cer', kind: 'questions', title: '3. Claim, Evidence, Reasoning', questions: [
+        { id: 'claim', label: 'Claim', prompt: 'What happened to your population over time, and why?',
+          starters: ['Over the generations, the population changed because ', 'In this environment, ___ became more common because '] },
+        { id: 'evidence', label: 'Evidence', prompt: 'Use numbers from your data. Name the generations.',
+          starters: ['In generation ___, ___% of the population had ___. By generation ___, it was ___%.', 'After the ___, the population dropped from ___ to ___.'] },
+        { id: 'reasoning', label: 'Reasoning', prompt: 'Connect your evidence to natural selection: variation, inheritance, survival and reproduction.',
+          starters: ['Individuals with ___ were more likely to survive the ___ because ', 'The survivors passed ___ on to their offspring, so '] }
+      ] },
+      { id: 'compare', kind: 'questions', title: '4. Control vs. field biologist run', questions: [
+        { id: 'compare', label: 'Compare', prompt: 'Compare a run with no actions (control) to a run where you brought in migrants. What did the migrants change? What could they not change?',
+          starters: ['In my control run, ', 'When I brought in migrants with ___, ', 'The migrants could not '] }
+      ] },
+      { id: 'reflection', kind: 'questions', title: '5. Reflection', questions: [
+        { id: 'r1', label: 'Individuals or population?', prompt: 'Did individual animals change, or did the population change? Use your data.',
+          starters: ['Each individual ___ its whole life, but the population ', 'For example, in generation ___ '] },
+        { id: 'r2', label: 'Where did helpful variants come from?', prompt: 'Where did the variants that helped come from? Could the animals have grown them because they needed them?',
+          starters: ['The helpful variants were already ', 'New variants can only appear by '] },
+        { id: 'r3', label: 'Best everywhere?', prompt: 'Was any trait choice best in every environment? Explain with an example.',
+          starters: ['No. For example, ___ helped during the ___, but '] },
+        { id: 'r4', label: 'Variation', prompt: 'Why did having variation help (or not help) your population?',
+          starters: ['Having variation in ___ helped because ', 'My population died out because '] }
+      ] }
+    ]
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = REPORT; else root.NS_REPORT = REPORT;
+})(this);
+
+/* Natural Selection Lab: the page. All simulation math is in engine.js. */
+(function () {
+  'use strict';
+  var E = window.NSEngine, SCN = window.NS_SCENARIOS, REPORT = window.NS_REPORT;
+  var KEY = 'natural-selection-lab:work', PREFS = 'natural-selection-lab:prefs';
+  var main = document.getElementById('main'), live = document.getElementById('live');
+
+  /* ---------- URL options (none of these are secret) ---------- */
+  var q = new URLSearchParams(location.search);
+  var HASH = (location.hash || '').slice(1); // plain #teacher / #gift also work where query strings are stripped
+  var TEACHER = q.get('teacher') === '1' || HASH === 'teacher';
+  var LOCK = {
+    s: SCN.some(function (s) { return s.id === q.get('s'); }) ? q.get('s') : null,
+    seed: /^\d{1,9}$/.test(q.get('seed') || '') ? (+q.get('seed') || 1) : null,
+    actions: /^[0-5]$/.test(q.get('actions') || '') ? +q.get('actions') : null,
+    table: q.get('table') === '1' || TEACHER,
+    nogame: q.get('game') === '0'
+  };
+  var GIFT = q.get('gift') === '1' || HASH === 'gift' || /\/family\//.test(document.referrer || '');
+
+  /* ---------- storage (sessionStorage only; guarded for private modes and embeds) ---------- */
+  function sGet(k) { try { return JSON.parse(sessionStorage.getItem(k)); } catch (e) { return null; } }
+  function sSet(k, v) { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage off: work stays in memory */ } }
+  function sDel(k) { try { sessionStorage.removeItem(k); } catch (e) { /* ignore */ } }
+
+  function fresh() { return { view: 'home', scId: null, predictions: {}, setup: {}, runs: [], report: { answers: {}, include: {}, cites: [] }, live: null, nextRun: 1 }; }
+  var S = sGet(KEY) || fresh();
+  var prefs = sGet(PREFS) || { scale: 0, speak: false, motion: false };
+  /* Lab mode and Field Station (game) mode each keep their own live run; `run` is the one on screen. */
+  function load(r) { var s0 = r && scById(r.scenarioId); if (!s0) return null; E.attach(r, s0); if (!r.steps) r.steps = s0.steps; return r; }
+  var labRun = load(S.live), gameRun = load(S.liveGame);
+  var run = S.mode === 'game' ? gameRun : labRun;
+  function setMode(m) {
+    if (m === S.mode) return;
+    if (S.mode === 'game') gameRun = run; else labRun = run;
+    S.mode = m; run = m === 'game' ? gameRun : labRun;
+  }
+  var nameField = ''; // the report name is never stored
+  function save() {
+    if (S.mode === 'game') gameRun = run; else labRun = run;
+    S.live = labRun; S.liveGame = gameRun; sSet(KEY, S);
+  }
+
+  function scById(id) { for (var i = 0; i < SCN.length; i++) if (SCN[i].id === id) return SCN[i]; return null; }
+  function sc() { return scById(S.scId); }
+
+  /* ---------- helpers ---------- */
+  function h(tag, attrs) {
+    var el = document.createElement(tag);
+    if (attrs) for (var k in attrs) {
+      var v = attrs[k];
+      if (v == null || v === false) continue;
+      if (k === 'text') el.textContent = v;
+      else if (k === 'html') el.innerHTML = v; // only ever used with our own markup
+      else if (k.slice(0, 2) === 'on') el.addEventListener(k.slice(2), v);
+      else if (v === true) el.setAttribute(k, '');
+      else el.setAttribute(k, v);
+    }
+    for (var i = 2; i < arguments.length; i++) add(el, arguments[i]);
+    return el;
+  }
+  function add(el, c) {
+    if (c == null || c === false) return;
+    if (Array.isArray(c)) { c.forEach(function (x) { add(el, x); }); return; }
+    el.appendChild(typeof c === 'string' || typeof c === 'number' ? document.createTextNode(String(c)) : c);
+  }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function pct(x) { return Math.round(x * 100) + '%'; }
+  function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  var toastTimer = null;
+  function toast(msg) {
+    var t = document.getElementById('toast');
+    t.textContent = msg; t.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, 6000);
+  }
+  /* In-page yes/no dialog (alert and confirm are blocked in embeds and sandboxed frames). */
+  function ask(title, text, yesLabel, onYes) {
+    var dlg = h('dialog', { 'aria-labelledby': 'ask-h' }, h('h2', { id: 'ask-h' }, title), h('p', null, text),
+      h('div', { class: 'row row--end' }, btn('Cancel', function () { dlg.close(); }),
+        btn(yesLabel, function () { dlg.close(); onYes(); }, 'btn--danger')));
+    dlg.addEventListener('close', function () { dlg.remove(); });
+    document.body.appendChild(dlg); dlg.showModal();
+  }
+  function announce(msg) { live.textContent = ''; setTimeout(function () { live.textContent = msg; }, 30); }
+  function genLabel(s, g) {
+    if (s.yearOffset) return g === 0 ? 'Start (' + (s.yearOffset) + ')' : String(s.yearOffset + g);
+    return g === 0 ? 'Start' : 'Generation ' + g;
+  }
+  function phr(t, v) { return t.variants[v] + ' ' + (t.noun || t.name.toLowerCase()); }
+  function genIn(s, g) { return g === 0 ? 'At the start' : 'In ' + (s.yearOffset ? String(s.yearOffset + g) : 'generation ' + g); }
+  function genShort(s, g) { return s.yearOffset ? String(s.yearOffset + g) : String(g); }
+  function newSeed() { return 1 + Math.floor(Math.random() * 99999); }
+  function evDef(s, id) { for (var i = 0; i < s.events.length; i++) if (s.events[i].id === id) return s.events[i]; return null; }
+  function btn(label, onclick, cls, extra) { var a = { type: 'button', class: 'btn ' + (cls || ''), onclick: onclick }; for (var k in extra) a[k] = extra[k]; return h('button', a, label); }
+
+  /* ---------- read aloud (built-in speech synthesis only) ---------- */
+  var canSpeak = 'speechSynthesis' in window && typeof SpeechSynthesisUtterance === 'function';
+  function speakBtn(getText) {
+    return btn([h('span', { 'aria-hidden': 'true', text: '🔊' }), ' Read aloud'], function () {
+      if (speechSynthesis.speaking) { speechSynthesis.cancel(); return; }
+      var u = new SpeechSynthesisUtterance(typeof getText === 'function' ? getText() : getText);
+      u.rate = 0.95; speechSynthesis.speak(u);
+    }, 'btn--small speak');
+  }
+
+  /* ---------- prefs ---------- */
+  function applyPrefs() {
+    document.documentElement.style.setProperty('--scale', String([1, 1.12, 1.25, 1.4][Math.max(0, Math.min(3, prefs.scale))]));
+    document.body.classList.toggle('can-speak', canSpeak && prefs.speak);
+    document.body.classList.toggle('reduce-motion', !!prefs.motion);
+    document.getElementById('pref-speak').checked = !!prefs.speak;
+    document.getElementById('pref-motion').checked = !!prefs.motion;
+    document.getElementById('pref-speak').disabled = !canSpeak;
+  }
+  document.querySelectorAll('[data-text]').forEach(function (b) {
+    b.addEventListener('click', function () { prefs.scale = Math.max(0, Math.min(3, prefs.scale + +b.getAttribute('data-text'))); sSet(PREFS, prefs); applyPrefs(); });
+  });
+  document.getElementById('pref-speak').addEventListener('change', function (e) { prefs.speak = e.target.checked; sSet(PREFS, prefs); applyPrefs(); });
+  document.getElementById('pref-motion').addEventListener('change', function (e) { prefs.motion = e.target.checked; sSet(PREFS, prefs); applyPrefs(); });
+  document.getElementById('clear-work').addEventListener('click', function () {
+    document.querySelector('.menu').open = false;
+    ask('Clear my work?', 'This removes all of your predictions, runs and report answers from this tab. It can\'t be undone.', 'Clear my work', function () {
+      stopPlay(); sDel(KEY); S = fresh(); run = labRun = gameRun = null; nameField = '';
+      go(LOCK.s ? 'intro' : 'home', LOCK.s);
+      toast('Your work was cleared.');
+    });
+  });
+  document.querySelectorAll('[data-go]').forEach(function (b) {
+    b.addEventListener('click', function () { document.querySelector('.menu').open = false; go(b.getAttribute('data-go')); });
+  });
+
+  /* ---------- gift mode (family hub only) ---------- */
+  (function gift() {
+    if (!GIFT) return;
+    var dlg = document.getElementById('gift');
+    document.querySelectorAll('.gift-only').forEach(function (el) { el.hidden = false; });
+    document.getElementById('gift-open').addEventListener('click', function () { dlg.showModal(); });
+    document.getElementById('gift-close').addEventListener('click', function () { dlg.close(); });
+    var seen = null; try { seen = localStorage.getItem('family:natural-selection-lab:gift-seen'); } catch (e) { /* ignore */ }
+    if (!seen && dlg.showModal) {
+      dlg.showModal();
+      dlg.addEventListener('close', function () { try { localStorage.setItem('family:natural-selection-lab:gift-seen', '1'); } catch (e) { /* ignore */ } }, { once: true });
+    }
+  })();
+
+  /* ---------- SVG drawing ---------- */
+  var DASH = ['', '7 4', '2 3'];
+  function shape(v, x, y, r, cls, extra) {
+    extra = extra || '';
+    if (v === 0) return '<circle class="' + cls + '" cx="' + x + '" cy="' + y + '" r="' + r + '"' + extra + '/>';
+    if (v === 1) return '<polygon class="' + cls + '" points="' + [x, y - r * 1.2, x + r * 1.2, y, x, y + r * 1.2, x - r * 1.2, y].join(' ') + '"' + extra + '/>';
+    return '<polygon class="' + cls + '" points="' + [x, y - r * 1.2, x + r * 1.15, y + r * .9, x - r * 1.15, y + r * .9].join(' ') + '"' + extra + '/>';
+  }
+  function legend(t) {
+    return h('div', { class: 'legend' }, t.variants.map(function (name, v) {
+      return h('span', null, h('span', { html: '<svg viewBox="0 0 36 16" aria-hidden="true"><line x1="2" y1="8" x2="34" y2="8" class="c' + v + '" stroke-width="2.5" stroke-dasharray="' + DASH[v] + '"/>' + shape(v, 18, 8, 4.5, 'c' + v) + '</svg>' }), name);
+    }));
+  }
+  var svgId = 0;
+  /* Line chart: lines [{vals, v}] (v = variant index, or null for population), x from 0..steps */
+  function chartSVG(o) {
+    var W = 320, H = o.h || 150, L = 32, R = 10, T = 16, B = 22, id = 'p' + (++svgId);
+    var x = function (g) { return L + (W - L - R) * g / o.steps; };
+    var y = function (v) { return T + (H - T - B) * (1 - v / o.yMax); };
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(o.desc) + '"><defs><pattern id="' + id + '" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="var(--band)" stroke-width="2" opacity=".35"/></pattern></defs>';
+    var labelEnd = -1;
+    (o.bands || []).forEach(function (b) {
+      if (b.start > o.upTo) return;
+      var x0 = x(Math.max(0, b.start - 0.5)), x1 = x(Math.min(o.steps, Math.min(b.end, o.upTo) + 0.5));
+      s += '<rect x="' + x0 + '" y="' + T + '" width="' + Math.max(2, x1 - x0) + '" height="' + (H - T - B) + '" fill="url(#' + id + ')"/>';
+      if (x0 + 2 > labelEnd) { s += '<text x="' + (x0 + 2) + '" y="' + (T - 4) + '">' + esc(b.label) + '</text>'; labelEnd = x0 + 2 + b.label.length * 5.2 + 4; }
+      s += '<rect x="' + x0 + '" y="' + T + '" width="' + Math.max(2, x1 - x0) + '" height="' + (H - T - B) + '" fill="transparent"><title>' + esc(b.label) + '</title></rect>';
+    });
+    [0, 0.5, 1].forEach(function (f) {
+      var yy = y(o.yMax * f);
+      s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + yy + '" y2="' + yy + '" stroke="var(--line)"/>';
+      s += '<text x="' + (L - 4) + '" y="' + (yy + 3) + '" text-anchor="end">' + (o.pct ? Math.round(f * 100) + '%' : Math.round(o.yMax * f)) + '</text>';
+    });
+    (o.marks || []).forEach(function (m) {
+      if (m.y > o.yMax) return;
+      var yy = y(m.y);
+      s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + yy + '" y2="' + yy + '" stroke="var(--ink-soft)" stroke-dasharray="4 3" opacity=".7"/>';
+      s += '<text x="' + (W - R - 2) + '" y="' + (yy - 3) + '" text-anchor="end" class="mark">' + esc(m.label) + '</text>';
+    });
+    if (o.sel != null) s += '<line x1="' + x(o.sel) + '" x2="' + x(o.sel) + '" y1="' + T + '" y2="' + (H - B) + '" stroke="var(--focus)" stroke-width="2"/>';
+    var every = o.steps > 12 ? 5 : 2;
+    for (var g = 0; g <= o.steps; g += every) s += '<text x="' + x(g) + '" y="' + (H - 6) + '" text-anchor="middle">' + esc(o.xLabel(g)) + '</text>';
+    o.lines.forEach(function (ln) {
+      var cls = ln.v == null ? 'cn' : 'c' + ln.v;
+      var pts = ln.vals.map(function (v, g) { return x(g).toFixed(1) + ',' + y(v).toFixed(1); }).join(' ');
+      if (ln.vals.length > 1) s += '<polyline points="' + pts + '" fill="none" class="' + cls + '" style="fill:none" stroke-width="2.5" stroke-dasharray="' + (ln.v == null ? '' : DASH[ln.v]) + '" stroke-linejoin="round"/>';
+      var last = ln.vals.length - 1;
+      if (last >= 0) s += ln.v == null ? '<circle class="cn" cx="' + x(last) + '" cy="' + y(ln.vals[last]) + '" r="3"/>' : shape(ln.v, x(last), y(ln.vals[last]), 4, cls);
+    });
+    if (o.sel != null) for (var gg = 0; gg <= o.upTo; gg++) s += '<rect data-gen="' + gg + '" class="hit" x="' + (x(gg) - (W - L - R) / o.steps / 2) + '" y="' + T + '" width="' + ((W - L - R) / o.steps) + '" height="' + (H - T - B) + '" fill="transparent"><title>' + esc(o.xLabel(gg)) + '</title></rect>';
+    if (o.extinctAt != null) s += '<text x="' + x(o.extinctAt) + '" y="' + (y(0) - 6) + '" text-anchor="middle" style="font-weight:700;fill:var(--danger)">✕ died out</text>';
+    return s + '</svg>';
+  }
+  function bandsFor(r, s) { return r.events.map(function (e) { return { start: e.start, end: e.end, label: evDef(s, e.id).title }; }); }
+  function traitChart(r, s, ti, small, sel) {
+    var H = r.history, t = s.traits[ti];
+    var lines = [0, 1, 2].map(function (v) { return { v: v, vals: H.map(function (hh) { return E.freqPct(hh, ti)[v]; }) }; });
+    var now = E.freqPct(H[H.length - 1], ti);
+    var desc = t.name + ' over time. Now: ' + t.variants.map(function (n, v) { return n + ' ' + pct(now[v]); }).join(', ') + '.';
+    return chartSVG({ lines: lines, steps: r.steps || s.steps, yMax: 1, pct: true, bands: bandsFor(r, s), upTo: r.gen, xLabel: function (g) { return genShort(s, g); }, desc: desc, h: small ? 130 : 170, sel: sel });
+  }
+  function popChart(r, s, sel) {
+    var vals = r.history.map(function (hh) { return hh.extinct ? hh.survivors : hh.n; });
+    var top = Math.max(s.crowd * 1.25, Math.max.apply(null, vals) * 1.1);
+    var marks = [{ y: s.few, label: 'too few below' }, { y: s.crowd, label: 'crowded above' }, { y: s.crowd * 1.5, label: 'overcrowded above' }];
+    return chartSVG({ lines: [{ v: null, vals: vals }], steps: r.steps || s.steps, yMax: Math.ceil(top / 10) * 10, bands: bandsFor(r, s), upTo: r.gen, marks: marks, sel: sel, h: 140,
+      xLabel: function (g) { return genShort(s, g); }, extinctAt: r.extinct ? r.gen : null,
+      desc: 'Population size over time. ' + (r.extinct ? 'It died out in ' + genLabel(s, r.gen) + '.' : 'Now ' + vals[vals.length - 1] + '.') });
+  }
+  function stackBar(fr, t) {
+    return h('div', { class: 'stack', role: 'img', 'aria-label': t.variants.map(function (n, v) { return n + ' ' + pct(fr[v]); }).join(', ') },
+      fr.map(function (f, v) { return f > 0 ? h('span', { class: 's' + v + ' grow', style: 'width:' + (f * 100) + '%', title: t.variants[v] + ' ' + pct(f) }, f >= 0.3 ? t.variants[v] + ' ' + pct(f) : f >= 0.12 ? pct(f) : '') : null; }));
+  }
+
+  /* ---------- effects table ---------- */
+  var SYMWORD = { '+++': 'very big help', '++': 'big help', '+': 'some help', '0': 'no effect', '-': 'some harm', '--': 'big harm', '---': 'very big harm' };
+  function symCell(sym) {
+    var cls = sym.charAt(0) === '+' ? 'sym--pos' : sym.charAt(0) === '-' ? 'sym--neg' : '';
+    var shown = sym.replace(/-/g, '−');
+    return h('td', { class: 'sym ' + cls }, h('span', { 'aria-hidden': 'true' }, shown), h('span', { class: 'sr-only' }, SYMWORD[sym]));
+  }
+  function effectsTable(s, condIds) {
+    condIds = condIds || Object.keys(s.conditions);
+    var head = h('tr', null, h('th', { scope: 'col' }, 'Trait'), h('th', { scope: 'col' }, 'Variant'),
+      condIds.map(function (c) { return h('th', { scope: 'col' }, s.conditions[c].name); }));
+    var rows = [];
+    s.traits.forEach(function (t) {
+      t.variants.forEach(function (vn, v) {
+        rows.push(h('tr', null, v === 0 ? h('th', { scope: 'rowgroup', rowspan: '3' }, t.name) : null, h('td', null, vn),
+          condIds.map(function (c) {
+            var cond = s.conditions[c], row = cond.s && cond.s[t.id];
+            var cell = symCell(row ? row[v] : '0');
+            if (cond.f && cond.f[t.id] && cond.f[t.id][v] !== 1) add(cell, h('div', { class: 'small' }, cond.f[t.id][v] > 1 ? 'more babies' : 'fewer babies'));
+            return cell;
+          })));
+      });
+    });
+    rows.push(h('tr', null, h('th', { scope: 'row', colspan: '2' }, 'Harshness (everyone)'), condIds.map(function (c) {
+      var cond = s.conditions[c], bits = [];
+      if (c === 'normal') bits.push('Normal chance ' + s.base + '%');
+      else if (c === 'crowded') {
+        var hs = function (x) { return x ? '−' + Math.abs(x) + ', ' : ''; };
+        bits.push('Above ' + s.crowd + ': ' + hs(s.crowdHarsh[0]) + '×' + s.crowdBirths[0] + ' babies. Above ' + Math.round(s.crowd * 1.5) + ' (overcrowded): ' + hs(s.crowdHarsh[1]) + '×' + s.crowdBirths[1] + ' babies, trait effects doubled');
+      }
+      else bits.push(cond.harsh ? '−' + Math.abs(cond.harsh) : 'none');
+      if (c === 'crowded') { /* births shown above */ }
+      else if (cond.births === 0) bits.push('no babies'); else if (cond.births != null && cond.births !== 1) bits.push('×' + cond.births + ' babies');
+      return h('td', { class: 'small' }, bits.join(', '));
+    })));
+    return h('div', { class: 'tablewrap' }, h('table', null, h('caption', { class: 'sr-only' }, 'Trait effects: ' + s.title), h('thead', null, head), h('tbody', null, rows)),
+      h('p', { class: 'small' }, '++ big help (+25 points), + some help (+12), 0 no effect, − some harm (−12), −− big harm (−25). Event columns add on top of Normal.'));
+  }
+
+  /* ---------- navigation ---------- */
+  var FLOW = ['intro', 'predict', 'found', 'sim', 'post'];
+  var FLOWNAME = { intro: 'Meet', predict: 'Predict', found: 'Found', sim: 'Simulate', post: 'Results' };
+  var GAMEVIEWS = ['gamestart', 'gamepost'];
+  function go(view, scId) {
+    stopPlay();
+    if (GAMEVIEWS.indexOf(view) >= 0) setMode('game'); else if (view !== 'sim') setMode('lab');
+    if (scId) S.scId = scId;
+    if (LOCK.s && view !== 'report' && view !== 'teacher') S.scId = LOCK.s;
+    if (FLOW.indexOf(view) >= 0 && !sc()) view = 'home';
+    if (view === 'home' && LOCK.s && !TEACHER) view = 'intro';
+    if ((view === 'sim' || view === 'post' || view === 'gamepost') && (!run || run.scenarioId !== S.scId)) view = S.mode === 'game' ? 'gamestart' : 'found';
+    if (view === 'gamestart' && (LOCK.nogame || !sc())) { setMode('lab'); view = 'home'; }
+    S.view = view; save(); render();
+    window.scrollTo(0, 0);
+    var hd = main.querySelector('h1, h2'); if (hd) { hd.setAttribute('tabindex', '-1'); hd.focus({ preventScroll: true }); }
+  }
+  function steps(cur) {
+    return h('ol', { class: 'steps', 'aria-label': 'Lab steps' }, FLOW.map(function (v) { return h('li', { 'aria-current': v === cur ? 'step' : null }, FLOWNAME[v]); }));
+  }
+  function coach(s, key) { return s.tips && s.tips[key] ? h('div', { class: 'callout coach' }, h('strong', null, 'Tutorial tip: '), s.tips[key]) : null; }
+  function render() {
+    main.innerHTML = '';
+    var v = S.view;
+    if (v === 'teacher' && !TEACHER) v = 'home';
+    var views = { home: viewHome, teacher: viewTeacher, intro: viewIntro, predict: viewPredict, found: viewFound, sim: viewSim, post: viewPost, report: viewReport, gamestart: viewGameStart, gamepost: viewGamePost };
+    (views[v] || viewHome)();
+  }
+
+  /* ---------- icons for scenario cards ---------- */
+  var ICON = {
+    finch: '<svg viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="22" cy="28" rx="13" ry="10" fill="currentColor"/><circle cx="33" cy="18" r="7" fill="currentColor"/><path d="M39 16l7 3-7 3z" fill="currentColor"/><path d="M10 30L2 36l10-1z" fill="currentColor"/><circle cx="35" cy="16.5" r="1.6" fill="#fff"/><path d="M20 38v6M26 38v6" stroke="currentColor" stroke-width="2"/></svg>',
+    moth: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 14C14 4 2 8 4 20c2 8 12 10 20 8z" fill="currentColor"/><path d="M24 14c10-10 22-6 20 6-2 8-12 10-20 8z" fill="currentColor" opacity=".8"/><path d="M24 28c-6 2-12 8-8 14 4 2 7-4 8-10zM24 28c6 2 12 8 8 14-4 2-7-4-8-10z" fill="currentColor" opacity=".6"/><rect x="22.5" y="12" width="3" height="24" rx="1.5" fill="currentColor"/></svg>',
+    tundra: '<svg viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="24" cy="30" rx="17" ry="11" fill="currentColor"/><circle cx="36" cy="22" r="6" fill="currentColor"/><circle cx="38" cy="21" r="1.5" fill="#fff"/><path d="M4 44h40" stroke="currentColor" stroke-width="2"/></svg>',
+    desert: '<svg viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="22" cy="26" rx="10" ry="8" fill="currentColor"/><circle cx="31" cy="20" r="5" fill="currentColor"/><path d="M14 30c-6 2-6 10 2 10h6" stroke="currentColor" stroke-width="3" fill="none"/><path d="M12 26C4 26 2 14 2 8" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="2" cy="8" r="2" fill="currentColor"/><circle cx="33" cy="19" r="1.3" fill="#fff"/></svg>',
+    marsh: '<svg viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="24" cy="26" rx="14" ry="9" fill="currentColor"/><circle cx="36" cy="22" r="5" fill="currentColor"/><path d="M10 26c-5 0-8 3-8 6" stroke="currentColor" stroke-width="2" fill="none"/><path d="M2 40c6-4 10 4 16 0s10 4 16 0 8 4 12 0" stroke="currentColor" stroke-width="2.5" fill="none"/></svg>'
+  };
+
+  /* ---------- views ---------- */
+  function viewHome() {
+    var list = LOCK.s ? [scById(LOCK.s)] : SCN;
+    add(main, [
+      h('h1', null, 'Natural Selection Lab'),
+      h('p', null, 'Choose a habitat and a species. You\'ll start a population, then watch what the environment does to it over many generations. Individuals keep their traits for life. What changes is the population.'),
+      TEACHER ? h('div', { class: 'callout' }, h('strong', null, 'Teacher mode is on. '), btn('Open teacher tools', function () { go('teacher'); }, 'btn--small')) : null,
+      h('div', { class: 'grid' }, list.map(function (s) {
+        var done = S.runs.filter(function (r) { return r.scenarioId === s.id; }).length;
+        return btn([h('span', { html: ICON[s.id] || '' }), h('span', null, h('strong', null, s.title), h('span', { class: 'small' }, s.subtitle),
+          s.tutorial ? h('span', null, ' ', h('span', { class: 'badge' }, 'Start here')) : null,
+          done ? h('span', { class: 'small', style: 'display:block' }, done + (done === 1 ? ' run' : ' runs') + ' so far') : null)], function () { go('intro', s.id); }, 'scen');
+      })),
+      S.runs.length ? h('p', { style: 'margin-top:1rem' }, btn('Go to my lab report', function () { go('report'); }, 'btn--primary')) : null,
+      LOCK.nogame ? null : gameCard(list)
+    ]);
+  }
+  function gameCard(list) {
+    return h('section', { class: 'card gamecard', 'aria-labelledby': 'gc-h' },
+      h('h2', { id: 'gc-h' }, 'Field Station: the game'),
+      h('p', null, 'Run a field station and try to keep a population going through ' + (list.length > 1 ? 'longer runs, where the events come round again' : 'a longer run, where the events come round again') +
+        '. Earn research points and spend them on the habitat, on migrants, or on captive breeding. Game runs don\'t go into your lab report.'),
+      h('div', { class: 'row' }, list.map(function (s) { return btn('Play: ' + s.title, function () { go('gamestart', s.id); }, 'btn--small'); })));
+  }
+
+  function viewTeacher() {
+    var st = S.teacher || (S.teacher = { s: 'finch', seed: newSeed(), actions: 3, table: false });
+    var s = scById(st.s);
+    var linkOut = h('input', { type: 'text', readonly: true, style: 'width:100%', 'aria-label': 'Student link' });
+    function link() {
+      var base = location.href.split('?')[0].split('#')[0];
+      return base + '?s=' + st.s + '&seed=' + st.seed + '&actions=' + st.actions + (st.table ? '&table=1' : '') + (st.nogame ? '&game=0' : '');
+    }
+    function refresh() { save(); render(); }
+    var sched = E.schedule(s, st.seed).slice().sort(function (a, b) { return a.start - b.start; });
+    add(main, [
+      h('h1', null, 'Teacher tools'),
+      h('p', { class: 'small' }, 'Teacher mode isn\'t secret: anyone who adds ?teacher=1 to the address can open it. It stores no student data.'),
+      h('div', { class: 'card' },
+        h('label', { for: 't-s' }, 'Scenario'), ' ',
+        h('select', { id: 't-s', onchange: function (e) { st.s = e.target.value; refresh(); } }, SCN.map(function (x) { return h('option', { value: x.id, selected: x.id === st.s }, x.title); })),
+        h('p', null),
+        h('label', { for: 't-seed' }, 'Class seed'), ' ',
+        h('input', { id: 't-seed', type: 'number', min: '1', max: '999999999', value: st.seed, style: 'width:9rem', onchange: function (e) { st.seed = Math.max(1, +e.target.value || 1); refresh(); } }), ' ',
+        btn('New seed', function () { st.seed = newSeed(); refresh(); }, 'btn--small'),
+        h('p', { class: 'small' }, 'Everyone with the same seed gets the same events at the same times.'),
+        h('label', { for: 't-a' }, 'Field biologist actions per run'), ' ',
+        h('select', { id: 't-a', onchange: function (e) { st.actions = +e.target.value; refresh(); } }, [0, 1, 2, 3, 4, 5].map(function (n) { return h('option', { value: n, selected: n === st.actions }, String(n)); })),
+        h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: st.table, onchange: function (e) { st.table = e.target.checked; refresh(); } }), 'Show students the effects table before they start'),
+        h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !st.nogame, onchange: function (e) { st.nogame = !e.target.checked; refresh(); } }), 'Let students play the Field Station game after the lab'),
+        h('p', { style: 'margin-top:.5rem' }, h('strong', null, 'Student link')), linkOut,
+        h('div', { class: 'row', style: 'margin-top:.5rem' },
+          btn('Copy link', function () { copyText(link(), 'Link copied.'); }, 'btn--primary'),
+          h('a', { class: 'btn', href: link() }, 'Try it as a student')),
+        h('p', { class: 'small' }, 'Using a Google Sites copy? Links may not carry over there. Give students the seed number instead; they can type it on the "Found" screen.')
+      ),
+      h('h2', null, 'Events for seed ' + st.seed),
+      h('ul', null, sched.map(function (e) {
+        var d = evDef(s, e.id);
+        return h('li', null, h('strong', null, d.title), ': ', e.start === e.end ? genLabel(s, e.start) : genLabel(s, e.start) + ' to ' + genLabel(s, e.end).replace('Generation ', ''), ' (warning ' + e.warning + ' ahead)');
+      })),
+      h('h2', null, 'Effects table: ' + s.title), effectsTable(s),
+      h('p', null, btn('Back to scenarios', function () { go('home'); }))
+    ]);
+    linkOut.value = link();
+  }
+
+  function viewIntro() {
+    var s = sc();
+    var guideText = function () { return s.intro + ' Habitat guide. ' + s.guide.join(' '); };
+    add(main, [
+      steps('intro'),
+      h('h1', null, s.title),
+      h('p', { class: 'small' }, s.subtitle),
+      coach(s, 'intro'),
+      h('div', { class: 'callout' }, h('strong', null, 'Simplified model. '), s.accuracy),
+      h('div', { class: 'card' }, speakBtn(guideText), h('p', null, s.intro),
+        h('h2', null, 'Habitat Guide'), h('ul', { class: 'guide' }, s.guide.map(function (g) { return h('li', null, g); }))),
+      h('h2', null, 'Traits in this population'),
+      h('p', null, 'Each ' + s.organism + ' has one variant of each trait, inherited from its parents. It keeps that variant its whole life.'),
+      h('div', { class: 'tablewrap' }, h('table', null,
+        h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Trait'), h('th', { scope: 'col' }, 'Variants'), h('th', { scope: 'col' }, 'What it does'))),
+        h('tbody', null, s.traits.map(function (t) { return h('tr', null, h('th', { scope: 'row' }, t.name), h('td', null, t.variants.join(' / ')), h('td', null, t.note)); })))),
+      LOCK.table ? h('div', { class: 'card' }, h('h2', null, 'Effects table (shown by your teacher)'), effectsTable(s)) : null,
+      h('div', { class: 'row', style: 'margin-top:1rem' },
+        LOCK.s && !TEACHER ? null : btn('Back', function () { go('home'); }),
+        btn('Next: make predictions', function () { go('predict'); }, 'btn--primary'))
+    ]);
+  }
+
+  function viewPredict() {
+    var s = sc();
+    var P = S.predictions[s.id] || (S.predictions[s.id] = { t: {}, why: '', gens: '' });
+    add(main, [
+      steps('predict'), h('h1', null, 'Predict'),
+      h('p', null, 'Before you start, predict which variant of each trait will help most in this habitat. There are no wrong predictions: you\'ll test them.'),
+      s.traits.map(function (t) {
+        return h('fieldset', null, h('legend', null, t.name),
+          h('div', { class: 'radios' }, t.variants.map(function (vn, v) { return String(v); }).concat(['none']).map(function (val) {
+            var lab = val === 'none' ? 'won\'t matter much' : t.variants[+val];
+            return h('label', { class: 'radio' }, h('input', { type: 'radio', name: 'p-' + t.id, value: val, checked: P.t[t.id] === val,
+              onchange: function () { P.t[t.id] = val; save(); } }), lab);
+          })));
+      }),
+      h('label', { for: 'p-why' }, 'Why do you think so? Use the Habitat Guide.'),
+      h('textarea', { id: 'p-why', oninput: function (e) { P.why = e.target.value; save(); } }, P.why),
+      h('p', null),
+      h('label', { for: 'p-gens' }, 'How many ' + s.stepPlural + ' do you think your population will last? (0 to ' + s.steps + ')'), ' ',
+      h('input', { id: 'p-gens', type: 'number', min: '0', max: String(s.steps), value: P.gens, style: 'width:6rem', oninput: function (e) { P.gens = e.target.value; save(); } }),
+      h('div', { class: 'row', style: 'margin-top:1rem' }, btn('Back', function () { go('intro'); }), btn('Next: found your population', function () { go('found'); }, 'btn--primary'))
+    ]);
+  }
+
+  function presets(t) {
+    var v = t.variants, out = [];
+    [0, 1, 2].forEach(function (i) { var w = [0, 0, 0]; w[i] = 10; out.push({ w: w, label: 'All ' + v[i] }); });
+    [0, 1, 2].forEach(function (i) { var w = [2, 2, 2]; w[i] = 6; out.push({ w: w, label: 'Mostly ' + v[i] + ', some of each' }); });
+    out.push({ w: [5, 5, 0], label: 'Half ' + v[0] + ', half ' + v[1] });
+    out.push({ w: [0, 5, 5], label: 'Half ' + v[1] + ', half ' + v[2] });
+    out.push({ w: [5, 0, 5], label: 'Half ' + v[0] + ', half ' + v[2] });
+    out.push({ w: [1, 1, 1], label: 'Even mix (about a third each)' });
+    return out;
+  }
+  function setupFor(s) {
+    var st = S.setup[s.id];
+    if (!st) {
+      st = S.setup[s.id] = { mix: {}, seed: LOCK.seed || newSeed(), control: false };
+      s.traits.forEach(function (t) { st.mix[t.id] = [1, 1, 1]; });
+    }
+    if (LOCK.seed) st.seed = LOCK.seed;
+    return st;
+  }
+  function budget(s) { return LOCK.actions != null ? LOCK.actions : s.actions; }
+
+  function mixRows(s, st) {
+    return s.traits.map(function (t) {
+      var bar = h('div');
+      function upd() { bar.innerHTML = ''; var w = st.mix[t.id], tot = w[0] + w[1] + w[2]; add(bar, stackBar(w.map(function (x) { return x / tot; }), t)); }
+      var sel = h('select', { id: 'm-' + t.id, onchange: function (e) { st.mix[t.id] = e.target.value.split(',').map(Number); save(); upd(); } },
+        presets(t).map(function (p) { return h('option', { value: p.w.join(','), selected: p.w.join(',') === st.mix[t.id].join(',') }, p.label); }));
+      upd();
+      return h('div', { class: 'mixrow' }, h('label', { for: 'm-' + t.id }, t.name), sel, bar);
+    });
+  }
+  function viewFound() {
+    var s = sc(), st = setupFor(s);
+    var rows = mixRows(s, st);
+    var b = budget(s);
+    add(main, [
+      steps('found'), h('h1', null, 'Found your population'),
+      coach(s, 'found'),
+      h('p', null, 'You\'re starting a population of ' + s.founders + ' ' + s.organisms + '. For each trait, choose which variants are in it and how common each one is. A mix gives the population ', h('strong', null, 'variation'), '.'),
+      h('div', { class: 'card' }, rows),
+      h('fieldset', null, h('legend', null, 'Type of run'),
+        h('div', { class: 'radios' },
+          h('label', { class: 'radio' }, h('input', { type: 'radio', name: 'rt', checked: st.control || b === 0, onchange: function () { st.control = true; save(); } }), 'Control run: no field biologist actions'),
+          b > 0 ? h('label', { class: 'radio' }, h('input', { type: 'radio', name: 'rt', checked: !st.control, onchange: function () { st.control = false; save(); } }), 'Field biologist run: ' + b + ' actions') : null),
+        h('p', { class: 'small' }, 'A field biologist can bring in migrants from a neighboring population. You can change who is in the population. The environment decides who survives. Do a control run too, so you can compare.')),
+      h('div', { class: 'card' },
+        LOCK.seed ? h('p', null, 'Class seed: ', h('strong', null, String(st.seed)), ' (set by your teacher)') :
+          h('div', { class: 'row' }, h('label', { for: 'seed' }, 'Seed'),
+            h('input', { id: 'seed', type: 'number', min: '1', max: '999999999', value: st.seed, style: 'width:9rem', onchange: function (e) { st.seed = Math.max(1, +e.target.value || 1); save(); } }),
+            btn('New seed', function () { st.seed = newSeed(); save(); render(); }, 'btn--small')),
+        h('p', { class: 'small' }, 'The seed sets the random events. The same seed and the same choices always give the same result, so you can change one thing and run a fair test.')),
+      h('div', { class: 'row' }, btn('Back', function () { go('predict'); }), btn('Start the simulation', startRun, 'btn--primary'))
+    ]);
+  }
+
+  function startRun() {
+    var s = sc(), st = setupFor(s);
+    var mix = JSON.parse(JSON.stringify(st.mix));
+    run = E.createRun(s, { mix: mix, seed: st.seed, budget: budget(s), control: st.control || budget(s) === 0 });
+    run.runNo = S.nextRun++;
+    run.saved = false;
+    go('sim');
+  }
+
+  /* ---------- simulation view ---------- */
+  var playTimer = null, follow = null;
+  function stopPlay() { if (playTimer) { clearInterval(playTimer); playTimer = null; } }
+  var DENS = {
+    few: { label: 'Too few', tip: 'So few that finding a mate is hard, so fewer babies are born.' },
+    ok: { label: 'Healthy size', tip: 'Enough food and space for everyone.' },
+    crowded: { label: 'Crowded', tip: 'Food and space are running short. Fewer babies are born, and some traits matter more.' },
+    over: { label: 'Overcrowded', tip: 'Far too many. Many fewer babies are born, and crowding hits twice as hard.' }
+  };
+  function habById(s, id) { var l = (s.game && s.game.habitat) || []; for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
+  function condName(s, cid) {
+    if (cid === 'few') return 'Too few';
+    if (cid === 'crowded*2') return 'Overcrowded';
+    if (cid.slice(0, 4) === 'hab:') { var hd = habById(s, cid.slice(4)); return hd ? hd.name : cid; }
+    return s.conditions[cid.split('*')[0]].name;
+  }
+  /* One plain-language paragraph about one generation. */
+  function explain(s, hh) {
+    if (hh.gen === 0) return 'Your ' + hh.n + ' founders are ready.' + (hh.migrants ? ' ' + hh.migrants + ' of them are migrants you brought in.' : '') + ' Press "Next ' + s.stepName.toLowerCase() + '" to see who survives.';
+    var other = hh.conds.filter(function (c) { return c !== 'normal'; }).map(function (c) { return condName(s, c); });
+    var t = genIn(s, hh.gen) + (other.length ? ' (' + other.join(', ') + ')' : ' (normal conditions)') + ': ' + hh.survivors + ' of ' + hh.before + ' survived, ' + pct(hh.survivors / hh.before) + '. ';
+    if (hh.captive) t += hh.captive + ' of them were kept safe for captive breeding. ';
+    if (hh.extinct) return t + 'That is too few to have babies, so the population died out.';
+    var fx = E.traitEffects(hh).sort(function (a, b) { return b.gap - a.gap; })[0];
+    if (fx && fx.gap >= 0.15) {
+      var tr = s.traits[fx.trait];
+      t += tr.name + ' mattered most: ' + pct(fx.rates[fx.best]) + ' with ' + phr(tr, fx.best) + ' survived, but only ' + pct(fx.rates[fx.worst]) + ' with ' + phr(tr, fx.worst) + '. ';
+    } else t += 'No trait made a big difference this time. Who survived was mostly luck. ';
+    t += hh.births ? 'The survivors had ' + hh.births + ' babies. ' : 'No babies were born. ';
+    if (hh.oldAge) t += hh.oldAge + ' older ' + (hh.oldAge === 1 ? s.organism : s.organisms) + ' died of old age. ';
+    if (hh.migrants) t += hh.migrants + ' migrants arrived. ';
+    return t + 'Population now: ' + hh.n + '.';
+  }
+
+  function viewSim() {
+    var s = sc();
+    S.showTrait = S.showTrait || {};
+    var showTrait = S.showTrait[s.id] || 0;
+    var pickGen = null; // null = follow the latest generation
+    var genEl = h('span', { class: 'simbar__gen' }), popEl2 = h('span'), actEl = h('span');
+    var cardsEl = h('div', { class: 'cards', 'aria-live': 'polite' }), summaryEl = h('p', { class: 'summary' });
+    var tabsEl = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Choose a trait' });
+    var traitEl = h('div', { class: 'chart chart--big', role: 'tabpanel' }), popEl = h('div', { class: 'chart' });
+    var expEl = h('section', { class: 'card explorer', 'aria-labelledby': 'exp-h' });
+    var iconsEl = h('div', { class: 'icons' }), legendEl = h('div'), followEl = h('div', { class: 'small', 'aria-live': 'polite' });
+    var tableEl = h('div');
+    var nextBtn = btn('Next ' + s.stepName.toLowerCase() + ' ▶', function () { stopPlay(); advance(); }, 'btn--primary');
+    var playBtn = btn('Play', togglePlay);
+    var GM = !!run.game;
+    var migBtn = GM ? btn('Spend points…', openActions) : btn('Migrants…', openMigrants);
+    var endBtn = btn('See results', function () { go(GM ? 'gamepost' : 'post'); }, 'btn--primary');
+    var activeEl = h('div', { class: 'chips', 'aria-live': 'polite' });
+
+    var tabs = s.traits.map(function (t, ti) {
+      return h('button', { type: 'button', role: 'tab', class: 'tab', id: 'tab-' + ti, onclick: function () { setTrait(ti); },
+        onkeydown: function (e) {
+          var d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+          if (d) { e.preventDefault(); var n = (ti + d + s.traits.length) % s.traits.length; setTrait(n); tabs[n].focus(); }
+        } }, t.name);
+    });
+    add(tabsEl, tabs);
+    function setTrait(ti) { showTrait = ti; S.showTrait[s.id] = ti; save(); update(); }
+    function setGen(g) { pickGen = g == null || g >= run.gen ? null : Math.max(0, g); update(); }
+    function onChartClick(e) { var t = e.target.closest && e.target.closest('[data-gen]'); if (t) setGen(+t.getAttribute('data-gen')); }
+    traitEl.addEventListener('click', onChartClick); popEl.addEventListener('click', onChartClick);
+
+    add(main, [
+      h('h1', { class: 'sr-only' }, (GM ? 'Field Station: ' : '') + s.title),
+      GM ? h('p', { class: 'gamebanner' }, h('strong', null, 'Field Station (game). '), 'Earn points each ' + s.stepName.toLowerCase() + ' and spend them to help your population. This run won\'t go into your lab report.') : null,
+      h('div', { class: 'simbar' },
+        h('div', { class: 'simbar__stats' }, genEl, popEl2, actEl),
+        h('div', { class: 'simbar__btns' }, nextBtn, playBtn, migBtn, endBtn)),
+      GM ? null : coach(s, 'sim'),
+      activeEl,
+      cardsEl,
+      summaryEl,
+      h('div', { class: 'simgrid' },
+        h('div', null,
+          tabsEl, traitEl,
+          h('h2', { class: 'h3' }, 'Population size'), popEl),
+        expEl),
+      h('details', { class: 'card' }, h('summary', null, h('strong', null, 'See every ' + s.organism)),
+        h('p', { class: 'small' }, 'Each shape is one ' + s.organism + ', showing the trait you picked above. A ring means it was born earlier and survived. A dashed ring means it just arrived as a migrant.'),
+        legendEl, iconsEl,
+        h('div', { class: 'row' }, btn('Follow one ' + s.organism, function () { pickFollow(); update(); }, 'btn--small')), followEl),
+      h('details', { class: 'card' }, h('summary', null, h('strong', null, 'Show all the numbers as a table')), tableEl),
+      h('p', { class: 'small' }, 'Seed ' + run.seed + (run.control ? ' · Control run (no actions)' : ''))
+    ]);
+
+    function pickFollow() {
+      if (!run.pop.length) return;
+      var alive = run.pop.filter(function (i) { return !follow || i.id !== follow.id; });
+      var ind = alive[Math.floor(Math.random() * alive.length)] || run.pop[0];
+      follow = { id: ind.id, g: ind.g.slice(), since: run.gen, scId: s.id, born: ind.born };
+    }
+
+    function update() {
+      var H = run.history, last = H[H.length - 1], t = s.traits[showTrait];
+      var sel = pickGen == null ? run.gen : pickGen;
+      // top bar
+      var d = E.density(s, run.pop.length);
+      genEl.innerHTML = '';
+      add(genEl, [h('b', null, genLabel(s, run.gen)), h('span', { class: 'small' }, ' of ' + (s.yearOffset ? s.yearOffset + run.steps : run.steps))]);
+      popEl2.innerHTML = '';
+      add(popEl2, ['Population ', h('b', null, String(run.extinct ? 0 : run.pop.length)), ' ', run.extinct ? null : h('span', { class: 'badge badge--' + d, title: DENS[d].tip }, DENS[d].label)]);
+      actEl.innerHTML = '';
+      if (GM) add(actEl, ['Points ', h('b', null, String(run.game.points))]);
+      else if (!run.control) add(actEl, ['Actions left ', h('b', null, (run.budget - run.actions.length) + '/' + run.budget)]);
+      activeEl.innerHTML = '';
+      if (GM && !run.over) add(activeEl, activeEffects());
+      // event cards (compact)
+      cardsEl.innerHTML = '';
+      if (run.over) {
+        add(cardsEl, h('div', { class: 'ev ' + (run.extinct ? 'ev--now' : 'ev--ended') }, h('h3', null, run.extinct ? 'The population died out' : 'The population made it!'),
+          h('p', null, run.extinct ? 'It lasted ' + run.survived + ' of ' + run.steps + ' ' + s.stepPlural + '. Look back through the ' + s.stepPlural + ' below, then see the results to find out why.'
+            : 'It survived all ' + run.steps + ' ' + s.stepPlural + '. See the results to find out what changed.')));
+      } else {
+        E.cards(run, run.gen).forEach(function (c) {
+          var head = c.kind === 'warning' ? '⚠ ' + c.title + ' coming ' + (c.inGens === 1 ? 'next ' + s.stepName.toLowerCase() : 'in ' + c.inGens + ' ' + s.stepPlural)
+            : c.kind === 'now' ? 'Now: ' + c.title : c.title;
+          add(cardsEl, h('div', { class: 'ev ev--' + c.kind }, speakBtn(head + '. ' + c.text), h('p', null, h('strong', null, head + '. '), c.text)));
+        });
+        if (d !== 'ok' && run.pop.length) {
+          var txt = d === 'few' ? DENS.few.tip : (s.conditions.crowded.text + ' ' + DENS[d].tip);
+          add(cardsEl, h('div', { class: 'ev ev--dens' }, h('p', null, h('strong', null, DENS[d].label + ' (' + run.pop.length + '). '), txt)));
+        }
+      }
+      summaryEl.textContent = explain(s, last);
+      // trait tabs + big chart
+      tabs.forEach(function (b, i) { b.setAttribute('aria-selected', i === showTrait ? 'true' : 'false'); b.tabIndex = i === showTrait ? 0 : -1; });
+      traitEl.setAttribute('aria-labelledby', 'tab-' + showTrait);
+      traitEl.innerHTML = '';
+      add(traitEl, [h('div', { class: 'row row--between' }, h('h2', { class: 'h3' }, 'How common each ' + (t.noun || t.name.toLowerCase()) + ' variant is'), legend(t)),
+        h('div', { html: traitChart(run, s, showTrait, false, sel) }),
+        stackBar(E.freqPct(H[sel], showTrait), t),
+        h('p', { class: 'small' }, 'Shaded bands are events. Click the chart to look at one ' + s.stepName.toLowerCase() + '.')]);
+      popEl.innerHTML = popChart(run, s, sel);
+      // explorer
+      renderExplorer(sel);
+      // individuals
+      legendEl.innerHTML = ''; add(legendEl, legend(t));
+      var n = run.pop.length, cols = n > 200 ? 25 : n > 100 ? 20 : n > 48 ? 16 : 12, cell = 26, rows = Math.max(1, Math.ceil(n / cols)), svg = '';
+      var sorted = run.pop.slice().sort(function (a, b) { return a.g[showTrait] - b.g[showTrait] || a.id - b.id; });
+      sorted.forEach(function (ind, i) {
+        var cx = (i % cols) * cell + cell / 2, cy = Math.floor(i / cols) * cell + cell / 2, v = ind.g[showTrait];
+        if (ind.migrant && ind.age === 0 && ind.born === run.gen) svg += '<circle cx="' + cx + '" cy="' + cy + '" r="11" fill="none" stroke="var(--ink)" stroke-dasharray="3 2"/>';
+        else if (ind.age > 0) svg += '<circle cx="' + cx + '" cy="' + cy + '" r="11" fill="none" stroke="var(--ink-soft)" stroke-width="1.5"/>';
+        if (follow && ind.id === follow.id) svg += '<circle cx="' + cx + '" cy="' + cy + '" r="12.5" fill="none" stroke="var(--focus)" stroke-width="3"/>';
+        svg += shape(v, cx, cy, 6.5, 'c' + v);
+      });
+      var counts = last.counts[showTrait];
+      iconsEl.innerHTML = '<svg viewBox="0 0 ' + (cols * cell) + ' ' + (rows * cell) + '" role="img" aria-label="' + esc(n + ' individuals. ' + t.variants.map(function (vn, v) { return vn + ': ' + counts[v]; }).join(', ')) + '">' + svg + '</svg>';
+      followEl.innerHTML = '';
+      if (follow && follow.scId === s.id) {
+        var still = run.pop.filter(function (i) { return i.id === follow.id; })[0];
+        var traitsTxt = s.traits.map(function (tt, ti) { return tt.name.toLowerCase() + ': ' + tt.variants[follow.g[ti]]; }).join(', ');
+        add(followEl, h('p', { class: 'callout', style: 'margin:.5rem 0 0' }, still
+          ? 'Following #' + follow.id + ' (blue ring), age ' + still.age + '. Its traits: ' + traitsTxt + '. ' + (run.gen > follow.since ? 'Same as when you started following it. Individuals don\'t change their traits.' : '')
+          : '#' + follow.id + ' is no longer alive. Its traits stayed the same its whole life: ' + traitsTxt + '.'));
+      }
+      tableEl.innerHTML = ''; add(tableEl, dataTable(run, s, showTrait));
+      // buttons
+      nextBtn.disabled = run.over; playBtn.disabled = run.over; endBtn.hidden = !run.over; nextBtn.hidden = run.over; playBtn.hidden = run.over;
+      migBtn.disabled = GM ? false : !E.canAct(run); migBtn.hidden = (!GM && run.control) || run.over;
+      playBtn.textContent = playTimer ? 'Pause' : 'Play';
+    }
+
+    function renderExplorer(g) {
+      var H = run.history, hh = H[g], t = s.traits[showTrait];
+      expEl.innerHTML = '';
+      var prev = btn('◀', function () { setGen(g - 1); }, 'btn--small', { 'aria-label': 'Previous ' + s.stepName.toLowerCase(), disabled: g === 0 });
+      var next = btn('▶', function () { setGen(g + 1); }, 'btn--small', { 'aria-label': 'Next ' + s.stepName.toLowerCase(), disabled: g >= run.gen });
+      add(expEl, h('div', { class: 'row row--between' },
+        h('h2', { id: 'exp-h', class: 'h3' }, 'Look closer: ' + genLabel(s, g)),
+        h('div', { class: 'row' }, prev, next, g < run.gen ? btn('Latest', function () { setGen(null); }, 'btn--small btn--quiet') : null)));
+      if (g === 0) {
+        add(expEl, [h('p', null, 'The ' + hh.n + ' founders you chose. Nothing has happened yet.'),
+          h('p', { class: 'small' }, t.name + ': ' + t.variants.map(function (vn, v) { return vn + ' ' + hh.counts[showTrait][v]; }).join(', ') + '.')]);
+        return;
+      }
+      var prevH = H[g - 1];
+      // conditions
+      add(expEl, h('div', { class: 'chips' }, hh.conds.map(function (c) {
+        return h('span', { class: 'chip' + (c === 'normal' ? '' : c === 'few' || c.indexOf('crowded') === 0 ? ' chip--dens' : c.slice(0, 4) === 'hab:' ? ' chip--hab' : ' chip--ev') }, condName(s, c));
+      })));
+      if (g < run.gen) add(expEl, h('p', { class: 'small' }, explain(s, hh)));
+      // which traits mattered
+      var fx = E.traitEffects(hh).sort(function (a, b) { return b.gap - a.gap; });
+      add(expEl, h('h3', { class: 'h4' }, 'Which traits mattered most?'));
+      add(expEl, h('ol', { class: 'ranks' }, fx.map(function (f) {
+        var tr = s.traits[f.trait], w = Math.round(f.gap * 100);
+        var why = f.best == null ? 'not enough to compare' : f.gap < 0.1 ? 'about the same for every variant' :
+          'best: ' + tr.variants[f.best] + ' ' + pct(f.rates[f.best]) + ' survived · worst: ' + tr.variants[f.worst] + ' ' + pct(f.rates[f.worst]);
+        return h('li', null, h('button', { type: 'button', class: 'rank' + (f.trait === showTrait ? ' rank--on' : ''), onclick: function () { setTrait(f.trait); },
+          'aria-label': tr.name + ': difference ' + w + ' points. ' + why },
+          h('span', { class: 'rank__name' }, tr.name), h('span', { class: 'rank__bar' }, h('span', { style: 'width:' + Math.min(100, w) + '%' })), h('span', { class: 'rank__why small' }, why)));
+      })));
+      add(expEl, h('p', { class: 'small' }, 'Each bar is the gap between the best and worst survival rate. A long bar means that trait helped decide who lived. Short bars can come from luck, especially in small groups. Click a trait to see its details.'));
+      // per-variant table for the chosen trait
+      var bf = hh.bf[showTrait], sv = hh.sv[showTrait], bc = hh.bc[showTrait];
+      var shareB = E.freqPct(prevH, showTrait), shareA = E.freqPct(hh, showTrait);
+      add(expEl, h('h3', { class: 'h4' }, t.name + ' in ' + genLabel(s, g).replace(/^G/, 'g')));
+      add(expEl, h('div', { class: 'tablewrap' }, h('table', { class: 'exptable' },
+        h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Variant'), h('th', { scope: 'col' }, '% of population before'), h('th', { scope: 'col' }, 'Survived'), h('th', { scope: 'col' }, 'Babies with it'), h('th', { scope: 'col' }, '% of population after'))),
+        h('tbody', null, t.variants.map(function (vn, v) {
+          var up = shareA[v] - shareB[v];
+          return h('tr', null,
+            h('th', { scope: 'row' }, h('span', { html: '<svg viewBox="0 0 16 16" class="dot" aria-hidden="true">' + shape(v, 8, 8, 5, 'c' + v) + '</svg>' }), vn),
+            h('td', null, pct(shareB[v])),
+            h('td', null, bf[v] ? h('span', null, h('b', null, pct(sv[v] / bf[v])), h('span', { class: 'small' }, ' (' + sv[v] + ' of ' + bf[v] + ')')) : '–'),
+            h('td', null, String(bc[v])),
+            h('td', null, h('b', null, pct(shareA[v])), Math.abs(up) >= 0.01 ? h('span', { class: 'small ' + (up > 0 ? 'up' : 'down') }, (up > 0 ? ' ▲' : ' ▼') + Math.round(Math.abs(up) * 100)) : null));
+        })))));
+      add(expEl, h('p', { class: 'small' }, 'Compare percentages, not counts: a big population has more of everything. A variant becomes more common when its ' + s.organisms + ' survive and have babies more often than the others.'));
+    }
+
+    function advance() {
+      if (run.over) return false;
+      var before = E.cards(run, run.gen).map(function (c) { return c.kind + c.id; }).join();
+      E.step(run);
+      pickGen = null;
+      var after = E.cards(run, run.gen);
+      if (run.over && !run.saved && !GM) saveRun();
+      save(); update();
+      announce(explain(s, run.history[run.history.length - 1]) + after.map(function (c) { return ' ' + c.title + ': ' + c.text; }).join(''));
+      var hasNewWarning = after.some(function (c) { return c.kind === 'warning' && before.indexOf('warning' + c.id) < 0; });
+      return !run.over && !hasNewWarning;
+    }
+    function togglePlay() {
+      if (playTimer) { stopPlay(); update(); return; }
+      playTimer = setInterval(function () { if (!advance()) { stopPlay(); update(); } }, prefs.motion ? 1400 : 900);
+      update();
+    }
+    function openMigrants() {
+      stopPlay();
+      var dlg = h('dialog', { 'aria-labelledby': 'mig-h' });
+      var tSel = h('select', { id: 'mig-t' }, s.traits.map(function (t, i) { return h('option', { value: i, selected: i === showTrait }, t.name); }));
+      var vBox = h('div', { class: 'radios' });
+      function fillV() {
+        vBox.innerHTML = ''; var t = s.traits[+tSel.value];
+        t.variants.forEach(function (vn, v) { add(vBox, h('label', { class: 'radio' }, h('input', { type: 'radio', name: 'mig-v', value: v, checked: v === 0 }), vn)); });
+      }
+      tSel.addEventListener('change', fillV); fillV();
+      add(dlg, [
+        h('h2', { id: 'mig-h' }, 'Bring in migrants'),
+        h('p', null, s.migrantGroup + ' ' + s.organisms + ' from a nearby population will join yours. They all have the variant you choose. Their other traits are random.'),
+        h('p', { class: 'callout' }, 'You can change who is in the population. The environment decides who survives.'),
+        h('label', { for: 'mig-t' }, 'Trait'), ' ', tSel, h('p', null), vBox,
+        h('div', { class: 'row row--end', style: 'margin-top:1rem' },
+          btn('Cancel', function () { dlg.close(); }),
+          btn('Bring them in', function () {
+            var v = +dlg.querySelector('input[name=mig-v]:checked').value, ti = +tSel.value;
+            E.addMigrants(run, ti, v); save(); dlg.close(); update();
+            announce(s.migrantGroup + ' migrants with ' + phr(s.traits[ti], v) + ' joined the population.');
+          }, 'btn--primary'))
+      ]);
+      dlg.addEventListener('close', function () { dlg.remove(); migBtn.focus(); });
+      document.body.appendChild(dlg); dlg.showModal();
+    }
+
+    /* ---------- game: what's switched on, and the shop ---------- */
+    function activeEffects() {
+      var G = run.game, out = [];
+      Object.keys(G.hab).forEach(function (id) {
+        var d = habById(s, id); if (!d || G.hab[id] <= run.gen) return;
+        out.push(h('span', { class: 'chip chip--hab' }, d.name + ' · until ' + genShort(s, G.hab[id]) + (d.when ? ' (works during ' + s.conditions[d.when].name.toLowerCase() + ')' : '')));
+      });
+      if (G.corridor > run.gen) out.push(h('span', { class: 'chip chip--hab' }, 'Corridor open · until ' + genShort(s, G.corridor)));
+      if (G.captive) out.push(h('span', { class: 'chip chip--hab' }, 'Captive breeding next ' + s.stepName.toLowerCase() + ': ' + phr(s.traits[G.captive.trait], G.captive.variant)));
+      return out;
+    }
+    function pickers(prefix) {
+      var tSel = h('select', { 'aria-label': 'Trait' }, s.traits.map(function (t, i) { return h('option', { value: i, selected: i === showTrait }, t.name); }));
+      var vSel = h('select', { 'aria-label': 'Variant' });
+      function fill() { vSel.innerHTML = ''; s.traits[+tSel.value].variants.forEach(function (vn, v) { add(vSel, h('option', { value: v }, vn)); }); }
+      tSel.addEventListener('change', fill); fill();
+      return { el: h('span', { class: 'row' }, h('span', { class: 'small' }, prefix), tSel, vSel), trait: function () { return +tSel.value; }, variant: function () { return +vSel.value; } };
+    }
+    function openActions() {
+      stopPlay();
+      var dlg = h('dialog', { 'aria-labelledby': 'shop-h', class: 'shop' });
+      function fill() {
+        dlg.innerHTML = '';
+        var G = run.game;
+        add(dlg, [
+          h('div', { class: 'row row--between' }, h('h2', { id: 'shop-h' }, 'Spend research points'), h('span', { class: 'points' }, 'You have ', h('b', null, String(G.points)), ' points')),
+          h('p', { class: 'callout' }, 'You can change the habitat or who is in the population. The environment decides who survives. No animal\'s traits ever change.'),
+          h('p', { class: 'small' }, 'You earn ' + E.GAME.earn.ok + ' points each ' + s.stepName.toLowerCase() + ' your population is a healthy size, ' + E.GAME.earn.crowded + ' when it is crowded or too few, and none when it is overcrowded. Habitat actions start next ' + s.stepName.toLowerCase() + '.')
+        ]);
+        var list = h('div', { class: 'shoplist' });
+        E.gameActions(run).forEach(function (a) {
+          var pick = (a.kind === 'migrants' || a.kind === 'captive') ? pickers(a.kind === 'migrants' ? 'All carry:' : 'Breed for:') : null;
+          var desc = a.kind === 'hab' ? a.text + ' Lasts ' + a.gens + ' ' + s.stepPlural + '.'
+            : a.kind === 'migrants' ? a.n + ' ' + s.organisms + ' from a nearby population join yours now. They all carry the variant you pick; their other traits are random.'
+            : a.kind === 'corridor' ? 'Connects your habitat to a neighboring one. For ' + a.gens + ' ' + s.stepPlural + ', ' + a.per + ' random ' + s.organisms + ' wander in each ' + s.stepName.toLowerCase() + '. You don\'t choose their traits.'
+            : 'Next ' + s.stepName.toLowerCase() + ', up to ' + a.max + ' ' + s.organisms + ' with the variant you pick are kept safe, and they breed only with each other. Their babies carry that variant. Their other traits come along too, whatever they are.';
+          var side = a.kind === 'hab' ? a.side : a.kind === 'captive' ? 'Breeding a few animals for one trait can narrow the mix of other traits.' : a.kind === 'migrants' ? 'Migrants bring random other traits, good or bad for right now.' : null;
+          var status = a.activeUntil ? 'On until ' + genLabel(s, a.activeUntil) + (a.kind === 'hab' ? '. Buying again makes it last longer.' : '.') : a.kind === 'captive' && G.captive ? 'Already set for next ' + s.stepName.toLowerCase() + '.' : null;
+          add(list, h('div', { class: 'shopitem' },
+            h('div', { class: 'row row--between' }, h('h3', { class: 'h4' }, a.name), h('span', { class: 'cost' }, a.cost + ' points')),
+            h('p', { class: 'small' }, desc), side ? h('p', { class: 'small side' }, h('strong', null, 'Watch out: '), side) : null,
+            status ? h('p', { class: 'small' }, h('strong', null, status)) : null,
+            h('div', { class: 'row row--between' }, pick ? pick.el : h('span'),
+              btn('Buy', function () {
+                var ok = E.buy(run, { kind: a.kind, id: a.id, trait: pick && pick.trait(), variant: pick && pick.variant() });
+                if (ok) { save(); update(); announce(a.name + ' bought. ' + run.game.points + ' points left.'); fill(); }
+              }, 'btn--primary btn--small', { disabled: !a.can }))));
+        });
+        add(dlg, [list, h('div', { class: 'row row--end', style: 'margin-top:1rem' }, btn('Done', function () { dlg.close(); }, 'btn--primary'))]);
+      }
+      fill();
+      dlg.addEventListener('close', function () { dlg.remove(); migBtn.focus(); });
+      document.body.appendChild(dlg); dlg.showModal();
+    }
+    update();
+  }
+
+  function dataTable(r, s, ti) {
+    var t = s.traits[ti];
+    return h('div', { class: 'tablewrap' }, h('table', null,
+      h('caption', { class: 'small', style: 'text-align:left' }, t.name + ' by ' + s.stepName.toLowerCase()),
+      h('thead', null, h('tr', null, h('th', { scope: 'col' }, s.stepName), h('th', { scope: 'col' }, 'Population'), h('th', { scope: 'col' }, 'Survived'), h('th', { scope: 'col' }, 'Babies'),
+        t.variants.map(function (v) { return h('th', { scope: 'col' }, v); }), h('th', { scope: 'col' }, 'Conditions'))),
+      h('tbody', null, r.history.map(function (hh) {
+        var f = E.freqPct(hh, ti);
+        return h('tr', null, h('th', { scope: 'row' }, genShort(s, hh.gen)), h('td', null, String(hh.extinct ? 0 : hh.n)),
+          h('td', null, hh.gen ? pct(hh.survivors / hh.before) : '–'), h('td', null, hh.gen ? String(hh.births || 0) : '–'),
+          f.map(function (x) { return h('td', null, pct(x)); }),
+          h('td', null, hh.conds.filter(function (c) { return c !== 'normal'; }).map(function (c) { return condName(s, c); }).join(', ')));
+      }))));
+  }
+
+  function saveRun() {
+    var copy = JSON.parse(JSON.stringify(run)); delete copy.pop; delete copy.rng;
+    copy.id = 'r' + run.runNo; copy.label = 'Run ' + run.runNo + ': ' + sc().title + (run.control ? ' (control)' : ' (field biologist)') + ', seed ' + run.seed;
+    S.runs.push(copy); run.saved = true;
+    if (S.runs.filter(function (x) { return S.report.include[x.id]; }).length < 3) S.report.include[copy.id] = true;
+  }
+
+  /* ---------- post-mortem ---------- */
+  function viewPost() {
+    var s = sc(), A = E.analyze(run);
+    var happened = run.events.filter(function (e) { return e.start <= run.gen; });
+    var condIds = ['normal'].concat(happened.map(function (e) { return e.cond; }).filter(function (c, i, a) { return a.indexOf(c) === i; }));
+    if (run.history.some(function (hh) { return hh.conds.some(function (c) { return c.indexOf('crowded') === 0; }); })) condIds.push('crowded');
+    var w = A.worst, wd = w ? evDef(s, w.id) : null;
+    var order = A.hits.slice().sort(function (a, b) { return b.drop - a.drop; });
+    add(main, [
+      steps('post'),
+      h('h1', null, run.extinct ? 'Your population died out' : 'Your population survived'),
+      h('p', null, h('strong', null, 'Score: ' + A.survived + ' of ' + s.steps + ' ' + s.stepPlural + ' survived.'), run.control ? ' Control run.' : ' Field biologist run: ' + run.actions.length + ' of ' + run.budget + ' actions used.'),
+      run.extinct ? h('p', null, 'Extinction is data, too. The questions below will help you figure out what happened. Then try again with the same seed and change one thing.') : null,
+      coach(s, 'post'),
+      h('div', { class: 'chart' }, h('h2', null, 'Population size'), h('div', { html: popChart(run, s) })),
+      w ? h('div', { class: 'card' }, h('h2', null, 'The event that hurt most: ' + wd.title),
+        h('p', null, 'Before it, the population was ' + w.before + '. At its worst, only ' + w.lowest + ' survived a ' + s.stepName.toLowerCase() + ' (a ' + pct(w.drop) + ' drop).'),
+        h('p', null, 'Biggest change in the population during this event: ', h('strong', null, cap(phr(s.traits[w.shifts[0].trait], w.shifts[0].variant))),
+          ' went from ' + pct(w.shifts[0].from) + ' to ' + pct(w.shifts[0].to) + ' of the population.'),
+        h('p', { class: 'small' }, 'No individual changed. The ' + s.organisms + ' with some variants survived and had babies more often than others, so the mix changed.')) : null,
+      h('h2', null, 'What changed'),
+      h('div', { class: 'tablewrap' }, h('table', null,
+        h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Trait'), h('th', { scope: 'col' }, 'At the start'), h('th', { scope: 'col' }, 'At the end'))),
+        h('tbody', null, A.traitChanges.map(function (tc) {
+          var t = s.traits[tc.trait], f = function (arr) { return t.variants.map(function (vn, v) { return vn + ' ' + pct(arr[v]); }).join(', '); };
+          return h('tr', null, h('th', { scope: 'row' }, t.name), h('td', null, f(tc.start)), h('td', null, f(tc.end)));
+        })))),
+      order.length ? h('div', { class: 'card' }, speakBtn(function () { return order.map(function (o) { return evDef(s, o.id).title + '. ' + evDef(s, o.id).hint; }).join(' '); }),
+        h('h2', null, 'What might have helped?'),
+        h('ul', null, order.map(function (o) { var d = evDef(s, o.id); return h('li', null, h('strong', null, d.title + ': '), d.hint); }))) : null,
+      run.actions.length ? h('p', null, 'Migrants you brought in: ' + run.actions.map(function (a) { return a.n + ' with ' + phr(s.traits[a.trait], a.variant) + ' (' + genLabel(s, a.gen) + ')'; }).join('; ') + '.') : null,
+      h('details', { class: 'card', open: true }, h('summary', null, h('strong', null, 'The effects table (now revealed)')),
+        h('p', null, 'This is how each variant affected survival in this model, for the conditions that happened in your run.'), effectsTable(s, condIds)),
+      s.realFacts ? h('div', { class: 'callout' }, h('strong', null, 'The real story: '), s.realFacts) : null,
+      h('div', { class: 'row', style: 'margin-top:1rem' },
+        btn('Try again: same seed', function () { setupFor(s).seed = run.seed; go('found'); }, 'btn--primary'),
+        LOCK.seed ? null : btn('Try again: new seed', function () { setupFor(s).seed = newSeed(); go('found'); }),
+        LOCK.s ? null : btn('Another scenario', function () { go('home'); }),
+        btn('Go to my report', function () { go('report'); }),
+        LOCK.nogame ? null : btn('Play Field Station (game)', function () { go('gamestart', s.id); }))
+    ]);
+  }
+
+  /* ---------- Field Station (game mode) ---------- */
+  function gameSetup(s) {
+    S.gameSetup = S.gameSetup || {};
+    var st = S.gameSetup[s.id];
+    if (!st) { st = S.gameSetup[s.id] = { mix: {}, seed: newSeed() }; s.traits.forEach(function (t) { st.mix[t.id] = [1, 1, 1]; }); }
+    return st;
+  }
+  function viewGameStart() {
+    var s = sc(), st = gameSetup(s), n = E.gameSteps(s), G = E.GAME;
+    var habs = (s.game && s.game.habitat) || [];
+    add(main, [
+      h('p', { class: 'gamebanner' }, h('strong', null, 'Field Station (game). '), 'This is a game, not the lab. Runs here don\'t go into your lab report.'),
+      h('h1', null, 'Field Station: ' + s.title),
+      h('p', { class: 'small' }, s.subtitle),
+      h('div', { class: 'card' }, speakBtn(function () { return main.querySelector('.rules').textContent; }),
+        h('h2', null, 'How to play'),
+        h('ul', { class: 'rules' },
+          h('li', null, 'Keep your ' + s.organisms + ' going for ', h('strong', null, n + ' ' + s.stepPlural), '. The events from the lab come round twice, at new times. Warnings still come first.'),
+          h('li', null, 'You start with ' + G.start + ' research points. Each ' + s.stepName.toLowerCase() + ' you earn ' + G.earn.ok + ' if the population is a healthy size, ' + G.earn.crowded + ' if it is crowded or too few, and 0 if it is overcrowded.'),
+          h('li', null, 'Spend points on the habitat (' + habs.map(function (d) { return d.name.toLowerCase(); }).join(', ') + '), on migrants, on a wildlife corridor, or on captive breeding.'),
+          h('li', null, h('strong', null, 'Score: '), '10 points for every ' + s.stepName.toLowerCase() + ' survived, plus 5 for every variant still in the population at the end (at least 5% of it). Keeping variation is the skill.'),
+          h('li', null, 'Nothing you buy changes an animal\'s traits. You change the habitat, or who is in the population. The environment still decides who survives.'))),
+      h('details', { class: 'card' }, h('summary', null, h('strong', null, 'Habitat Guide')), h('ul', { class: 'guide' }, s.guide.map(function (g) { return h('li', null, g); }))),
+      h('h2', null, 'Your founders'),
+      h('p', null, s.founders + ' ' + s.organisms + '. Choose the mix for each trait.'),
+      h('div', { class: 'card' }, mixRows(s, st)),
+      h('div', { class: 'row' }, h('label', { for: 'gseed' }, 'Seed'),
+        h('input', { id: 'gseed', type: 'number', min: '1', max: '999999999', value: st.seed, style: 'width:9rem', onchange: function (e) { st.seed = Math.max(1, +e.target.value || 1); save(); } }),
+        btn('New seed', function () { st.seed = newSeed(); save(); render(); }, 'btn--small')),
+      h('div', { class: 'row', style: 'margin-top:1rem' },
+        btn('Back', function () { go(LOCK.s && !TEACHER ? 'intro' : 'home'); }),
+        btn('Start the game', function () {
+          run = E.createRun(s, { mix: JSON.parse(JSON.stringify(st.mix)), seed: st.seed, game: true });
+          go('sim');
+        }, 'btn--primary'))
+    ]);
+  }
+  function viewGamePost() {
+    var s = sc(), A = E.analyze(run), sc2 = E.gameScore(run), last = run.history[run.history.length - 1];
+    S.gameBest = S.gameBest || {};
+    var best = S.gameBest[s.id];
+    var isBest = !best || sc2.points > best;
+    if (isBest) { S.gameBest[s.id] = sc2.points; save(); }
+    var order = A.hits.slice().sort(function (a, b) { return b.drop - a.drop; });
+    var st = gameSetup(s);
+    function actText(a) {
+      if (a.kind === 'hab') { var d = habById(s, a.id); return (d ? d.name : a.id); }
+      if (a.kind === 'migrants') return a.n + ' migrants with ' + phr(s.traits[a.trait], a.variant);
+      if (a.kind === 'corridor') return 'Wildlife corridor';
+      return 'Captive breeding for ' + phr(s.traits[a.trait], a.variant);
+    }
+    add(main, [
+      h('p', { class: 'gamebanner' }, h('strong', null, 'Field Station (game). '), 'Game runs don\'t go into your lab report.'),
+      h('h1', null, run.extinct ? 'Your population died out' : 'Your population made it!'),
+      h('div', { class: 'scoreboard' },
+        h('div', null, h('span', { class: 'big' }, String(sc2.points)), h('span', { class: 'small' }, 'score' + (isBest ? ' · your best so far' : ' · your best: ' + best))),
+        h('div', null, h('span', { class: 'big' }, sc2.survived + '/' + sc2.steps), h('span', { class: 'small' }, s.stepPlural + ' survived')),
+        h('div', null, h('span', { class: 'big' }, sc2.kept + '/' + sc2.total), h('span', { class: 'small' }, 'variants kept'))),
+      h('div', { class: 'chart' }, h('h2', { class: 'h3' }, 'Population size'), h('div', { html: popChart(run, s) })),
+      run.extinct ? null : h('div', { class: 'card' }, h('h2', { class: 'h3' }, 'The variation you kept'),
+        s.traits.map(function (t, ti) { return h('div', { class: 'mixrow' }, h('span', null, t.name), stackBar(E.freqPct(last, ti), t)); })),
+      h('div', { class: 'card' }, h('h2', { class: 'h3' }, 'What you did'),
+        run.actions.length ? h('ul', null, run.actions.map(function (a) { return h('li', null, genLabel(s, a.gen) + ': ' + actText(a) + ' (' + a.cost + ' points)'); }))
+          : h('p', null, 'You didn\'t spend any points.')),
+      order.length ? h('div', { class: 'card' }, h('h2', { class: 'h3' }, 'Events, hardest first'),
+        h('ul', null, order.map(function (o) { var d = evDef(s, o.id); return h('li', null, h('strong', null, d.title + ' (' + genLabel(s, o.start) + '): '), pct(o.survivalRate) + ' survived at the worst point. ' + d.hint); }))) : null,
+      h('div', { class: 'row', style: 'margin-top:1rem' },
+        btn('Play again: new seed', function () { st.seed = newSeed(); go('gamestart'); }, 'btn--primary'),
+        btn('Play again: same seed', function () { st.seed = run.seed; go('gamestart'); }),
+        btn('Back to the lab', function () { go(LOCK.s && !TEACHER ? 'intro' : 'home'); }))
+    ]);
+  }
+
+  /* ---------- report ---------- */
+  function runById(id) { for (var i = 0; i < S.runs.length; i++) if (S.runs[i].id === id) return S.runs[i]; return null; }
+  function citeSentence(c) {
+    var r = runById(c.run); if (!r) return '';
+    var s = scById(r.scenarioId), t = s.traits[c.trait], a = r.history[c.a], b = r.history[c.b];
+    if (!a || !b) return '';
+    var fa = E.freqPct(a, c.trait)[c.v], fb = E.freqPct(b, c.trait)[c.v];
+    return genIn(s, c.a) + ', ' + pct(fa) + ' of the population had ' + phr(t, c.v) + '. ' + genIn(s, c.b) + ', ' + pct(fb) + ' did.';
+  }
+  function runSummary(r) {
+    var s = scById(r.scenarioId);
+    var mix = s.traits.map(function (t) { var w = r.mix[t.id], tot = w[0] + w[1] + w[2]; return t.name + ': ' + t.variants.map(function (vn, v) { return w[v] ? vn + ' ' + Math.round(100 * w[v] / tot) + '%' : null; }).filter(Boolean).join(', '); });
+    var evs = r.events.filter(function (e) { return e.start <= r.gen; }).sort(function (a, b) { return a.start - b.start; })
+      .map(function (e) { return evDef(s, e.id).title + ' (' + genShort(s, e.start) + (e.end > e.start ? '–' + genShort(s, Math.min(e.end, r.gen)) : '') + ')'; });
+    return {
+      result: (r.extinct ? 'Died out after ' + r.survived : 'Survived all ' + r.survived) + ' of ' + s.steps + ' ' + s.stepPlural + '.',
+      mix: mix, events: evs.length ? evs.join(', ') : 'none',
+      actions: r.control ? 'none (control run)' : r.actions.length ? r.actions.map(function (a) { return a.n + ' migrants with ' + phr(s.traits[a.trait], a.variant) + ' (' + genShort(s, a.gen) + ')'; }).join('; ') : 'none used'
+    };
+  }
+
+  function viewReport() {
+    var R = S.report;
+    add(main, [h('h1', null, REPORT.title),
+      h('p', { class: 'small' }, 'Fill this in as you go. When you\'re done, copy it into Google Docs or Classroom, or print it (choose "Save as PDF" to make a file).'),
+      h('div', { class: 'card' }, h('label', { for: 'r-name' }, 'Name (optional, never saved)'), ' ',
+        h('input', { id: 'r-name', type: 'text', autocomplete: 'off', value: nameField, oninput: function (e) { nameField = e.target.value; } }))]);
+    REPORT.sections.forEach(function (sec) {
+      var box = h('section', { class: 'card', 'aria-labelledby': 'sec-' + sec.id }, h('h2', { id: 'sec-' + sec.id }, sec.title), sec.help ? h('p', { class: 'small' }, sec.help) : null);
+      if (sec.kind === 'prediction') {
+        var any = false;
+        SCN.forEach(function (s) {
+          var P = S.predictions[s.id]; if (!P) return; any = true;
+          add(box, h('h3', null, s.title), h('ul', null, s.traits.map(function (t) {
+            var p = P.t[t.id]; return h('li', null, t.name + ': ' + (p == null ? '(no prediction)' : p === 'none' ? 'won\'t matter much' : t.variants[+p] + ' will help'));
+          }), P.gens !== '' ? h('li', null, 'Predicted to last: ' + P.gens + ' ' + s.stepPlural) : null),
+          h('label', { for: 'why-' + s.id }, 'Why I predicted this'), h('textarea', { id: 'why-' + s.id, oninput: function (e) { P.why = e.target.value; save(); } }, P.why));
+        });
+        if (!any) add(box, h('p', null, 'No predictions yet. Start a scenario to make them.'));
+      } else if (sec.kind === 'data') {
+        if (!S.runs.length) add(box, h('p', null, 'No finished runs yet. Finish a run and it will show up here.'));
+        S.runs.forEach(function (r) {
+          var s = scById(r.scenarioId), sum = runSummary(r);
+          add(box, h('div', { class: 'card' },
+            h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!R.include[r.id], onchange: function (e) { R.include[r.id] = e.target.checked; save(); } }), h('strong', null, r.label)),
+            h('p', { class: 'small', style: 'margin:0' }, sum.result + ' Events: ' + sum.events + '. Migrants: ' + sum.actions + '.')));
+        });
+        if (S.runs.length) {
+          add(box, h('h3', null, 'Cite generations as evidence'));
+          R.cites.forEach(function (c, i) { add(box, citeEditor(c, i)); });
+          if (R.cites.length < 4) add(box, btn('Add a citation', function () {
+            var r = S.runs[S.runs.length - 1]; R.cites.push({ run: r.id, trait: 0, v: 0, a: 0, b: Math.min(r.history.length - 1, r.gen) }); save(); render();
+            var last = main.querySelectorAll('.cite'); if (last.length) last[last.length - 1].querySelector('select').focus();
+          }));
+        }
+      } else {
+        sec.questions.forEach(function (qq) {
+          var ta = h('textarea', { id: 'q-' + qq.id, oninput: function (e) { R.answers[qq.id] = e.target.value; save(); } }, R.answers[qq.id] || '');
+          add(box, h('div', { style: 'margin-bottom:1rem' }, h('label', { for: 'q-' + qq.id }, qq.label + ': ' + qq.prompt),
+            qq.starters ? h('div', { class: 'row', style: 'margin:.25rem 0' }, h('span', { class: 'small' }, 'Sentence starters:'), qq.starters.map(function (st) {
+              return btn(st.length > 40 ? st.slice(0, 38) + '…' : st, function () { ta.value = (ta.value ? ta.value.replace(/\s*$/, ' ') : '') + st; R.answers[qq.id] = ta.value; save(); ta.focus(); }, 'btn--small', { title: st, 'aria-label': 'Add starter: ' + st });
+            })) : null, ta));
+        });
+      }
+      add(main, box);
+    });
+    add(main, h('div', { class: 'row controls' }, btn('Copy report', copyReport, 'btn--primary'), btn('Print / Save as PDF', printReport), btn('Back to the lab', function () { go(run && S.scId ? (run.over ? 'post' : 'sim') : 'home'); })));
+  }
+
+  function citeEditor(c, i) {
+    var r = runById(c.run) || S.runs[0]; c.run = r.id;
+    var s = scById(r.scenarioId), out = h('p', { class: 'callout', style: 'margin:.5rem 0' }, citeSentence(c));
+    function sel(label, val, opts, on) {
+      var id = 'c' + i + label.replace(/\W/g, '');
+      return h('span', null, h('label', { for: id, class: 'small' }, label + ' '), h('select', { id: id, onchange: function (e) { on(e.target.value); save(); out.textContent = citeSentence(c); } },
+        opts.map(function (o) { return h('option', { value: o[0], selected: String(o[0]) === String(val) }, o[1]); })));
+    }
+    var gens = r.history.map(function (hh) { return [hh.gen, genShort(s, hh.gen)]; });
+    return h('div', { class: 'cite card' },
+      h('div', { class: 'row' },
+        sel('Run', c.run, S.runs.map(function (x) { return [x.id, x.label]; }), function (v) { c.run = v; c.trait = 0; c.v = 0; c.a = 0; c.b = runById(v).gen; render(); }),
+        sel('Trait', c.trait, s.traits.map(function (t, ti) { return [ti, t.name]; }), function (v) { c.trait = +v; render(); }),
+        sel('Variant', c.v, s.traits[c.trait].variants.map(function (vn, v) { return [v, vn]; }), function (v) { c.v = +v; }),
+        sel('From', c.a, gens, function (v) { c.a = +v; }),
+        sel('To', c.b, gens, function (v) { c.b = +v; }),
+        btn('Remove', function () { S.report.cites.splice(i, 1); save(); render(); }, 'btn--small')),
+      out);
+  }
+
+  /* Builds the report as {text, html}. Charts are included in the printout only. */
+  function buildReport(forPrint) {
+    var R = S.report, T = [], Hh = [];
+    function line(t) { T.push(t); }
+    function para(t) { Hh.push('<p>' + esc(t).replace(/\n/g, '<br>') + '</p>'); }
+    line(REPORT.title.toUpperCase()); Hh.push('<h1>' + esc(REPORT.title) + '</h1>');
+    if (nameField.trim()) { line('Name: ' + nameField.trim()); para('Name: ' + nameField.trim()); }
+    line('');
+    REPORT.sections.forEach(function (sec) {
+      line(sec.title.toUpperCase()); Hh.push('<h2>' + esc(sec.title) + '</h2>');
+      if (sec.kind === 'prediction') {
+        SCN.forEach(function (s) {
+          var P = S.predictions[s.id]; if (!P) return;
+          line(s.title); Hh.push('<h3>' + esc(s.title) + '</h3><ul>');
+          s.traits.forEach(function (t) {
+            var p = P.t[t.id], txt = t.name + ': ' + (p == null ? '(no prediction)' : p === 'none' ? 'won\'t matter much' : t.variants[+p] + ' will help');
+            line('- ' + txt); Hh.push('<li>' + esc(txt) + '</li>');
+          });
+          Hh.push('</ul>');
+          if (P.gens !== '') { line('Predicted to last: ' + P.gens + ' ' + s.stepPlural); para('Predicted to last: ' + P.gens + ' ' + s.stepPlural); }
+          if (P.why) { line('Why: ' + P.why); para('Why: ' + P.why); }
+        });
+      } else if (sec.kind === 'data') {
+        S.runs.filter(function (r) { return R.include[r.id]; }).forEach(function (r) {
+          var s = scById(r.scenarioId), sum = runSummary(r);
+          line(r.label); line('Result: ' + sum.result); line('Founding mix: ' + sum.mix.join('; ')); line('Events: ' + sum.events); line('Migrants: ' + sum.actions);
+          Hh.push('<div class="avoid"><h3>' + esc(r.label) + '</h3>');
+          para('Result: ' + sum.result); para('Founding mix: ' + sum.mix.join('; ')); para('Events: ' + sum.events); para('Migrants: ' + sum.actions);
+          // compact data table: population and the most-changed trait
+          var A = E.analyze(E.attach(r, s)), big = A.traitChanges.slice().sort(function (x, y) { return mx(y) - mx(x); })[0], t = s.traits[big.trait];
+          function mx(tc) { return Math.max.apply(null, [0, 1, 2].map(function (v) { return Math.abs(tc.end[v] - tc.start[v]); })); }
+          var rows = r.history.map(function (hh) { return [genShort(s, hh.gen), hh.extinct ? 0 : hh.n].concat(E.freqPct(hh, big.trait).map(pct)); });
+          var head = [s.stepName, 'Population'].concat(t.variants.map(function (v) { return v + ' ' + t.name.toLowerCase(); }));
+          line(head.join(' | ')); rows.forEach(function (rw) { line(rw.join(' | ')); });
+          Hh.push('<table border="1" cellpadding="3" style="border-collapse:collapse"><tr>' + head.map(function (x) { return '<th>' + esc(x) + '</th>'; }).join('') + '</tr>' +
+            rows.map(function (rw) { return '<tr>' + rw.map(function (x) { return '<td>' + esc(x) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>');
+          if (forPrint) Hh.push('<p><strong>Population size</strong></p>' + popChart(r, s) + '<p><strong>' + esc(t.name) + '</strong> (solid: ' + esc(t.variants[0]) + ', dashed: ' + esc(t.variants[1]) + ', dotted: ' + esc(t.variants[2]) + ')</p>' + traitChart(r, s, big.trait));
+          Hh.push('</div>'); line('');
+        });
+        var cites = R.cites.map(citeSentence).filter(Boolean);
+        if (cites.length) { line('Evidence I cited:'); Hh.push('<p><strong>Evidence I cited:</strong></p><ul>'); cites.forEach(function (c) { line('- ' + c); Hh.push('<li>' + esc(c) + '</li>'); }); Hh.push('</ul>'); }
+      } else {
+        sec.questions.forEach(function (qq) {
+          var a = (R.answers[qq.id] || '').trim();
+          line(qq.label + ': ' + qq.prompt); line(a || '(not answered yet)'); line('');
+          Hh.push('<p><strong>' + esc(qq.label) + ':</strong> ' + esc(qq.prompt) + '</p>'); para(a || '(not answered yet)');
+        });
+      }
+      line('');
+    });
+    return { text: T.join('\n'), html: Hh.join('\n') };
+  }
+  function copyText(text, msg, html) {
+    function done() { toast(msg); }
+    function fallback() {
+      var ta = h('textarea', { style: 'position:fixed;left:-9999px' }); ta.value = text; document.body.appendChild(ta); ta.select();
+      var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      if (ok) done(); else showCopyBox(text);
+      ta.remove();
+    }
+    if (html && window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+      navigator.clipboard.write([new ClipboardItem({ 'text/plain': new Blob([text], { type: 'text/plain' }), 'text/html': new Blob([html], { type: 'text/html' }) })]).then(done, fallback);
+    } else if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
+  }
+  /* Last resort when the clipboard is blocked: show the text so the student can copy it by hand. */
+  function showCopyBox(text) {
+    var ta = h('textarea', { readonly: true, style: 'min-height:14rem', 'aria-label': 'Report text' }); ta.value = text;
+    var dlg = h('dialog', { 'aria-labelledby': 'cb-h' }, h('h2', { id: 'cb-h' }, 'Copy your report'),
+      h('p', null, 'Copying was blocked here. Select all the text below (Ctrl+A), copy it (Ctrl+C), then paste it into your document.'), ta,
+      h('div', { class: 'row row--end', style: 'margin-top:.75rem' }, btn('Done', function () { dlg.close(); }, 'btn--primary')));
+    dlg.addEventListener('close', function () { dlg.remove(); });
+    document.body.appendChild(dlg); dlg.showModal(); ta.focus(); ta.select();
+  }
+  function copyReport() { var r = buildReport(false); copyText(r.text, 'Report copied. Paste it into Google Docs or Classroom.', r.html); }
+  function printReport() {
+    var po = document.getElementById('print-out'); po.innerHTML = buildReport(true).html;
+    try { window.print(); } catch (e) { /* blocked */ }
+    toast('If no print window opened, this page is inside another site that blocks printing. Use "Copy report" and paste it into a document instead.');
+  }
+
+  /* ---------- start ---------- */
+  applyPrefs();
+  if (TEACHER && !S.scId && S.view === 'home') S.view = 'teacher';
+  if (LOCK.s && S.scId !== LOCK.s) { S.scId = LOCK.s; S.view = 'intro'; }
+  if (LOCK.nogame && S.mode === 'game') { setMode('lab'); S.view = LOCK.s ? 'intro' : 'home'; }
+  go(S.view || 'home');
+})();
+</script>
+</body>
+</html>
