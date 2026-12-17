@@ -1,7 +1,7 @@
 /* Natural Selection Lab: the page. All simulation math is in engine.js. */
 (function () {
   'use strict';
-  var E = window.NSEngine, SCN = window.NS_SCENARIOS, REPORT = window.NS_REPORT;
+  var E = window.NSEngine, SCN = window.NS_SCENARIOS, REPORT = window.NS_REPORT, CU = window.NS_CUSTOM, ART = window.NSL_ART;
   var KEY = 'natural-selection-lab:work', PREFS = 'natural-selection-lab:prefs';
   var main = document.getElementById('main'), live = document.getElementById('live');
 
@@ -14,7 +14,8 @@
     seed: /^\d{1,9}$/.test(q.get('seed') || '') ? (+q.get('seed') || 1) : null,
     actions: /^[0-5]$/.test(q.get('actions') || '') ? +q.get('actions') : null,
     table: q.get('table') === '1' || TEACHER,
-    nogame: q.get('game') === '0'
+    nogame: q.get('game') === '0',
+    simple: q.get('simple') === '1'
   };
   var GIFT = q.get('gift') === '1' || HASH === 'gift' || /\/family\//.test(document.referrer || '');
 
@@ -23,11 +24,45 @@
   function sSet(k, v) { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage off: work stays in memory */ } }
   function sDel(k) { try { sessionStorage.removeItem(k); } catch (e) { /* ignore */ } }
 
+  /* Built-in scenarios, plus the student's own ("custom-1", "custom-2"...), built from their saved designs. */
+  var COMMON = (function () { var o = {}; ['founders', 'crowd', 'few', 'crowdHarsh', 'crowdBirths', 'fewBirths', 'cap', 'mutation', 'migrantGroup', 'actions'].forEach(function (k) { o[k] = SCN[1][k]; }); return o; })();
+  var customCache = {};
+  /* Simplified traits: every trait uses dominant and recessive alleles (the MCAS boundary). Fixed while a population is running. */
+  function simpleOn() { return LOCK.simple || !!(prefs && prefs.simple); }
+  var simpleCache = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function simplify(s0) {
+    if (!s0 || !simpleOn()) return s0;
+    var c = simpleCache && simpleCache.get(s0);
+    if (c) return c;
+    c = Object.assign({}, s0, { traits: s0.traits.map(function (t) {
+      var g = E.genetics(t);
+      if (g.mode === 'series') return t;
+      var n = t.variants.length;
+      // the last variant listed is dominant, the first recessive (the same default as the trait builder)
+      return Object.assign({}, t, { inherit: { mode: 'series', order: t.variants.map(function (_, i) { return n - 1 - i; }) }, simplified: g.mode, real: null, realWas: t.real || null });
+    }) });
+    if (simpleCache) simpleCache.set(s0, c);
+    return c;
+  }
+  function scById(id) { return simplify(scByIdRaw(id)); }
+  function scByIdRaw(id) {
+    for (var i = 0; i < SCN.length; i++) if (SCN[i].id === id) return SCN[i];
+    var spec = S && S.customs && S.customs[id];
+    if (!spec) return null;
+    var key = JSON.stringify(spec);
+    if (!customCache[id] || customCache[id].key !== key) {
+      var built = null;
+      try { if (!CU.validate(spec).length) built = CU.build(spec, COMMON, id); } catch (e) { built = null; }   // designs from an older version are skipped
+      customCache[id] = { key: key, sc: built };
+    }
+    return customCache[id].sc;
+  }
+  function customList() { return Object.keys((S && S.customs) || {}).map(scById).filter(Boolean); }
   function fresh() { return { view: 'home', scId: null, predictions: {}, setup: {}, runs: [], report: { answers: {}, include: {}, cites: [] }, live: null, nextRun: 1 }; }
   var S = sGet(KEY) || fresh();
-  var prefs = sGet(PREFS) || { scale: 0, speak: false, motion: false };
+  var prefs = sGet(PREFS) || { scale: 0, speak: false, motion: false, simple: false };
   /* Lab mode and Field Station (game) mode each keep their own live run; `run` is the one on screen. */
-  function load(r) { var s0 = r && scById(r.scenarioId); if (!s0) return null; E.attach(r, s0); if (!r.steps) r.steps = s0.steps; return r; }
+  function load(r) { var s0 = r && scById(r.scenarioId); if (!s0 || (r.pop && r.pop.length && !r.pop[0].a)) return null; E.attach(r, s0); if (!r.steps) r.steps = s0.steps; return r; }
   var labRun = load(S.live), gameRun = load(S.liveGame);
   var run = S.mode === 'game' ? gameRun : labRun;
   function setMode(m) {
@@ -41,7 +76,6 @@
     S.live = labRun; S.liveGame = gameRun; sSet(KEY, S);
   }
 
-  function scById(id) { for (var i = 0; i < SCN.length; i++) if (SCN[i].id === id) return SCN[i]; return null; }
   function sc() { return scById(S.scId); }
 
   /* ---------- helpers ---------- */
@@ -110,16 +144,36 @@
     document.body.classList.toggle('reduce-motion', !!prefs.motion);
     document.getElementById('pref-speak').checked = !!prefs.speak;
     document.getElementById('pref-motion').checked = !!prefs.motion;
+    refreshSimple();
     document.getElementById('pref-speak').disabled = !canSpeak;
   }
   document.querySelectorAll('[data-text]').forEach(function (b) {
     b.addEventListener('click', function () { prefs.scale = Math.max(0, Math.min(3, prefs.scale + +b.getAttribute('data-text'))); sSet(PREFS, prefs); applyPrefs(); });
   });
   document.getElementById('pref-speak').addEventListener('change', function (e) { prefs.speak = e.target.checked; sSet(PREFS, prefs); applyPrefs(); });
+  function simpleLocked() { return [run, labRun, gameRun].some(function (r) { return r && !r.over; }); }
+  function refreshSimple() {
+    var cb = document.getElementById('pref-simple'), note = document.getElementById('simple-note');
+    if (!cb) return;
+    cb.checked = simpleOn();
+    cb.disabled = LOCK.simple || simpleLocked();
+    note.textContent = LOCK.simple ? 'Turned on by your teacher.' :
+      simpleLocked() ? 'Locked while a population is running. You can change it after the run ends.' :
+      'Every trait uses dominant and recessive alleles only. Applies to the next population you start.';
+  }
+  document.getElementById('pref-simple').addEventListener('change', function (e) {
+    if (LOCK.simple || simpleLocked()) { refreshSimple(); return; }
+    prefs.simple = e.target.checked; sSet(PREFS, prefs);
+    // finished populations on screen were made with the old setting, so they close (saved runs stay in the report)
+    if (S.mode === 'game') gameRun = run; else labRun = run;
+    labRun = gameRun = run = null; S.live = S.liveGame = null; S.punnett = null;
+    save(); refreshSimple(); go(S.scId ? 'intro' : 'home');
+    toast(prefs.simple ? 'Simplified traits is on.' : 'Simplified traits is off.');
+  });
   document.getElementById('pref-motion').addEventListener('change', function (e) { prefs.motion = e.target.checked; sSet(PREFS, prefs); applyPrefs(); });
   document.getElementById('clear-work').addEventListener('click', function () {
     document.querySelector('.menu').open = false;
-    ask('Clear my work?', 'This removes all of your predictions, runs and report answers from this tab. It can\'t be undone.', 'Clear my work', function () {
+    ask('Clear my work?', 'This removes all of your predictions, runs, report answers and scenario designs from this tab. It can\'t be undone.', 'Clear my work', function () {
       stopPlay(); sDel(KEY); S = fresh(); run = labRun = gameRun = null; nameField = '';
       go(LOCK.s ? 'intro' : 'home', LOCK.s);
       toast('Your work was cleared.');
@@ -133,6 +187,10 @@
   (function gift() {
     if (!GIFT) return;
     var dlg = document.getElementById('gift');
+    // the note stays hidden until its placeholder text is replaced with a real message
+    var ready = !/\[[^\]]*\]/.test(dlg.textContent);
+    document.getElementById('back-hub').hidden = false;
+    if (!ready) return;
     document.querySelectorAll('.gift-only').forEach(function (el) { el.hidden = false; });
     document.getElementById('gift-open').addEventListener('click', function () { dlg.showModal(); });
     document.getElementById('gift-close').addEventListener('click', function () { dlg.close(); });
@@ -144,15 +202,19 @@
   })();
 
   /* ---------- SVG drawing ---------- */
-  var DASH = ['', '7 4', '2 3'];
+  var DASH = ['', '7 4', '2 3', '9 3 2 3', '1 5'];
   function shape(v, x, y, r, cls, extra) {
     extra = extra || '';
     if (v === 0) return '<circle class="' + cls + '" cx="' + x + '" cy="' + y + '" r="' + r + '"' + extra + '/>';
     if (v === 1) return '<polygon class="' + cls + '" points="' + [x, y - r * 1.2, x + r * 1.2, y, x, y + r * 1.2, x - r * 1.2, y].join(' ') + '"' + extra + '/>';
-    return '<polygon class="' + cls + '" points="' + [x, y - r * 1.2, x + r * 1.15, y + r * .9, x - r * 1.15, y + r * .9].join(' ') + '"' + extra + '/>';
+    if (v === 2) return '<polygon class="' + cls + '" points="' + [x, y - r * 1.2, x + r * 1.15, y + r * .9, x - r * 1.15, y + r * .9].join(' ') + '"' + extra + '/>';
+    if (v === 3) return '<rect class="' + cls + '" x="' + (x - r * .9) + '" y="' + (y - r * .9) + '" width="' + (r * 1.8) + '" height="' + (r * 1.8) + '"' + extra + '/>';
+    var pts = [];
+    for (var k = 0; k < 10; k++) { var a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? r * .55 : r * 1.3; pts.push((x + rr * Math.cos(a)).toFixed(1), (y + rr * Math.sin(a)).toFixed(1)); }
+    return '<polygon class="' + cls + '" points="' + pts.join(' ') + '"' + extra + '/>';
   }
-  function legend(t) {
-    return h('div', { class: 'legend' }, t.variants.map(function (name, v) {
+  function legend(t, labels) {
+    return h('div', { class: 'legend' }, (labels || t.variants).map(function (name, v) {
       return h('span', null, h('span', { html: '<svg viewBox="0 0 36 16" aria-hidden="true"><line x1="2" y1="8" x2="34" y2="8" class="c' + v + '" stroke-width="2.5" stroke-dasharray="' + DASH[v] + '"/>' + shape(v, 18, 8, 4.5, 'c' + v) + '</svg>' }), name);
     }));
   }
@@ -197,11 +259,13 @@
     return s + '</svg>';
   }
   function bandsFor(r, s) { return r.events.map(function (e) { return { start: e.start, end: e.end, label: evDef(s, e.id).title }; }); }
-  function traitChart(r, s, ti, small, sel) {
+  function traitChart(r, s, ti, small, sel, alleles) {
     var H = r.history, t = s.traits[ti];
-    var lines = [0, 1, 2].map(function (v) { return { v: v, vals: H.map(function (hh) { return E.freqPct(hh, ti)[v]; }) }; });
-    var now = E.freqPct(H[H.length - 1], ti);
-    var desc = t.name + ' over time. Now: ' + t.variants.map(function (n, v) { return n + ' ' + pct(now[v]); }).join(', ') + '.';
+    var labels = alleles ? allelesOf(s)[ti].names.map(function (a) { return 'allele ' + a; }) : t.variants;
+    var freq = function (hh) { return alleles ? (E.alleleFreq(hh, ti) || labels.map(function () { return 0; })) : E.freqPct(hh, ti); };
+    var lines = labels.map(function (_, v) { return { v: v, vals: H.map(function (hh) { return freq(hh)[v]; }) }; });
+    var now = freq(H[H.length - 1]);
+    var desc = t.name + (alleles ? ' alleles' : '') + ' over time. Now: ' + labels.map(function (n, v) { return n + ' ' + pct(now[v]); }).join(', ') + '.';
     return chartSVG({ lines: lines, steps: r.steps || s.steps, yMax: 1, pct: true, bands: bandsFor(r, s), upTo: r.gen, xLabel: function (g) { return genShort(s, g); }, desc: desc, h: small ? 130 : 170, sel: sel });
   }
   function popChart(r, s, sel) {
@@ -231,7 +295,7 @@
     var rows = [];
     s.traits.forEach(function (t) {
       t.variants.forEach(function (vn, v) {
-        rows.push(h('tr', null, v === 0 ? h('th', { scope: 'rowgroup', rowspan: '3' }, t.name) : null, h('td', null, vn),
+        rows.push(h('tr', null, v === 0 ? h('th', { scope: 'rowgroup', rowspan: String(t.variants.length) }, t.name) : null, h('td', null, vn),
           condIds.map(function (c) {
             var cond = s.conditions[c], row = cond.s && cond.s[t.id];
             var cell = symCell(row ? row[v] : '0');
@@ -262,7 +326,7 @@
   var GAMEVIEWS = ['gamestart', 'gamepost'];
   function go(view, scId) {
     stopPlay();
-    if (GAMEVIEWS.indexOf(view) >= 0) setMode('game'); else if (view !== 'sim') setMode('lab');
+    if (GAMEVIEWS.indexOf(view) >= 0) setMode('game'); else if (view !== 'sim' && view !== 'notes') setMode('lab');
     if (scId) S.scId = scId;
     if (LOCK.s && view !== 'report' && view !== 'teacher') S.scId = LOCK.s;
     if (FLOW.indexOf(view) >= 0 && !sc()) view = 'home';
@@ -281,8 +345,9 @@
     main.innerHTML = '';
     var v = S.view;
     if (v === 'teacher' && !TEACHER) v = 'home';
-    var views = { home: viewHome, teacher: viewTeacher, intro: viewIntro, predict: viewPredict, found: viewFound, sim: viewSim, post: viewPost, report: viewReport, gamestart: viewGameStart, gamepost: viewGamePost };
+    var views = { home: viewHome, teacher: viewTeacher, intro: viewIntro, predict: viewPredict, found: viewFound, sim: viewSim, post: viewPost, report: viewReport, gamestart: viewGameStart, gamepost: viewGamePost, build: viewBuild, notes: viewNotes };
     (views[v] || viewHome)();
+    refreshSimple();
   }
 
   /* ---------- icons for scenario cards ---------- */
@@ -307,9 +372,23 @@
           s.tutorial ? h('span', null, ' ', h('span', { class: 'badge' }, 'Start here')) : null,
           done ? h('span', { class: 'small', style: 'display:block' }, done + (done === 1 ? ' run' : ' runs') + ' so far') : null)], function () { go('intro', s.id); }, 'scen');
       })),
+      LOCK.s ? null : customCard(),
       S.runs.length ? h('p', { style: 'margin-top:1rem' }, btn('Go to my lab report', function () { go('report'); }, 'btn--primary')) : null,
-      LOCK.nogame ? null : gameCard(list)
+      LOCK.nogame ? null : gameCard(LOCK.s ? list : list.concat(customList()))
     ]);
+  }
+  function customCard() {
+    var mine = customList();
+    return h('section', { class: 'card customcard', 'aria-labelledby': 'cc-h' },
+      h('h2', { id: 'cc-h' }, 'Make your own scenario'),
+      h('p', null, 'Invent an organism, give it traits, choose its habitat, and see what natural selection does to it. Your scenario works in the lab and in the game.'),
+      mine.length ? h('ul', { class: 'mine' }, mine.map(function (sc2) {
+        var done = S.runs.filter(function (r) { return r.scenarioId === sc2.id; }).length;
+        return h('li', null, h('strong', null, sc2.title), h('span', { class: 'small' }, ' ' + sc2.traits.length + ' traits' + (done ? ' · ' + done + (done === 1 ? ' run' : ' runs') : '')), ' ',
+          btn('Open in the lab', function () { go('intro', sc2.id); }, 'btn--small btn--primary'),
+          btn('Edit a copy', function () { S.draft = JSON.parse(JSON.stringify(S.customs[sc2.id])); go('build'); }, 'btn--small'));
+      })) : null,
+      h('p', null, btn(S.draft ? 'Keep working on my design' : 'Start designing', function () { if (!S.draft) S.draft = CU.blank(); go('build'); }, mine.length ? '' : 'btn--primary')));
   }
   function gameCard(list) {
     return h('section', { class: 'card gamecard', 'aria-labelledby': 'gc-h' },
@@ -325,7 +404,7 @@
     var linkOut = h('input', { type: 'text', readonly: true, style: 'width:100%', 'aria-label': 'Student link' });
     function link() {
       var base = location.href.split('?')[0].split('#')[0];
-      return base + '?s=' + st.s + '&seed=' + st.seed + '&actions=' + st.actions + (st.table ? '&table=1' : '') + (st.nogame ? '&game=0' : '');
+      return base + '?s=' + st.s + '&seed=' + st.seed + '&actions=' + st.actions + (st.table ? '&table=1' : '') + (st.nogame ? '&game=0' : '') + (st.simple ? '&simple=1' : '');
     }
     function refresh() { save(); render(); }
     var sched = E.schedule(s, st.seed).slice().sort(function (a, b) { return a.start - b.start; });
@@ -343,6 +422,7 @@
         h('label', { for: 't-a' }, 'Field biologist actions per run'), ' ',
         h('select', { id: 't-a', onchange: function (e) { st.actions = +e.target.value; refresh(); } }, [0, 1, 2, 3, 4, 5].map(function (n) { return h('option', { value: n, selected: n === st.actions }, String(n)); })),
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: st.table, onchange: function (e) { st.table = e.target.checked; refresh(); } }), 'Show students the effects table before they start'),
+        h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!st.simple, onchange: function (e) { st.simple = e.target.checked; refresh(); } }), 'Simplified traits: dominant and recessive alleles only (matches the MCAS boundary for 8.MS-LS3-4)'),
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !st.nogame, onchange: function (e) { st.nogame = !e.target.checked; refresh(); } }), 'Let students play the Field Station game after the lab'),
         h('p', { style: 'margin-top:.5rem' }, h('strong', null, 'Student link')), linkOut,
         h('div', { class: 'row', style: 'margin-top:.5rem' },
@@ -375,13 +455,313 @@
       h('h2', null, 'Traits in this population'),
       h('p', null, 'Each ' + s.organism + ' has one variant of each trait, inherited from its parents. It keeps that variant its whole life.'),
       h('div', { class: 'tablewrap' }, h('table', null,
-        h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Trait'), h('th', { scope: 'col' }, 'Variants'), h('th', { scope: 'col' }, 'What it does'))),
-        h('tbody', null, s.traits.map(function (t) { return h('tr', null, h('th', { scope: 'row' }, t.name), h('td', null, t.variants.join(' / ')), h('td', null, t.note)); })))),
+        h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Trait'), h('th', { scope: 'col' }, 'Variants'), h('th', { scope: 'col' }, 'What it does'), h('th', { scope: 'col' }, 'Inheritance'))),
+        h('tbody', null, s.traits.map(function (t) { return h('tr', null, h('th', { scope: 'row' }, t.name), h('td', null, t.variants.join(' / ')), h('td', null, t.note), h('td', null, modeShort(s, t))); })))),
+      h('h2', null, 'How the traits are inherited'),
+      h('p', null, 'Every ' + s.organism + ' has two alleles for each trait: one from its mother and one from its father. Its pair of alleles is its ', h('strong', null, 'genotype'), '. The variant it shows is its ', h('strong', null, 'phenotype'),
+        '. Homozygous means both alleles are the same; heterozygous means they are different.'),
+      h('div', { class: 'inherit' }, s.traits.map(function (t, ti) {
+        return h('details', { class: 'card' }, h('summary', null, h('strong', null, t.name), ' · ', modeShort(s, t)), h('p', null, inheritText(s, ti)), genoTable(s, ti));
+      })),
       LOCK.table ? h('div', { class: 'card' }, h('h2', null, 'Effects table (shown by your teacher)'), effectsTable(s)) : null,
       h('div', { class: 'row', style: 'margin-top:1rem' },
         LOCK.s && !TEACHER ? null : btn('Back', function () { go('home'); }),
+        s.custom ? btn('Edit a copy of this design', function () { S.draft = JSON.parse(JSON.stringify(s.spec)); go('build'); }) : null,
         btn('Next: make predictions', function () { go('predict'); }, 'btn--primary'))
     ]);
+  }
+
+  /* ---------- genetics, in words ---------- */
+  var anCache = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function allelesOf(s) { var a = anCache && anCache.get(s); if (!a) { a = E.alleleNames(s); if (anCache) anCache.set(s, a); } return a; }
+  function cap1(x) { return x.charAt(0).toUpperCase() + x.slice(1); }
+  /* One sentence on how a trait is inherited. */
+  function inheritText(s, ti) {
+    var t = s.traits[ti], g = E.genetics(t), an = allelesOf(s)[ti], v = t.variants, out;
+    if (g.mode === 'series') {
+      var chain = g.order.map(function (x) { return v[x] + ' (' + an.names[x] + ')'; }).join(' > ');
+      var rec = g.order[g.k - 1];
+      out = 'Dominant and recessive. Dominance order: ' + chain + '. ' + cap1(v[g.order[0]]) + ' is dominant: one ' + an.names[g.order[0]] + ' allele is enough to show it. ' +
+        cap1(v[rec]) + ' is recessive: it only shows in ' + an.names[rec] + an.names[rec] + ' animals.';
+    } else if (g.mode === 'incomplete' && g.k === 2) out = 'Incomplete dominance. Neither allele is dominant. ' + an.names[0] + an.names[1] + ' animals show a blend of ' + v[0] + ' and ' + v[2] + ': ' + v[1] + '.';
+    else if (g.mode === 'incomplete') out = 'Incomplete dominance with three alleles (' + an.names.join(', ') + '). Neither is dominant: each allele pulls the trait its way, so the six genotypes blend into five variants.';
+    else if (g.k === 2) out = 'Codominance. Both alleles show at once. ' + an.names[0] + an.names[1] + ' animals are ' + v[1] + ': they show ' + v[0] + ' and ' + v[2] + ' together.';
+    else out = 'Codominance, like human blood types. ' + an.names[1] + ' and ' + an.names[2] + ' are codominant, so ' + an.names[1] + an.names[2] + ' animals are ' + v[3] + '. ' +
+      an.names[0] + ' is recessive: ' + v[0] + ' only shows in ' + an.names[0] + an.names[0] + ' animals.';
+    if (t.poly) out = 'In real animals, many genes control ' + (t.noun || t.name.toLowerCase()) + '. The lab simplifies it to one gene' + (g.mode === 'series' ? ' with dominant and recessive alleles. ' : ' whose alleles blend. ') + out;
+    else if (t.simplified) out += ' In real life this trait shows ' + (t.simplified === 'codominant' ? 'codominance' : 'incomplete dominance') + ', but Simplified traits is on, so the lab uses dominant and recessive alleles.';
+    if (t.real) out += ' ' + t.real;
+    return out;
+  }
+  /* Each variant with the genotypes that show it. */
+  function genoList(s, ti) {
+    var t = s.traits[ti], g = E.genetics(t), an = allelesOf(s)[ti];
+    return t.variants.map(function (vn, v) {
+      return { variant: vn, genos: g.genos[v].map(function (p) { return { text: E.genoText(t, an, p), homo: p[0] === p[1] }; }) };
+    });
+  }
+  function genoTable(s, ti) {
+    return h('ul', { class: 'genos' }, genoList(s, ti).map(function (r) {
+      return h('li', null, h('strong', null, r.variant + ': '), r.genos.map(function (gg, i) {
+        return h('span', null, (i ? ', ' : ''), h('span', { class: 'geno' }, gg.text), ' ', h('span', { class: 'small' }, gg.homo ? '(homozygous)' : '(heterozygous)'));
+      }));
+    }));
+  }
+  function modeShort(s, t) {
+    var g = E.genetics(t);
+    return g.mode === 'series' ? cap1(t.variants[g.order[0]]) + ' is dominant' : t.poly ? 'Many genes (blending)' : g.mode === 'incomplete' ? 'Incomplete dominance' : 'Codominance';
+  }
+  function zyg(pair) { return pair[0] === pair[1] ? 'homozygous' : 'heterozygous'; }
+
+  /* ---------- make your own scenario ---------- */
+  function viewBuild() {
+    var D = S.draft;
+    if (!D || !Array.isArray(D.traits) || D.traits.some(function (t) { return !t || !CU.libById(t.lib); })) D = S.draft = CU.blank();
+    var L = CU.LIMITS;
+    var errBox = h('div', { role: 'alert', class: 'errs', tabindex: '-1' });
+    function keep() { save(); }
+    function redo(focusId) { save(); render(); if (focusId) { var el = document.getElementById(focusId); if (el) el.focus(); } }
+    function text(id, label, val, set, attrs) {
+      var a = { id: id, type: 'text', value: val || '', maxlength: String(L.name), autocomplete: 'off', oninput: function (e) { set(e.target.value); keep(); } };
+      for (var k in attrs) a[k] = attrs[k];
+      return h('span', { class: 'field' }, h('label', { for: id }, label), h('input', a));
+    }
+    // a preview scenario so allele letters match what the student will see later
+    var preview = { traits: D.traits.map(function (t, i) { var lib = CU.libById(t.lib); return { id: 't' + i, name: lib.name, noun: lib.noun, variants: lib.variants, inherit: t.mode === 'series' ? { mode: 'series', order: t.order } : { mode: t.mode },
+      poly: lib.poly && t.mode === 'incomplete', real: t.mode === lib.mode ? lib.real : null }; }) };
+    var taken = {}, groups = {};
+    D.traits.forEach(function (t) { var lib = CU.libById(t.lib); taken[lib.id] = true; groups[lib.group] = lib.name; });
+
+    var traitCards = D.traits.map(function (t, i) {
+      var lib = CU.libById(t.lib), n = lib.variants.length, modes = E.modesFor(n, lib.codom);
+      if (simpleOn()) { modes = ['series']; if (t.mode !== 'series') { t.mode = 'series'; t.order = t.order || CU.defaultOrder(lib); } }
+      var modeBox = h('fieldset', { class: 'inh' }, h('legend', null, 'How is it inherited?'), h('div', { class: 'radios' }, modes.map(function (m) {
+        return h('label', { class: 'radio' }, h('input', { type: 'radio', name: 'm-' + i, value: m, checked: t.mode === m, id: 'm-' + i + '-' + m,
+          onchange: function () { t.mode = m; if (m === 'series' && !t.order) t.order = CU.defaultOrder(lib); redo('m-' + i + '-' + m); } }),
+          m === 'incomplete' && lib.poly ? 'Blending (many genes)' : CU.LABELS.mode[m], m === lib.mode ? h('span', { class: 'badge' }, 'real life') : null);
+      })));
+      var orderBox = null;
+      if (t.mode === 'series') {
+        orderBox = h('div', null, h('p', { class: 'small', style: 'margin:.25rem 0' }, 'Dominance order, from most dominant to most recessive:'),
+          h('ol', { class: 'domorder' }, t.order.map(function (v, r) {
+            var label = r === 0 ? ' (dominant)' : r === n - 1 ? ' (recessive)' : '';
+            return h('li', null, h('span', null, h('strong', null, lib.variants[v]), label), ' ',
+              btn('↑', function () { var o = t.order; o.splice(r, 1); o.splice(r - 1, 0, v); redo('up-' + i + '-' + (r - 1)); }, 'btn--small', { id: 'up-' + i + '-' + r, 'aria-label': 'Make ' + lib.variants[v] + ' more dominant', disabled: r === 0 }),
+              btn('↓', function () { var o = t.order; o.splice(r, 1); o.splice(r + 1, 0, v); redo('dn-' + i + '-' + (r + 1)); }, 'btn--small', { id: 'dn-' + i + '-' + r, 'aria-label': 'Make ' + lib.variants[v] + ' more recessive', disabled: r === n - 1 }));
+          })));
+      }
+      return h('fieldset', { class: 'traitcard' }, h('legend', null, lib.name),
+        h('p', null, h('span', { class: 'chips' }, lib.variants.map(function (v, j) { return h('span', { class: 'chip chip--v' }, h('span', { html: '<svg viewBox="0 0 16 16" aria-hidden="true" width="14" height="14">' + shape(j, 8, 8, 5, 'c' + j) + '</svg>' }), v); }))),
+        h('p', { class: 'small' }, lib.note, lib.in ? ' (Also in: ' + lib.in + '.)' : ''),
+        h('p', { class: 'small' }, h('strong', null, 'Real biology: '), lib.poly ? 'many genes control this, so the variants blend. The lab models it as incomplete dominance.' : lib.real),
+        modeBox, orderBox,
+        h('details', { class: 'small' }, h('summary', null, 'Genotypes'), h('p', null, inheritText(preview, i)), genoTable(preview, i)),
+        h('div', { class: 'row' }, btn('Remove ' + lib.name, function () { D.traits.splice(i, 1); redo('add-sel'); }, 'btn--small btn--quiet')));
+    });
+
+    var noteEl = h('p', { class: 'small', 'aria-live': 'polite' });
+    var addSel = h('select', { id: 'add-sel', onchange: function () { var lib = CU.libById(addSel.value); noteEl.textContent = lib ? lib.variants.join(' · ') + '. ' + lib.note : ''; } },
+      h('option', { value: '' }, 'Choose a trait…'),
+      CU.CATS.map(function (c) {
+        return h('optgroup', { label: c.name }, CU.LIBRARY.filter(function (x) { return x.cat === c.id; }).map(function (x) {
+          var why = taken[x.id] ? ' (added)' : groups[x.group] ? ' (you have ' + groups[x.group] + ')' : '';
+          return h('option', { value: x.id, disabled: !!why }, x.name + ' — ' + x.variants.length + ' variants' + why);
+        }));
+      }));
+    var full = D.traits.length >= L.traitsMax;
+
+    var hab = CU.habById(D.habitat);
+    var cov = hab ? CU.coverage(D) : [];
+    function radios(name, key, labels) {
+      return h('fieldset', null, h('legend', null, name), h('div', { class: 'radios' }, Object.keys(labels).map(function (k) {
+        return h('label', { class: 'radio' }, h('input', { type: 'radio', name: 'b-' + key, value: k, checked: D[key] === k, onchange: function () { D[key] = k; keep(); } }), labels[k]);
+      })));
+    }
+
+    add(main, [
+      h('h1', null, 'Make your own scenario'),
+      h('p', null, 'Invent an organism, choose its traits from the trait list, decide how each trait is inherited, and choose where it lives. ', h('strong', null, 'You don\'t decide which variants help: '),
+        'that is built into each trait and habitat, using the same rules as the other scenarios.'),
+      h('div', { class: 'row' }, btn('Fill in an example', function () { ask('Replace your design with an example?', 'This replaces everything on this page with a ready-made example you can change.', 'Use the example', function () { S.draft = CU.example(); redo(); }); }, 'btn--small'),
+        btn('Start over', function () { ask('Start over?', 'This clears everything on this page.', 'Start over', function () { S.draft = CU.blank(); redo(); }); }, 'btn--small btn--quiet')),
+
+      h('section', { class: 'card', 'aria-labelledby': 'b1' }, h('h2', { id: 'b1' }, '1. Your organism'),
+        h('div', { class: 'row' }, text('b-name', 'Name (one of them)', D.name, function (x) { D.name = x; }, { placeholder: 'e.g. glimmerbug' }),
+          text('b-plural', 'Name for more than one (optional)', D.plural, function (x) { D.plural = x; }, { placeholder: 'e.g. glimmerbugs' })),
+        h('p', { class: 'small' }, 'Use made-up names, not real people\'s names. Nothing you type here leaves this browser tab.'),
+        bodyPicker(D, redo)),
+
+      h('section', { 'aria-labelledby': 'b2' }, h('h2', { id: 'b2' }, '2. Its traits (' + L.traitsMin + ' to ' + L.traitsMax + ')'),
+        h('p', null, 'Every ' + (D.name || 'organism') + ' has two alleles for each trait, one from each parent. Its alleles (its genotype) decide which variant it shows (its phenotype). For each trait, choose how that works:'),
+        h('ul', { class: 'small' },
+          h('li', null, h('strong', null, 'Dominant and recessive: '), 'one allele hides the other. You choose the dominance order.'),
+          h('li', null, h('strong', null, 'Incomplete dominance: '), 'neither allele is dominant. One of each gives a blend in between.'),
+          h('li', null, h('strong', null, 'Codominance: '), 'both alleles show at once, like a roan coat with red and white hairs. Only some traits can do this.')),
+        h('div', { class: 'card addtrait' },
+          h('div', { class: 'row' }, h('span', { class: 'field' }, h('label', { for: 'add-sel' }, full ? 'You have ' + L.traitsMax + ' traits (the most)' : 'Add a trait (' + D.traits.length + ' of ' + L.traitsMax + ' chosen)'), addSel),
+            btn('Add', function () {
+              var id = addSel.value; if (!id || full) { addSel.focus(); return; }
+              D.traits.push(CU.pick(id)); redo('add-sel');
+            }, 'btn--primary', { disabled: full })),
+          noteEl),
+        traitCards),
+
+      h('section', { class: 'card', 'aria-labelledby': 'b3' }, h('h2', { id: 'b3' }, '3. Its habitat'),
+        h('div', { class: 'habs' }, CU.HABITATS.map(function (x) {
+          return h('label', { class: 'radio hab' + (x.id === D.habitat ? ' hab--on' : '') }, h('input', { type: 'radio', name: 'b-hab', value: x.id, checked: x.id === D.habitat, onchange: function () { D.habitat = x.id; redo(); } }),
+            h('span', null, h('strong', null, x.name), h('span', { class: 'small' }, ' ' + x.guide[0])));
+        })),
+        hab ? h('div', { class: 'callout' }, h('strong', null, 'Dangers in the ' + hab.name.toLowerCase() + ' and which of your traits they test'),
+          h('ul', null, cov.map(function (c) { return h('li', null, h('strong', null, c.name + ': '), c.traits.length ? c.traits.join(', ') : h('em', null, 'none of your traits. Only luck will matter.')); })),
+          h('p', { class: 'small' }, 'Not every danger will happen in every run. It doesn\'t say which variant does best: that\'s for you to find out.')) : null),
+
+      h('section', { class: 'card', 'aria-labelledby': 'b4' }, h('h2', { id: 'b4' }, '4. Settings'),
+        radios('How long', 'length', CU.LABELS.length),
+        radios('How often dangerous events happen', 'frequency', CU.LABELS.frequency),
+        radios('How harsh the events are', 'intensity', CU.LABELS.intensity),
+        h('p', { class: 'small' }, 'Harsh, frequent events make the population more likely to die out.')),
+
+      errBox,
+      h('div', { class: 'row', style: 'margin-top:1rem' },
+        btn('Back', function () { go('home'); }),
+        btn('Create my scenario', function () {
+          var errs = CU.validate(D);
+          errBox.innerHTML = '';
+          if (errs.length) {
+            add(errBox, [h('strong', null, 'A few things to fix:'), h('ul', null, errs.map(function (e) { return h('li', null, e); }))]);
+            errBox.focus(); return;
+          }
+          S.customs = S.customs || {}; S.customNext = S.customNext || 1;
+          var id = 'custom-' + (S.customNext++);
+          S.customs[id] = JSON.parse(JSON.stringify(D));
+          S.draft = null;
+          go('intro', id);
+          toast('Your scenario is ready.');
+        }, 'btn--primary'))
+    ]);
+  }
+
+  /* ---------- field notes: extra population genetics, Punnett squares, and the student's own notes ---------- */
+  function notesRun() {
+    var cands = [run, labRun, gameRun].filter(function (r) { return r && r.scenarioId === S.scId && r.pop; });
+    return cands[0] || null;
+  }
+  function viewNotes() {
+    var s = sc(), r = notesRun();
+    if (!S.notes) S.notes = [];
+    var parts = [h('h1', null, 'Field notes'),
+      h('p', null, 'Extra information about your population, a Punnett square tool, and a place for your own notes. Use what helps you.')];
+    if (!s) {
+      parts.push(h('p', null, 'Choose a scenario first. Your notes are below.'));
+    } else {
+      parts.push(h('p', { class: 'small' }, h('strong', null, s.title), r ? ' · ' + (r.game ? 'Field Station game' : r.control ? 'control run' : 'field biologist run') + ' · ' + genLabel(s, r.gen) : ''));
+      parts.push(r ? popGenetics(s, r) : h('p', { class: 'callout' }, 'Start a population to see its genotypes here. The Punnett square below works without one.'));
+      parts.push(punnettCard(s, r));
+    }
+    parts.push(notesCard(s, r));
+    parts.push(h('div', { class: 'row', style: 'margin-top:1rem' },
+      r ? btn('Back to the ' + (r.game ? 'game' : 'simulation'), function () { go(r.over ? (r.game ? 'gamepost' : 'post') : 'sim'); }, 'btn--primary') : null,
+      btn('Home', function () { go('home'); })));
+    add(main, parts);
+  }
+
+  function popGenetics(s, r) {
+    var ans = allelesOf(s), n = r.pop.length;
+    return h('section', { class: 'card', 'aria-labelledby': 'pg-h' }, h('h2', { id: 'pg-h' }, 'Genotypes in your population now'),
+      h('p', { class: 'small' }, n + ' ' + s.organisms + ' alive. Each one has two alleles per trait.'),
+      s.traits.map(function (t, ti) {
+        var g = E.genetics(t), an = ans[ti], counts = {}, carriers = 0, domShown = 0, rec = g.mode === 'series' ? g.order[g.k - 1] : null;
+        r.pop.forEach(function (ind) {
+          var k = ind.a[ti][0] + ',' + ind.a[ti][1]; counts[k] = (counts[k] || 0) + 1;
+          if (rec != null && ind.g[ti] !== rec) { domShown++; if (ind.a[ti].indexOf(rec) >= 0) carriers++; }
+        });
+        var al = an.names.map(function () { return 0; });
+        r.pop.forEach(function (ind) { al[ind.a[ti][0]]++; al[ind.a[ti][1]]++; });
+        var rows = [];
+        g.genos.forEach(function (gs, v) {
+          gs.forEach(function (p) {
+            var c = counts[p[0] + ',' + p[1]] || 0;
+            rows.push(h('tr', null, h('td', null, h('span', { class: 'geno' }, E.genoText(t, an, p)), ' ', h('span', { class: 'small' }, p[0] === p[1] ? 'homozygous' : 'heterozygous')),
+              h('td', null, t.variants[v]), h('td', { class: 'num' }, String(c)), h('td', { class: 'num' }, n ? pct(c / n) : '–')));
+          });
+        });
+        return h('details', { class: 'pg' }, h('summary', null, h('strong', null, t.name), ' · ', modeShort(s, t)),
+          h('p', { class: 'small' }, 'Alleles: ' + an.names.map(function (a, i) { return a + ' ' + pct(n ? al[i] / (2 * n) : 0); }).join(', ') + '.' +
+            (rec != null && domShown ? ' ' + carriers + ' of the ' + domShown + ' ' + s.organisms + ' that don\'t look ' + t.variants[rec] + ' carry a hidden ' + an.names[rec] + ' allele.' : '')),
+          h('div', { class: 'tablewrap' }, h('table', { class: 'small' }, h('caption', { class: 'sr-only' }, t.name + ' genotypes'),
+            h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Genotype'), h('th', { scope: 'col' }, 'Variant'), h('th', { scope: 'col' }, 'Count'), h('th', { scope: 'col' }, 'Share'))),
+            h('tbody', null, rows))));
+      }));
+  }
+
+  function punnettCard(s, r) {
+    var P = S.punnett;
+    if (!P || P.scId !== s.id || !s.traits[P.ti]) P = S.punnett = { scId: s.id, ti: 0, p1: null, p2: null, who: null };
+    var t = s.traits[P.ti], g = E.genetics(t), an = allelesOf(s)[P.ti];
+    var all = []; g.genos.forEach(function (gs, v) { gs.forEach(function (p) { all.push({ p: p, v: v }); }); });
+    var het = [0, g.k - 1];   // the classic cross: two heterozygous parents (like Cc x Cc)
+    if (!P.p1) P.p1 = het.slice();
+    if (!P.p2) P.p2 = het.slice();
+    var key = function (p) { return p[0] + ',' + p[1]; };
+    function genoSel(id, label, which) {
+      return h('span', { class: 'field' }, h('label', { for: id }, label),
+        h('select', { id: id, onchange: function (e) { P[which] = e.target.value.split(',').map(Number); P.who = null; save(); render(); focusId(id); } },
+          all.map(function (o) { return h('option', { value: key(o.p), selected: key(o.p) === key(P[which]) }, E.genoText(t, an, o.p) + ' (' + t.variants[o.v] + ')'); })));
+    }
+    function focusId(id) { var el = document.getElementById(id); if (el) el.focus(); }
+    // the square
+    var a1 = P.p1, a2 = P.p2, tally = {};
+    var head = h('tr', null, h('td', null), a2.map(function (x) { return h('th', { scope: 'col', class: 'geno' }, an.names[x]); }));
+    var body = a1.map(function (x) {
+      return h('tr', null, h('th', { scope: 'row', class: 'geno' }, an.names[x]), a2.map(function (y) {
+        var p = x <= y ? [x, y] : [y, x], v = E.pheno(t, p), gt = E.genoText(t, an, p);
+        tally[v] = tally[v] || { n: 0, genos: {} }; tally[v].n++; tally[v].genos[gt] = (tally[v].genos[gt] || 0) + 1;
+        return h('td', { class: 'pcell' }, h('span', { html: '<svg viewBox="0 0 16 16" aria-hidden="true" width="14" height="14">' + shape(v, 8, 8, 5, 'c' + v) + '</svg>' }),
+          h('span', { class: 'geno' }, gt), h('span', { class: 'small', style: 'display:block' }, t.variants[v]));
+      }));
+    });
+    var summary = Object.keys(tally).map(Number).sort(function (x, y) { return x - y; }).map(function (v) {
+      var tv = tally[v];
+      return h('li', null, h('strong', null, tv.n + ' in 4 (' + (tv.n * 25) + '%) ' + t.variants[v]), ': ' + Object.keys(tv.genos).map(function (gt) { return gt + (tv.genos[gt] > 1 ? ' ×' + tv.genos[gt] : ''); }).join(', '));
+    });
+    var pickBtn = r && r.pop.length >= 2 ? btn('Pick two parents from my population', function () {
+      var pool = r.pop.slice(), i = Math.floor(Math.random() * pool.length), A = pool.splice(i, 1)[0], B = pool[Math.floor(Math.random() * pool.length)];
+      P.p1 = A.a[P.ti].slice(); P.p2 = B.a[P.ti].slice(); P.who = [A.id, B.id]; save(); render(); focusId('pq-h');
+    }, 'btn--small') : null;
+    return h('section', { class: 'card', 'aria-labelledby': 'pq-h' }, h('h2', { id: 'pq-h', tabindex: '-1' }, 'Punnett square'),
+      h('p', { class: 'small' }, 'Choose two parents\' genotypes. Each parent passes on one of its two alleles, so each box is one equally likely baby. ' + inheritText(s, P.ti)),
+      h('div', { class: 'row' },
+        h('span', { class: 'field' }, h('label', { for: 'pq-t' }, 'Trait'),
+          h('select', { id: 'pq-t', onchange: function (e) { S.punnett = { scId: s.id, ti: +e.target.value }; save(); render(); focusId('pq-t'); } },
+            s.traits.map(function (tt, ti) { return h('option', { value: String(ti), selected: ti === P.ti }, tt.name); }))),
+        genoSel('pq-1', 'Parent 1 (rows)', 'p1'), genoSel('pq-2', 'Parent 2 (columns)', 'p2')),
+      pickBtn ? h('div', { class: 'row', style: 'margin:.5rem 0' }, pickBtn) : null,
+      P.who ? h('p', { class: 'small' }, 'Parents: #' + P.who[0] + ' and #' + P.who[1] + ' from your population.') : null,
+      h('table', { class: 'punnett' }, h('caption', { class: 'sr-only' }, 'Punnett square for ' + t.name + ': ' + E.genoText(t, an, a1) + ' crossed with ' + E.genoText(t, an, a2)), h('thead', null, head), h('tbody', null, body)),
+      h('h3', { class: 'h4' }, 'Expected babies'), h('ul', null, summary),
+      h('p', { class: 'small' }, 'These are chances, like flipping coins. A real family of 4 might not match them exactly.'));
+  }
+
+  function notesCard(s, r) {
+    var mine = S.notes.filter(function (n) { return !s || n.scId === s.id; });
+    var ta = h('textarea', { id: 'note-new', rows: '3', maxlength: '1000', placeholder: 'What did you notice? What do you want to test next?' });
+    function stamp() { return s ? s.title + (r ? ' · ' + (r.game ? 'game' : r.control ? 'control run' : 'field biologist run') + ' · ' + genLabel(s, r.gen) : '') : 'General'; }
+    return h('section', { class: 'card', 'aria-labelledby': 'nt-h' }, h('h2', { id: 'nt-h' }, 'My notes'),
+      h('p', { class: 'small' }, 'Notes stay in this browser tab with the rest of your work, and "Clear my work" removes them. Don\'t write your name or anyone else\'s.'),
+      h('label', { for: 'note-new' }, 'New note'), ta,
+      h('div', { class: 'row', style: 'margin:.5rem 0' },
+        btn('Add note', function () {
+          var txt = ta.value.trim(); if (!txt) { ta.focus(); return; }
+          S.notes.push({ id: Date.now(), scId: s ? s.id : null, where: stamp(), text: txt.slice(0, 1000) });
+          save(); render(); var el = document.getElementById('note-new'); if (el) el.focus(); toast('Note added.');
+        }, 'btn--primary'),
+        mine.length ? btn('Copy my notes', function () {
+          copyText(mine.map(function (n) { return '[' + n.where + '] ' + n.text; }).join('\n\n'), 'Notes copied.');
+        }, 'btn--small') : null),
+      mine.length ? h('ol', { class: 'notes', reversed: true }, mine.slice().reverse().map(function (n) {
+        return h('li', null, h('p', { class: 'small', style: 'margin:0' }, n.where), h('p', { style: 'margin:.2rem 0', class: 'notetext' }, n.text),
+          btn('Delete', function () { ask('Delete this note?', 'This can\'t be undone.', 'Delete', function () { S.notes = S.notes.filter(function (x) { return x.id !== n.id; }); save(); render(); }); }, 'btn--small btn--quiet', { 'aria-label': 'Delete note: ' + n.text.slice(0, 40) }));
+      })) : h('p', { class: 'small' }, 'No notes yet' + (s ? ' for this scenario.' : '.')));
   }
 
   function viewPredict() {
@@ -408,20 +788,22 @@
   }
 
   function presets(t) {
-    var v = t.variants, out = [];
-    [0, 1, 2].forEach(function (i) { var w = [0, 0, 0]; w[i] = 10; out.push({ w: w, label: 'All ' + v[i] }); });
-    [0, 1, 2].forEach(function (i) { var w = [2, 2, 2]; w[i] = 6; out.push({ w: w, label: 'Mostly ' + v[i] + ', some of each' }); });
-    out.push({ w: [5, 5, 0], label: 'Half ' + v[0] + ', half ' + v[1] });
-    out.push({ w: [0, 5, 5], label: 'Half ' + v[1] + ', half ' + v[2] });
-    out.push({ w: [5, 0, 5], label: 'Half ' + v[0] + ', half ' + v[2] });
-    out.push({ w: [1, 1, 1], label: 'Even mix (about a third each)' });
+    var v = t.variants, n = v.length, out = [];
+    var fill = function (x) { return v.map(function () { return x; }); };
+    v.forEach(function (_, i) { var w = fill(0); w[i] = 10; out.push({ w: w, label: 'All ' + v[i] }); });
+    v.forEach(function (_, i) { var w = fill(2); w[i] = 6; out.push({ w: w, label: 'Mostly ' + v[i] + ', some of each' }); });
+    var pairs = [];
+    for (var i = 0; i + 1 < n; i++) pairs.push([i, i + 1]);
+    pairs.push([0, n - 1]);
+    pairs.forEach(function (pr) { var w = fill(0); w[pr[0]] = 5; w[pr[1]] = 5; out.push({ w: w, label: 'Half ' + v[pr[0]] + ', half ' + v[pr[1]] }); });
+    out.push({ w: fill(1), label: n === 3 ? 'Even mix (about a third each)' : 'Even mix (equal amounts of each)' });
     return out;
   }
   function setupFor(s) {
     var st = S.setup[s.id];
     if (!st) {
       st = S.setup[s.id] = { mix: {}, seed: LOCK.seed || newSeed(), control: false };
-      s.traits.forEach(function (t) { st.mix[t.id] = [1, 1, 1]; });
+      s.traits.forEach(function (t) { st.mix[t.id] = E.evenMix(t); });
     }
     if (LOCK.seed) st.seed = LOCK.seed;
     return st;
@@ -446,6 +828,7 @@
       steps('found'), h('h1', null, 'Found your population'),
       coach(s, 'found'),
       h('p', null, 'You\'re starting a population of ' + s.founders + ' ' + s.organisms + '. For each trait, choose which variants are in it and how common each one is. A mix gives the population ', h('strong', null, 'variation'), '.'),
+      h('p', { class: 'small' }, 'You choose phenotypes (what the founders look like). The lab gives each founder a genotype that shows that variant. Founders that show a dominant variant may carry a hidden recessive allele, so recessive variants can turn up in later generations.'),
       h('div', { class: 'card' }, rows),
       h('fieldset', null, h('legend', null, 'Type of run'),
         h('div', { class: 'radios' },
@@ -505,6 +888,71 @@
     return t + 'Population now: ' + hh.n + '.';
   }
 
+  /* The population on screen: drawings of the animals (grid or habitat scene), or the plain symbols. */
+  function popView(s) { var v = S.popView || 'animals'; return ART.has(s) ? v : 'symbols'; }
+  function drawPopulation(s, t, last) {
+    var legendEl = main.querySelector('.poplegend'), iconsEl = main.querySelector('.icons');
+    if (!legendEl || !iconsEl) return;
+    var mode = popView(s), n = run.pop.length, counts = last.counts[showTraitOf()], svg = '';
+    function showTraitOf() { return s.traits.indexOf(t); }
+    var ti = showTraitOf();
+    legendEl.innerHTML = '';
+    if (ART.has(s)) add(legendEl, h('div', { class: 'seg', role: 'group', 'aria-label': 'Show the population as' },
+      [['animals', 'Animals'], ['scene', 'In the habitat'], ['symbols', 'Symbols']].map(function (m) {
+        return btn(m[1], function () { S.popView = m[0]; save(); drawPopulation(s, t, last); var b2 = legendEl.querySelector('[data-pv="' + m[0] + '"]'); if (b2) b2.focus(); }, 'btn--small', { 'aria-pressed': mode === m[0] ? 'true' : 'false', 'data-pv': m[0] });
+      })));
+    var hid = ART.has(s) ? ART.hiddenTraits(s).map(function (x) { return x.name.toLowerCase(); }) : [];
+    var help = mode === 'scene'
+      ? 'Each drawing is one ' + s.organism + ' in its habitat right now. Which ones are easy to spot? Predators can see them too.'
+      : mode === 'animals'
+        ? 'Each drawing is one ' + s.organism + ', drawn from its traits. The small symbol shows its ' + (t.noun || t.name.toLowerCase()) + '. A ring means it survived from an earlier ' + s.stepName.toLowerCase() + '; a dashed ring means a migrant.'
+        : 'Each shape is one ' + s.organism + ', showing the trait you picked above. A ring means it was born earlier and survived. A dashed ring means it just arrived as a migrant.';
+    add(legendEl, h('p', { class: 'small' }, help + (hid.length ? ' You can\'t see ' + hid.join(', ').replace(/, ([^,]*)$/, ' or $1') + ' in a drawing.' : '') + ' Click any ' + s.organism + ' to see its genotype and phenotype.'));
+    if (mode !== 'scene') add(legendEl, legend(t));
+    var label = n + ' ' + s.organisms + '. ' + t.variants.map(function (vn, v) { return vn + ': ' + counts[v]; }).join(', ');
+    if (mode === 'scene') {
+      var conds = (run.history[run.history.length - 1] || {}).conds || ['normal'], sc2 = ART.scene(s, conds);
+      var placed = run.pop.map(function (ind) { return { ind: ind, p: ART.spot(ind.id, sc2) }; }).sort(function (a, b) { return a.p.y - b.p.y; });
+      svg = sc2.svg;
+      var k = n < 40 ? 1.6 : n < 90 ? 1.3 : 1.05;   // fewer animals: draw them bigger
+      placed.forEach(function (o) {
+        svg += '<g data-id="' + o.ind.id + '" class="pick">' + ART.draw(s, o.ind, o.p.x, o.p.y, k) + '</g>';
+        if (follow && o.ind.id === follow.id) svg += '<circle cx="' + o.p.x.toFixed(1) + '" cy="' + o.p.y.toFixed(1) + '" r="' + (24 * k).toFixed(1) + '" fill="none" stroke="var(--focus)" stroke-width="3"/>';
+      });
+      iconsEl.className = 'icons icons--scene';
+      iconsEl.innerHTML = '<svg viewBox="0 0 640 300" role="img" aria-label="' + esc(sc2.label + '. ' + label) + '">' + svg + '</svg>';
+      return;
+    }
+    var animals = mode === 'animals', cols = animals ? (n > 120 ? 14 : n > 60 ? 12 : 10) : (n > 200 ? 25 : n > 100 ? 20 : n > 48 ? 16 : 12),
+      cw = animals ? 46 : 26, ch = animals ? 40 : 26, rows = Math.max(1, Math.ceil(n / cols)), rr = animals ? 19 : 11;
+    var sorted = run.pop.slice().sort(function (a, b) { return a.g[ti] - b.g[ti] || a.id - b.id; });
+    sorted.forEach(function (ind, i) {
+      var cx = (i % cols) * cw + cw / 2, cy = Math.floor(i / cols) * ch + ch / 2, v = ind.g[ti];
+      if (animals) svg += '<rect x="' + (cx - cw / 2 + 1) + '" y="' + (cy - ch / 2 + 1) + '" width="' + (cw - 2) + '" height="' + (ch - 2) + '" rx="5" fill="#cbc4b5"/>';   // a neutral tile so pale and dark animals both show
+      if (ind.migrant && ind.age === 0 && ind.born === run.gen) svg += '<circle cx="' + cx + '" cy="' + cy + '" r="' + rr + '" fill="none" stroke="var(--ink)" stroke-dasharray="3 2"/>';
+      else if (ind.age > 0) svg += '<circle cx="' + cx + '" cy="' + cy + '" r="' + rr + '" fill="none" stroke="var(--ink-soft)" stroke-width="1.5"/>';
+      if (follow && ind.id === follow.id) svg += '<circle cx="' + cx + '" cy="' + cy + '" r="' + (rr + 1.5) + '" fill="none" stroke="var(--focus)" stroke-width="3"/>';
+      svg += '<g data-id="' + ind.id + '" class="pick"><rect x="' + (cx - cw / 2) + '" y="' + (cy - ch / 2) + '" width="' + cw + '" height="' + ch + '" fill="transparent"/>' +
+        (animals ? ART.draw(s, ind, cx + 1, cy + 1, .78) + shape(v, cx - cw / 2 + 6, cy - ch / 2 + 6, 3.6, 'c' + v, ' stroke="var(--surface)" stroke-width="1"') : shape(v, cx, cy, 6.5, 'c' + v)) + '</g>';
+    });
+    iconsEl.className = animals ? 'icons icons--animals' : 'icons';
+    iconsEl.innerHTML = '<svg viewBox="0 0 ' + (cols * cw) + ' ' + (rows * ch) + '" role="img" aria-label="' + esc(label) + '">' + svg + '</svg>';
+  }
+  /* Builder: body type choice, with drawings of three of the student's animals (first, middle and last variants). */
+  function bodyPicker(D, redo) {
+    if (!D.body) D.body = 'mammal';
+    var fake = { custom: true, body: D.body, traits: D.traits.map(function (t) { var lib = CU.libById(t.lib); return { lib: lib.id, variants: lib.variants }; }) };
+    var looks = [0, 1, 2].map(function (k) { return { g: fake.traits.map(function (t) { var n = t.variants.length; return k === 0 ? 0 : k === 1 ? Math.floor((n - 1) / 2) : n - 1; }) }; });
+    var pic = '<svg viewBox="0 0 156 48" role="img" aria-label="Three of your ' + esc(D.plural || D.name || 'organisms') + ': one with the first variant of every trait, one with the middle variants, one with the last">' +
+      looks.map(function (ind, i) { return '<rect x="' + (i * 52 + 1) + '" y="1" width="50" height="46" rx="6" fill="#cbc4b5"/>' + ART.draw(fake, ind, i * 52 + 26, 26, 1); }).join('') + '</svg>';
+    return h('fieldset', { class: 'inh', style: 'margin-top:.75rem' }, h('legend', null, 'Body type'),
+      h('div', { class: 'radios' }, ART.BODIES.map(function (b) {
+        return h('label', { class: 'radio' }, h('input', { type: 'radio', name: 'b-body', id: 'body-' + b.id, value: b.id, checked: D.body === b.id,
+          onchange: function () { D.body = b.id; redo('body-' + b.id); } }), b.name);
+      })),
+      h('p', { class: 'small' }, D.traits.length ? 'How some of yours could look (first, middle and last variants). Traits you can\'t see, like hearing or kidneys, don\'t change the drawing.' : 'Add traits below to see how your organism could look.'),
+      D.traits.length ? h('div', { class: 'bodyprev', html: pic }) : null);
+  }
   function viewSim() {
     var s = sc();
     S.showTrait = S.showTrait || {};
@@ -515,7 +963,7 @@
     var tabsEl = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Choose a trait' });
     var traitEl = h('div', { class: 'chart chart--big', role: 'tabpanel' }), popEl = h('div', { class: 'chart' });
     var expEl = h('section', { class: 'card explorer', 'aria-labelledby': 'exp-h' });
-    var iconsEl = h('div', { class: 'icons' }), legendEl = h('div'), followEl = h('div', { class: 'small', 'aria-live': 'polite' });
+    var iconsEl = h('div', { class: 'icons' }), legendEl = h('div', { class: 'poplegend' }), followEl = h('div', { class: 'small', 'aria-live': 'polite' });
     var tableEl = h('div');
     var nextBtn = btn('Next ' + s.stepName.toLowerCase() + ' ▶', function () { stopPlay(); advance(); }, 'btn--primary');
     var playBtn = btn('Play', togglePlay);
@@ -552,10 +1000,9 @@
           tabsEl, traitEl,
           h('h2', { class: 'h3' }, 'Population size'), popEl),
         expEl),
-      h('details', { class: 'card' }, h('summary', null, h('strong', null, 'See every ' + s.organism)),
-        h('p', { class: 'small' }, 'Each shape is one ' + s.organism + ', showing the trait you picked above. A ring means it was born earlier and survived. A dashed ring means it just arrived as a migrant.'),
+      h('details', { class: 'card', open: ART.has(s) }, h('summary', null, h('strong', null, ART.has(s) ? 'See your ' + s.organisms : 'See every ' + s.organism)),
         legendEl, iconsEl,
-        h('div', { class: 'row' }, btn('Follow one ' + s.organism, function () { pickFollow(); update(); }, 'btn--small')), followEl),
+        h('div', { class: 'row' }, btn('Follow a random ' + s.organism, function () { pickFollow(); update(); }, 'btn--small')), followEl),
       h('details', { class: 'card' }, h('summary', null, h('strong', null, 'Show all the numbers as a table')), tableEl),
       h('p', { class: 'small' }, 'Seed ' + run.seed + (run.control ? ' · Control run (no actions)' : ''))
     ]);
@@ -564,8 +1011,14 @@
       if (!run.pop.length) return;
       var alive = run.pop.filter(function (i) { return !follow || i.id !== follow.id; });
       var ind = alive[Math.floor(Math.random() * alive.length)] || run.pop[0];
-      follow = { id: ind.id, g: ind.g.slice(), since: run.gen, scId: s.id, born: ind.born };
+      setFollow(ind);
     }
+    function setFollow(ind) { follow = { id: ind.id, g: ind.g.slice(), a: ind.a ? ind.a.map(function (p) { return p.slice(); }) : null, since: run.gen, scId: s.id, born: ind.born, mom: ind.mom, dad: ind.dad }; }
+    iconsEl.addEventListener('click', function (e) {
+      var gEl = e.target.closest && e.target.closest('[data-id]'); if (!gEl) return;
+      var id = +gEl.getAttribute('data-id'), ind = run.pop.filter(function (x) { return x.id === id; })[0];
+      if (ind) { setFollow(ind); update(); }
+    });
 
     function update() {
       var H = run.history, last = H[H.length - 1], t = s.traits[showTrait];
@@ -603,33 +1056,42 @@
       tabs.forEach(function (b, i) { b.setAttribute('aria-selected', i === showTrait ? 'true' : 'false'); b.tabIndex = i === showTrait ? 0 : -1; });
       traitEl.setAttribute('aria-labelledby', 'tab-' + showTrait);
       traitEl.innerHTML = '';
-      add(traitEl, [h('div', { class: 'row row--between' }, h('h2', { class: 'h3' }, 'How common each ' + (t.noun || t.name.toLowerCase()) + ' variant is'), legend(t)),
-        h('div', { html: traitChart(run, s, showTrait, false, sel) }),
-        stackBar(E.freqPct(H[sel], showTrait), t),
-        h('p', { class: 'small' }, 'Shaded bands are events. Click the chart to look at one ' + s.stepName.toLowerCase() + '.')]);
+      var AL = S.chartAlleles && !!H[sel].ac, an = allelesOf(s)[showTrait];
+      var aLabels = an.names.map(function (a) { return 'allele ' + a; });
+      var viewBtns = h('div', { class: 'seg', role: 'group', 'aria-label': 'Show' },
+        btn('Variants', function () { S.chartAlleles = false; save(); update(); }, 'btn--small', { 'aria-pressed': AL ? 'false' : 'true' }),
+        btn('Alleles', function () { S.chartAlleles = true; save(); update(); }, 'btn--small', { 'aria-pressed': AL ? 'true' : 'false' }));
+      add(traitEl, [h('div', { class: 'row row--between' }, h('h2', { class: 'h3' }, AL ? 'How common each ' + (t.noun || t.name.toLowerCase()) + ' allele is' : 'How common each ' + (t.noun || t.name.toLowerCase()) + ' variant is'), viewBtns),
+        legend(t, AL ? aLabels : null),
+        h('div', { html: traitChart(run, s, showTrait, false, sel, AL) }),
+        AL ? stackBar(E.alleleFreq(H[sel], showTrait), { variants: aLabels }) : stackBar(E.freqPct(H[sel], showTrait), t),
+        h('p', { class: 'small' }, AL ? 'Each ' + s.organism + ' carries two alleles. ' + inheritText(s, showTrait) : 'Shaded bands are events. Click the chart to look at one ' + s.stepName.toLowerCase() + '.')]);
       popEl.innerHTML = popChart(run, s, sel);
       // explorer
       renderExplorer(sel);
       // individuals
-      legendEl.innerHTML = ''; add(legendEl, legend(t));
-      var n = run.pop.length, cols = n > 200 ? 25 : n > 100 ? 20 : n > 48 ? 16 : 12, cell = 26, rows = Math.max(1, Math.ceil(n / cols)), svg = '';
-      var sorted = run.pop.slice().sort(function (a, b) { return a.g[showTrait] - b.g[showTrait] || a.id - b.id; });
-      sorted.forEach(function (ind, i) {
-        var cx = (i % cols) * cell + cell / 2, cy = Math.floor(i / cols) * cell + cell / 2, v = ind.g[showTrait];
-        if (ind.migrant && ind.age === 0 && ind.born === run.gen) svg += '<circle cx="' + cx + '" cy="' + cy + '" r="11" fill="none" stroke="var(--ink)" stroke-dasharray="3 2"/>';
-        else if (ind.age > 0) svg += '<circle cx="' + cx + '" cy="' + cy + '" r="11" fill="none" stroke="var(--ink-soft)" stroke-width="1.5"/>';
-        if (follow && ind.id === follow.id) svg += '<circle cx="' + cx + '" cy="' + cy + '" r="12.5" fill="none" stroke="var(--focus)" stroke-width="3"/>';
-        svg += shape(v, cx, cy, 6.5, 'c' + v);
-      });
-      var counts = last.counts[showTrait];
-      iconsEl.innerHTML = '<svg viewBox="0 0 ' + (cols * cell) + ' ' + (rows * cell) + '" role="img" aria-label="' + esc(n + ' individuals. ' + t.variants.map(function (vn, v) { return vn + ': ' + counts[v]; }).join(', ')) + '">' + svg + '</svg>';
+      drawPopulation(s, t, last);
       followEl.innerHTML = '';
       if (follow && follow.scId === s.id) {
         var still = run.pop.filter(function (i) { return i.id === follow.id; })[0];
-        var traitsTxt = s.traits.map(function (tt, ti) { return tt.name.toLowerCase() + ': ' + tt.variants[follow.g[ti]]; }).join(', ');
-        add(followEl, h('p', { class: 'callout', style: 'margin:.5rem 0 0' }, still
-          ? 'Following #' + follow.id + ' (blue ring), age ' + still.age + '. Its traits: ' + traitsTxt + '. ' + (run.gen > follow.since ? 'Same as when you started following it. Individuals don\'t change their traits.' : '')
-          : '#' + follow.id + ' is no longer alive. Its traits stayed the same its whole life: ' + traitsTxt + '.'));
+        var ans = allelesOf(s);
+        var rowsF = s.traits.map(function (tt, ti) {
+          var pair = follow.a && follow.a[ti];
+          return h('tr', null, h('th', { scope: 'row' }, tt.name),
+            h('td', null, h('span', { class: 'geno' }, pair ? E.genoText(tt, ans[ti], pair) : '?'), pair ? h('span', { class: 'small', style: 'display:block' }, zyg(pair)) : null),
+            h('td', null, tt.variants[follow.g[ti]]));
+        });
+        var family = follow.born > 0 && follow.mom ? 'Born in ' + genLabel(s, follow.born).toLowerCase() + ' to #' + follow.mom + ' and #' + follow.dad + '. It got one allele for each trait from each parent. ' : follow.born === 0 ? 'One of the founders. ' : '';
+        add(followEl, h('div', { class: 'callout', style: 'margin:.5rem 0 0' },
+          h('p', { style: 'margin-top:0' }, still
+            ? 'Following #' + follow.id + ' (blue ring), age ' + still.age + '. ' + family + (run.gen > follow.since ? 'Its genes and traits are the same as when you started following it. Individuals don\'t change.' : '')
+            : '#' + follow.id + ' is no longer alive. Its genes and traits stayed the same its whole life. ' + family),
+          h('div', { class: 'tablewrap' }, h('table', { class: 'small' }, h('caption', { class: 'sr-only' }, 'Genotype and phenotype of #' + follow.id),
+            h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Trait'), h('th', { scope: 'col' }, 'Genotype (alleles)'), h('th', { scope: 'col' }, 'Phenotype (variant)'))),
+            h('tbody', null, rowsF))),
+          still ? btn('Use #' + follow.id + ' in a Punnett square', function () {
+            S.punnett = { scId: s.id, ti: showTrait, p1: still.a[showTrait].slice(), p2: null, who: null }; go('notes');
+          }, 'btn--small') : null));
       }
       tableEl.innerHTML = ''; add(tableEl, dataTable(run, s, showTrait));
       // buttons
@@ -857,7 +1319,7 @@
   function gameSetup(s) {
     S.gameSetup = S.gameSetup || {};
     var st = S.gameSetup[s.id];
-    if (!st) { st = S.gameSetup[s.id] = { mix: {}, seed: newSeed() }; s.traits.forEach(function (t) { st.mix[t.id] = [1, 1, 1]; }); }
+    if (!st) { st = S.gameSetup[s.id] = { mix: {}, seed: newSeed() }; s.traits.forEach(function (t) { st.mix[t.id] = E.evenMix(t); }); }
     return st;
   }
   function viewGameStart() {
@@ -992,6 +1454,12 @@
       }
       add(main, box);
     });
+    var notes = S.notes || [];
+    add(main, h('section', { class: 'card', 'aria-labelledby': 'sec-fn' }, h('h2', { id: 'sec-fn' }, 'Field notes'),
+      notes.length ? [h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: R.notesOff !== true, onchange: function (e) { R.notesOff = !e.target.checked; save(); } }), 'Include my ' + notes.length + ' field note' + (notes.length === 1 ? '' : 's') + ' in the report'),
+        h('ul', null, notes.map(function (n) { return h('li', null, h('span', { class: 'small' }, n.where + ': '), n.text); }))]
+        : h('p', null, 'No field notes yet. Add them on the Field notes page.'),
+      h('div', { class: 'row' }, btn('Open field notes', function () { go('notes'); }, 'btn--small'))));
     add(main, h('div', { class: 'row controls' }, btn('Copy report', copyReport, 'btn--primary'), btn('Print / Save as PDF', printReport), btn('Back to the lab', function () { go(run && S.scId ? (run.over ? 'post' : 'sim') : 'home'); })));
   }
 
@@ -1045,7 +1513,7 @@
           para('Result: ' + sum.result); para('Founding mix: ' + sum.mix.join('; ')); para('Events: ' + sum.events); para('Migrants: ' + sum.actions);
           // compact data table: population and the most-changed trait
           var A = E.analyze(E.attach(r, s)), big = A.traitChanges.slice().sort(function (x, y) { return mx(y) - mx(x); })[0], t = s.traits[big.trait];
-          function mx(tc) { return Math.max.apply(null, [0, 1, 2].map(function (v) { return Math.abs(tc.end[v] - tc.start[v]); })); }
+          function mx(tc) { return Math.max.apply(null, tc.end.map(function (x, v) { return Math.abs(x - tc.start[v]); })); }
           var rows = r.history.map(function (hh) { return [genShort(s, hh.gen), hh.extinct ? 0 : hh.n].concat(E.freqPct(hh, big.trait).map(pct)); });
           var head = [s.stepName, 'Population'].concat(t.variants.map(function (v) { return v + ' ' + t.name.toLowerCase(); }));
           line(head.join(' | ')); rows.forEach(function (rw) { line(rw.join(' | ')); });
@@ -1065,6 +1533,12 @@
       }
       line('');
     });
+    var fn = R.notesOff ? [] : (S.notes || []);
+    if (fn.length) {
+      line('FIELD NOTES'); Hh.push('<h2>Field notes</h2><ul>');
+      fn.forEach(function (n) { line('- [' + n.where + '] ' + n.text); Hh.push('<li><em>' + esc(n.where) + ':</em> ' + esc(n.text).replace(/\n/g, '<br>') + '</li>'); });
+      Hh.push('</ul>'); line('');
+    }
     return { text: T.join('\n'), html: Hh.join('\n') };
   }
   function copyText(text, msg, html) {

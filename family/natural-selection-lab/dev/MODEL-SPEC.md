@@ -79,10 +79,12 @@ Practices: constructing explanations (CER), using mathematical and computational
    A poorly suited one usually dies, but not always.
 3. **Reproduction.** Survivors pair up at random. Each pair has babies. The scenario sets the average number,
    and some events and traits change it (for example, a drought means fewer or no babies).
-4. **Inheritance.** For **each trait**, a baby gets that trait's variant from **one parent or the other** (a coin flip per trait).
-   So a baby can get its fur from one parent and its body size from the other.
-5. **Mutation.** About 1 time in 100, a baby's variant for a trait shifts to a neighboring variant (thin ↔ medium ↔ thick),
-   in a random direction. This is the only way a variant that is missing from the population can reappear on its own.
+4. **Inheritance (revision 3: Mendelian genetics).** Every individual has **two alleles per trait**, its genotype.
+   A baby gets one allele from each parent, picked at random (law of segregation), separately for each trait (independent assortment).
+   The genotype decides the variant it shows, its phenotype, by the trait's inheritance pattern (see section 11).
+   Survival and effects work on phenotypes, as before. A recessive allele can hide in heterozygous carriers and reappear later.
+5. **Mutation.** About 1 time in 200 per allele (so about 1 in 100 per trait per baby), an allele changes to a neighboring
+   allele, in a random direction.
 6. **Aging.** Adults that have reached the species' lifespan in the model die after breeding.
    (Moths: 1 generation. Lemmings, kangaroo rats, voles: 2. Finches: 4.)
 7. **Crowding is checked at the start of each generation** (step 1), using the population size then, and it applies
@@ -580,3 +582,153 @@ so its score is clearly higher. Doing nothing usually fails in the main scenario
 
 **Questions for Mom about the game:** Is captive breeding framed well for LS4-5? Should the game be open from the start, or only after
 a student has finished one lab run? Are the habitat actions realistic enough?
+
+## 10. Make your own scenario (built, for review; revision 3)
+
+Students invent an organism and a habitat. The lab turns that into a scenario with the same shape and rules as the five built-in ones, so it plays in the lab (field biologist and control runs) and in Field Station. Code: `src/custom.js`. Designs live in sessionStorage with the rest of the student's work and are wiped by "Clear my work".
+
+**What the student chooses**
+
+- A name, plus an optional plural (up to 30 characters each).
+- **5 to 10 traits from the trait library** (58 traits in 8 groups). Each trait comes with fixed variants (3 to 5), a note, and built-in effects. Traits that do the same job can't be combined: one body size, one body color, one armor (shell or spines), one body covering (fur or feathers), one mouth (beak or jaws).
+- **How each trait is inherited**, from the patterns that fit it:
+  - **Dominant and recessive** (any trait): the student sets the dominance order with ↑/↓ buttons.
+  - **Incomplete dominance** (traits with 3 or 5 variants).
+  - **Codominance** (only traits built for it, where a middle variant means "both": roan coat, checkered scales, black-and-white tail tip, and dotted-and-banded markings, which work like ABO blood types).
+- A habitat: Desert, Tundra, Wetlands, Salt Marsh, Plains, Highlands, Forest, Rainforest or Tropical Basin.
+- The settings:
+
+  | Setting | Choices |
+  |---|---|
+  | Length | 12 / 20 / 30 generations |
+  | How often events happen | rare / normal / frequent (about 1 event per 8 / 5 / 3.5 generations) |
+  | How harsh events are | mild / moderate / severe (harshness −25 / −40 / −50) |
+
+**What the student does not choose:** which variants help. Every library trait carries its own rules: what helps or hurts it every day (by climate, dry or wet, ground color, open or dappled cover, crowding) and in each kind of event. The builder shows which of the student's traits each danger in the habitat tests (for example, "Flood: Foot webbing, Body size (5 sizes)"). It never says which variant does well.
+
+**The trait library** (variants listed least to most)
+
+| Group | Traits |
+|---|---|
+| Body | Body size (3 or 5 sizes), Fur thickness, Feather fluffiness, Fat reserves, Ear size, Tail length, Shell or armor, Neck length, Body shape |
+| Color and pattern | Coat color (3 or 5 shades), Wing color, Roan coat\*, Scale color\*, Spottiness, Stripes, Countershading |
+| Moving | Leg length, Hind leg length, Wing length, Swimming ability, Foot webbing, Climbing ability, Claw size, Foot grip, Stamina, Digging skill |
+| Senses | Hearing, Eyesight, Night vision, Sense of smell, Whisker length |
+| Eating | Beak depth, Jaw strength, Tongue length, Digestion of tough plants, Metabolism |
+| Survival skills | Water-saving kidneys, Salt tolerance, Heat tolerance, Disease resistance, Bad taste, Spines, Winter sleep, Boldness, Active time, Nest height |
+| Babies and timing | Litter size, Breeding season, Emergence time, Egg shell thickness |
+| Just for looks | Eye color, Glow spots, Crest, Markings\* (4, ABO-style), Tail tip\*, Ear tufts |
+
+\* can be codominant. Every trait from the five built-in scenarios is in the library. The full rules for each trait are in `src/custom.js`. A new event, **Disease outbreak**, was added to Wetlands, Plains, Forest, Rainforest and Tropical Basin.
+
+**How the scenario is built**
+
+- Base survival is 82 and brood size 3. Animals live 2 generations, with 40 founders and the same crowding thresholds as the other scenarios.
+- Events come from the habitat's list of 6–7 dangers. They are spread evenly through the run, and the order depends on the organism's name and habitat, so the same design always gets the same scenario. Timing within each window comes from the run's seed, as in the built-in scenarios.
+- Mild events last 1 generation with a 1-generation warning. Moderate and severe events last 2 generations with 2 generations' warning.
+- Field Station shop: one "prepare for this danger" habitat action (3 points, 4 generations, +15) for each event type in the scenario (up to 4), plus "Plant more food plants".
+
+**Balance** (`node dev/custom-balance.cjs`, 300 random student designs per setting, random traits and random inheritance choices)
+
+| Lab run | mild | moderate | severe |
+|---|---|---|---|
+| Random founding choices | 71% | 39% | 28% |
+| Even founding mix | 85% | 50% | 31% |
+| Even mix, acts on warnings | 83% | 57% | 38% |
+
+In 88% of event generations that touch one of the student's traits, the trait chart shows a clear survival gap (25+ points).
+
+Field Station (`node dev/game-balance.cjs 360 custom`, the example design in all 9 habitats):
+
+| Game habit | mild | moderate | severe |
+|---|---|---|---|
+| Does nothing | 100% | 61% | 17% |
+| Reads warnings, protects variation | 100% | 99% | 90% |
+
+**Questions for Mom**
+
+1. Mild is very forgiving: in the game, populations survive even if the student does nothing. Is that fine as a "first try" setting?
+2. Is the trait library right for 8th grade? Anything to add or cut?
+3. Should students see the effects table for their own scenario before running it, or keep it hidden until the end like the others?
+4. Custom scenarios can't be sent by a teacher link (`?s=`) because they live only in the student's tab. Is that OK?
+
+## 11. Genetics: genotypes and phenotypes (revision 4)
+
+Every individual carries two alleles per trait. Its **genotype** (the pair) decides its **phenotype** (the variant it shows). Effects, survival and the effects table all use phenotypes, exactly as before. Genetics only changes how variants are passed on.
+
+**Standards check.** NGSS MS-LS3-2's clarification statement names "models such as Punnett squares, diagrams, and simulations." The Massachusetts version puts Punnett squares and alleles in **8.MS-LS3-4(MA)**, whose state assessment boundary says: "State assessment will limit inheritance patterns to dominant-recessive alleles only." Neither NGSS nor the MA framework prescribes allele symbols. So the lab uses the most common middle-school notation:
+
+- **Dominant/recessive:** a capital and a small letter (C, c). A middle allele in a three-allele dominance order gets a small superscript (cˢ).
+- **Blending and codominance:** a capital letter from each variant's name, like RR / RW / WW for red and white flowers. If the names start with the same letter, numbers are used instead (F¹ / F²).
+
+Since MCAS tests dominant-recessive only, incomplete dominance and codominance here go beyond what is tested, but they match real biology.
+
+**Inheritance follows real biology.** If a trait is a real single-gene trait, it uses its real pattern and says so. If many genes control it in real animals, the lab says that and models it as one gene whose alleles blend (incomplete dominance).
+
+| Built-in trait | Pattern | Why |
+|---|---|---|
+| Peppered moth wing color | dark > speckled > pale | Real: carbonaria > insularia > typica |
+| Desert fur shade | dark > tan > sandy | Real rock pocket mice: dark (MC1R) is dominant |
+| Tundra coat shade | dark > medium > pale | In many mammals, darker MC1R fur is dominant |
+| Salt marsh fur shade | brown > dark > light | Agouti (brown) is dominant over solid dark; pale colors are recessive |
+| All other built-in traits (22) | Many genes, blending | Size, beak depth, fur thickness, hearing and the rest are polygenic |
+
+In the trait library, the single-gene traits are:
+
+- **Coat color:** dark is dominant (MC1R).
+- **Wing color:** the peppered moth pattern.
+- **Roan coat:** codominant (cattle, horses).
+- **Scale color:** codominant (Erminette chickens).
+- **Crest:** incomplete dominance (chickens).
+- **Eye color:** the classic simple model, brown > green > blue, with a note that real eye color involves several genes.
+
+Markings (ABO-style), Tail tip and Glow spots are labeled as made up. The other 49 traits are many-gene traits and blend. Students can still change the pattern in the builder; the real-life choice is marked "real life".
+
+**Patterns**
+
+| Pattern | Alleles | Example |
+|---|---|---|
+| Dominant and recessive | one per variant, in a dominance order | Wing color: CC, Cc, Ccˢ dark; cˢcˢ, cˢc speckled; cc pale |
+| Incomplete dominance / many genes | 2 (3 variants) or 3 (5 variants, additive) | Beak depth: SS shallow, SD medium, DD deep |
+| Codominance | 2 (3 variants) or 3 (4 variants, like ABO) | Scale color: WW white, WB checkered, BB black. Markings: D and B codominant, p recessive |
+
+**Founding and migrants:** students choose phenotypes. Each founder or migrant gets a random genotype that shows that variant, so founders with a dominant variant may be carriers.
+
+**What students see**
+
+- The intro for every scenario has a "How the traits are inherited" section with the pattern in words, the real biology, and every genotype for every variant (homozygous or heterozygous). The trait table has an Inheritance column.
+- On the simulation screen, any animal in "See every …" can be clicked to show its genotype and phenotype for every trait, and its parents' numbers. A "Use #… in a Punnett square" button opens Field Notes with that animal as a parent.
+- The trait chart has a **Variants / Alleles** switch.
+
+## 12. Field Notes tab (revision 4)
+
+A "Field notes" button in the top bar opens a page that works with whatever population is on screen (lab or game) and doesn't change it.
+
+- **Genotypes in your population now:** for each trait, the allele frequencies, a count of each genotype, and, for dominant/recessive traits, how many animals that show a dominant variant carry the hidden recessive allele.
+- **Punnett square:** pick a trait and two parent genotypes, or "Pick two parents from my population". It shows the 2×2 square (genotype and variant in each box) and the expected babies (for example "2 in 4 (50%) dark: Cc ×2"), with a reminder that these are chances.
+- **My notes:** students write notes. Each note is stamped with the scenario, run type and generation. Notes can be deleted or copied all at once. They live in sessionStorage with the rest of the student's work, "Clear my work" removes them, and the page reminds students not to write names.
+
+**Decided with Mom**
+
+5. **Simplified traits** (Settings menu, and a teacher-link option `&simple=1` that turns it on for the class and can't be turned off by students). When on, every trait uses dominant and recessive alleles, which matches the MCAS boundary. Traits that blend or are codominant in real life get a dominance order (last variant listed is dominant) and a sentence saying this is a simplification; many-gene traits say "one gene with dominant and recessive alleles". In "Make your own scenario" only dominant and recessive is offered. **The setting is locked while any population is running** (lab or game). After a run ends it can be changed; the finished population on screen closes, and runs saved to the report stay.
+6. **Field notes go into the lab report**, as a "Field notes" section at the end, with an "Include my field notes" checkbox (on by default). Copy and print both include them.
+
+## 13. Drawings of the animals (revision 5)
+
+The five built-in organisms are drawn from their traits (inline SVG in `dev/src/art.js`, about 15 KB). "See your …" on the simulation screen is open by default and has three views:
+
+- **Animals** (default): a grid of drawings on neutral tiles, sorted by the trait picked above, with a small variant symbol in the corner so the chart colors still match.
+- **In the habitat:** the animals scattered on a background that changes with the current conditions (lichen bark or soot-blackened bark; snow, bare ground after an early melt, or an ice crust; sand or burned scrub; marsh grass, storm surge or snow; the island in normal, drought or El Niño years). No symbols here, so camouflage shows the way a predator would see it. Fewer animals are drawn bigger.
+- **Symbols:** the original shapes.
+
+What each drawing shows:
+
+| Organism | Drawn from |
+|---|---|
+| Finch | body size, beak depth, wing length, leg length, tail length |
+| Peppered moth | wing color (pale, speckled, dark), wing length, body size |
+| Brown lemming | coat shade, fur thickness (fluffy outline), fat (rounder body), claw size, body size |
+| Kangaroo rat | fur shade, hearing chambers (bigger head), hind leg length (foot length), body size |
+| Meadow vole | fur shade, body size |
+
+Traits that can't be seen (emergence time, hearing, litter size, kidneys, swimming, climbing, salt tolerance) are named under the drawings and stay in the click-an-animal genotype card. **Student-made scenarios (revision 6).** "Make your own scenario" asks for a body type: mammal, bird, insect, reptile or fish (designs saved before this default to mammal; the example is a reptile). The builder shows three sample animals: first, middle and last variants of every trait. About 35 library traits change the drawing: size, fur and feather fluff, fat and body shape, tail, shell, spines, neck, legs and hind legs, wings, webbing, claws, ears (antennae on insects), whiskers, beak or jaws, tongue, eyes and night vision (eye size), every color trait (roan and speckled show as flecks, checkered as black-and-white dots), spots, stripes, belly, eye color, glow spots, crest, markings, tail tip and ear tufts. Some don't apply to a body type (no legs on fish, no ears on birds); those join the invisible traits listed under the drawings. Each of the nine habitats has its own scene, changed by snow, fire, drought, thaw and floods, tides or storms. Fish are shown underwater.
