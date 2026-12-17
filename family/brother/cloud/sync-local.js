@@ -82,3 +82,87 @@ export async function startLocalSync({ app, keys, timeoutMs = 3000 }) {
 
   return result;
 }
+
+// ---------------------------------------------------------------------------
+// For apps whose keys change as he uses them (The Table: one key per
+// character, save and so on). Every localStorage key that starts with `prefix`
+// is kept as its own Firestore document, users/{uid}/{app}/{key}, holding
+// { key, value, savedAt } or, once removed, { key, deleted: true, savedAt }.
+// Keys starting with any of `exclude` (after the prefix) stay on this device.
+// On start, whichever side changed a key last wins; after that, changes are
+// pushed a moment after they happen (queued while offline).
+const STAMPS = (app) => 'family:brother:sync:' + app + ':stamps';
+const MAX_VALUE = 900000; // Firestore allows about 1 MB per document.
+
+/**
+ * @param {{app: string, prefix: string, exclude?: string[], timeoutMs?: number}} opts
+ * @returns {Promise<'off'|'signed-out'|'synced'|'timeout'|'error'>}
+ */
+export async function startPrefixSync({ app, prefix, exclude = [], timeoutMs = 4000 }) {
+  if (!cloud.configured) return 'off';
+  const user = await withTimeout(cloud.whenReady(), timeoutMs);
+  if (!user || user === 'timeout') return user === 'timeout' ? 'timeout' : 'signed-out';
+
+  const ours = (k) => typeof k === 'string' && k.startsWith(prefix) && !exclude.some((x) => k.startsWith(prefix + x));
+  const readStamps = () => { try { return JSON.parse(localStorage.getItem(STAMPS(app))) || {}; } catch (e) { return {}; } };
+  const writeStamps = (s) => realSet.call(localStorage, STAMPS(app), JSON.stringify(s));
+  const docFor = (k) => cloud.appDoc(app, encodeURIComponent(k.slice(prefix.length)).replace(/\./g, '%2E'));
+  const report = (e) => console.warn('Online save failed:', e);
+  const upload = (k, stamp) => {
+    const value = localStorage.getItem(k);
+    if (value === null) return cloud.setDoc(docFor(k), { key: k, deleted: true, savedAt: stamp }).catch(report);
+    if (value.length > MAX_VALUE) { console.warn('Too big to save online, kept on this device:', k); return Promise.resolve(); }
+    return cloud.setDoc(docFor(k), { key: k, value, savedAt: stamp }).catch(report);
+  };
+
+  let result = 'synced';
+  try {
+    const snap = await withTimeout(cloud.getDocs(cloud.appCollection(app)), timeoutMs);
+    if (snap === 'timeout') result = 'timeout';
+    else {
+      const stamps = readStamps();
+      const remote = new Map();
+      snap.docs.forEach((d) => { const v = d.data(); if (ours(v.key)) remote.set(v.key, v); });
+      // Newer online: bring it here.
+      remote.forEach((v, k) => {
+        if ((stamps[k] || 0) >= v.savedAt) return;
+        if (v.deleted) realRemove.call(localStorage, k); else realSet.call(localStorage, k, v.value);
+        stamps[k] = v.savedAt;
+      });
+      // Newer here (or never uploaded): send it up.
+      const localKeys = [];
+      for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (ours(k)) localKeys.push(k); }
+      const now = Date.now();
+      localKeys.forEach((k) => {
+        const r = remote.get(k);
+        if (!r || (stamps[k] || 0) > r.savedAt || (!stamps[k] && r.deleted)) { stamps[k] = stamps[k] || now; upload(k, stamps[k]); }
+      });
+      writeStamps(stamps);
+    }
+  } catch (e) {
+    console.warn('Could not reach online saving; using this device’s copy.', e);
+    result = 'error';
+  }
+
+  // Push each changed key shortly after it changes.
+  const pending = new Set();
+  let timer = null;
+  const flush = () => {
+    clearTimeout(timer); timer = null;
+    if (!cloud.currentUser()) return;
+    const stamps = readStamps();
+    pending.forEach((k) => upload(k, stamps[k] || Date.now()));
+    pending.clear();
+  };
+  const touched = (k) => {
+    if (!ours(k)) return;
+    const stamps = readStamps(); stamps[k] = Date.now(); writeStamps(stamps);
+    pending.add(k); clearTimeout(timer); timer = setTimeout(flush, 1500);
+  };
+  const prevSet = Storage.prototype.setItem, prevRemove = Storage.prototype.removeItem;
+  Storage.prototype.setItem = function (k, v) { prevSet.call(this, k, v); if (this === localStorage) touched(String(k)); };
+  Storage.prototype.removeItem = function (k) { prevRemove.call(this, k); if (this === localStorage) touched(String(k)); };
+  addEventListener('pagehide', () => { if (pending.size) flush(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && pending.size) flush(); });
+  return result;
+}
