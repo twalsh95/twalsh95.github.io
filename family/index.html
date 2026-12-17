@@ -77,7 +77,8 @@
         ];
         if (live) {
           kids.push(el('span', { className: 'hub-card__go', text: 'Open →', attrs: { 'aria-hidden': 'true' } }));
-          return el('a', { className: 'hub-card', href: encodeURIComponent(app.slug) + '/' }, kids);
+          // optional "hash": tells the app it was opened from here (this page sends no referrer)
+          return el('a', { className: 'hub-card', href: encodeURIComponent(app.slug) + '/' + (app.hash ? '#' + encodeURIComponent(app.hash) : '') }, kids);
         }
         kids.push(el('span', { className: 'fam-badge', text: 'Coming soon' }));
         return el('div', { className: 'hub-card hub-card--soon', attrs: { 'aria-disabled': 'true' } }, kids);
