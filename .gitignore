@@ -1,0 +1,4 @@
+# Plaintext source for encrypted packs. Never commit.
+/private/
+# Local tooling
+/.claude/

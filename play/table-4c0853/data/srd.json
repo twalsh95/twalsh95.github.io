@@ -1,0 +1,294 @@
+{
+  "about": "Rules data based on the System Reference Document 5.2 (CC BY 4.0), summarized in our own words. Entries marked homebrew:true are original content, not SRD.",
+  "abilities": ["str", "dex", "con", "int", "wis", "cha"],
+  "abilityNames": { "str": "Strength", "dex": "Dexterity", "con": "Constitution", "int": "Intelligence", "wis": "Wisdom", "cha": "Charisma" },
+  "skills": {
+    "acrobatics": "dex", "animalHandling": "wis", "arcana": "int", "athletics": "str", "deception": "cha", "history": "int",
+    "insight": "wis", "intimidation": "cha", "investigation": "int", "medicine": "wis", "nature": "int", "perception": "wis",
+    "performance": "cha", "persuasion": "cha", "religion": "int", "sleightOfHand": "dex", "stealth": "dex", "survival": "wis"
+  },
+  "skillNames": {
+    "acrobatics": "Acrobatics", "animalHandling": "Animal Handling", "arcana": "Arcana", "athletics": "Athletics", "deception": "Deception",
+    "history": "History", "insight": "Insight", "intimidation": "Intimidation", "investigation": "Investigation", "medicine": "Medicine",
+    "nature": "Nature", "perception": "Perception", "performance": "Performance", "persuasion": "Persuasion", "religion": "Religion",
+    "sleightOfHand": "Sleight of Hand", "stealth": "Stealth", "survival": "Survival"
+  },
+  "proficiencyByLevel": [0, 2, 2, 2, 2, 3],
+  "standardArray": [15, 14, 13, 12, 10, 8],
+  "fullCasterSlots": [[], [2], [3], [4, 2], [4, 3], [4, 3, 2]],
+  "classes": {
+    "fighter": {
+      "name": "Fighter", "hitDie": 10, "primary": ["str", "con", "dex", "wis", "cha", "int"], "saves": ["str", "con"],
+      "armor": ["light", "medium", "heavy", "shield"], "weapons": ["simple", "martial"],
+      "skillChoices": { "n": 2, "from": ["acrobatics", "animalHandling", "athletics", "history", "insight", "intimidation", "perception", "persuasion", "survival"] },
+      "role": "front",
+      "features": [
+        { "id": "fightingStyle", "level": 1, "name": "Fighting Style", "desc": "You gain a fighting style feat of your choice." },
+        { "id": "secondWind", "level": 1, "name": "Second Wind", "desc": "Bonus action: regain 1d10 + your fighter level HP. Two uses (three from level 4); you regain one use on a short rest and all on a long rest.", "resource": { "id": "secondWind", "max": [0, 2, 2, 2, 3, 3], "recharge": "short1" } },
+        { "id": "weaponMastery", "level": 1, "name": "Weapon Mastery", "desc": "You can use the special mastery property of a few weapons you know well." },
+        { "id": "actionSurge", "level": 2, "name": "Action Surge", "desc": "Once per short rest, take one extra action on your turn.", "resource": { "id": "actionSurge", "max": [0, 0, 1, 1, 1, 1], "recharge": "short" } },
+        { "id": "tacticalMind", "level": 2, "name": "Tactical Mind", "desc": "When you fail an ability check, you can spend a Second Wind use to add 1d10 to it instead of healing. If it still fails, the use isn't spent." },
+        { "id": "asi", "level": 4, "name": "Ability Score Improvement", "desc": "Raise ability scores or take a feat." },
+        { "id": "extraAttack", "level": 5, "name": "Extra Attack", "desc": "You attack twice when you take the Attack action." },
+        { "id": "tacticalShift", "level": 5, "name": "Tactical Shift", "desc": "When you use Second Wind you can move up to half your speed without provoking opportunity attacks." }
+      ],
+      "subclasses": {
+        "champion": { "name": "Champion", "level": 3, "features": [
+          { "id": "improvedCritical", "level": 3, "name": "Improved Critical", "desc": "Your weapon attacks score a critical hit on a roll of 19 or 20.", "critRange": 19 },
+          { "id": "remarkableAthlete", "level": 3, "name": "Remarkable Athlete", "desc": "You have advantage on initiative and on Athletics checks." }
+        ] },
+        "fieldCaptain": { "name": "Field Captain", "homebrew": true, "level": 3, "features": [
+          { "id": "gambits", "level": 3, "homebrew": true, "name": "Battlefield Gambits", "desc": "You keep four gambit dice (d8s) that come back on a short rest. When you hit, spend one to add it to damage and either knock the target back 10 feet, steady an ally (they gain temporary HP equal to the die), or set up an opening (the next ally attack against that target has advantage).", "resource": { "id": "gambitDice", "max": [0, 0, 0, 4, 4, 4], "recharge": "short" } },
+          { "id": "readTheField", "level": 3, "homebrew": true, "name": "Read the Field", "desc": "After a minute watching a group, you learn which of them is in charge and which is the weakest fighter." }
+        ] }
+      }
+    },
+    "rogue": {
+      "name": "Rogue", "hitDie": 8, "primary": ["dex", "con", "wis", "int", "cha", "str"], "saves": ["dex", "int"],
+      "armor": ["light"], "weapons": ["simple", "finesseMartial"], "tools": ["thievesTools"],
+      "skillChoices": { "n": 4, "from": ["acrobatics", "athletics", "deception", "insight", "intimidation", "investigation", "perception", "persuasion", "sleightOfHand", "stealth"] },
+      "role": "striker",
+      "features": [
+        { "id": "expertise", "level": 1, "name": "Expertise", "desc": "Double your proficiency bonus for two of your skills.", "expertise": 2 },
+        { "id": "sneakAttack", "level": 1, "name": "Sneak Attack", "desc": "Once per turn, deal extra damage (1d6, rising to 3d6 by level 5) when you hit with a finesse or ranged weapon and have advantage, or an ally is next to the target.", "dice": [0, 1, 1, 2, 2, 3] },
+        { "id": "thievesCant", "level": 1, "name": "Thieves' Cant", "desc": "You know the secret slang and signs of rogues." },
+        { "id": "cunningAction", "level": 2, "name": "Cunning Action", "desc": "Dash, Disengage, or Hide as a bonus action." },
+        { "id": "steadyAim", "level": 3, "name": "Steady Aim", "desc": "If you haven't moved this turn, a bonus action gives you advantage on your next attack (your speed becomes 0)." },
+        { "id": "asi", "level": 4, "name": "Ability Score Improvement", "desc": "Raise ability scores or take a feat." },
+        { "id": "cunningStrike", "level": 5, "name": "Cunning Strike", "desc": "Trade Sneak Attack dice for effects like knocking a foe prone or slipping away." },
+        { "id": "uncannyDodge", "level": 5, "name": "Uncanny Dodge", "desc": "Reaction: halve the damage of an attack that hits you." }
+      ],
+      "subclasses": {
+        "thief": { "name": "Thief", "level": 3, "features": [
+          { "id": "fastHands", "level": 3, "name": "Fast Hands", "desc": "Your bonus action can be Sleight of Hand, using thieves' tools, or using an object." },
+          { "id": "secondStoryWork", "level": 3, "name": "Second-Story Work", "desc": "You climb at full speed and jump farther." }
+        ] }
+      }
+    },
+    "wizard": {
+      "name": "Wizard", "hitDie": 6, "primary": ["int", "dex", "con", "wis", "cha", "str"], "saves": ["int", "wis"],
+      "armor": [], "weapons": ["simple"], "caster": { "ability": "int", "cantrips": [0, 3, 3, 3, 4, 4], "prepared": [0, 4, 5, 6, 7, 9] },
+      "skillChoices": { "n": 2, "from": ["arcana", "history", "insight", "investigation", "medicine", "nature", "religion"] },
+      "role": "controller",
+      "features": [
+        { "id": "spellcasting", "level": 1, "name": "Spellcasting", "desc": "You cast wizard spells using Intelligence." },
+        { "id": "ritualAdept", "level": 1, "name": "Ritual Adept", "desc": "You can cast ritual spells from your spellbook without preparing them." },
+        { "id": "arcaneRecovery", "level": 1, "name": "Arcane Recovery", "desc": "Once a day on a short rest, recover spell slots worth up to half your wizard level (rounded up).", "resource": { "id": "arcaneRecovery", "max": [0, 1, 1, 1, 1, 1], "recharge": "long" } },
+        { "id": "scholar", "level": 2, "name": "Scholar", "desc": "Gain expertise in one of Arcana, History, Investigation, Medicine, Nature, or Religion.", "expertise": 1 },
+        { "id": "asi", "level": 4, "name": "Ability Score Improvement", "desc": "Raise ability scores or take a feat." },
+        { "id": "memorizeSpell", "level": 5, "name": "Memorize Spell", "desc": "On a short rest, swap one prepared spell." }
+      ],
+      "subclasses": {
+        "evoker": { "name": "Evoker", "level": 3, "features": [
+          { "id": "evocationSavant", "level": 3, "name": "Evocation Savant", "desc": "Add two evocation spells to your spellbook for free." },
+          { "id": "potentCantrip", "level": 3, "name": "Potent Cantrip", "desc": "When a creature avoids your damaging cantrip, it still takes half damage." }
+        ] },
+        "wardweaver": { "name": "Wardweaver", "homebrew": true, "level": 3, "features": [
+          { "id": "lattice", "level": 3, "homebrew": true, "name": "Glimmering Lattice", "desc": "After a long rest you weave a lattice of light around yourself that soaks damage: it holds twice your wizard level plus your Intelligence modifier in points. Casting a protective spell recharges it by twice the spell's level.", "resource": { "id": "lattice", "maxFormula": "2*level+int", "recharge": "long" } },
+          { "id": "sharedLattice", "level": 3, "homebrew": true, "name": "Shared Lattice", "desc": "When an ally you can see within 30 feet is hit, you can use your reaction to let your lattice soak the damage instead." }
+        ] }
+      }
+    },
+    "cleric": {
+      "name": "Cleric", "hitDie": 8, "primary": ["wis", "con", "str", "dex", "cha", "int"], "saves": ["wis", "cha"],
+      "armor": ["light", "medium", "shield"], "weapons": ["simple"], "caster": { "ability": "wis", "cantrips": [0, 3, 3, 3, 4, 4], "prepared": [0, 4, 5, 6, 7, 9] },
+      "skillChoices": { "n": 2, "from": ["history", "insight", "medicine", "persuasion", "religion"] },
+      "role": "healer",
+      "features": [
+        { "id": "spellcasting", "level": 1, "name": "Spellcasting", "desc": "You cast cleric spells using Wisdom." },
+        { "id": "divineOrder", "level": 1, "name": "Divine Order: Protector", "desc": "You are trained with heavy armor and martial weapons.", "grantsArmor": ["heavy"], "grantsWeapons": ["martial"] },
+        { "id": "channelDivinity", "level": 2, "name": "Channel Divinity", "desc": "Two uses (you regain one on a short rest). Divine Spark: heal or harm a creature within 30 feet for 1d8 + your Wisdom modifier. Turn Undead: undead nearby flee.", "resource": { "id": "channelDivinity", "max": [0, 0, 2, 2, 2, 2], "recharge": "short1" } },
+        { "id": "asi", "level": 4, "name": "Ability Score Improvement", "desc": "Raise ability scores or take a feat." },
+        { "id": "searUndead", "level": 5, "name": "Sear Undead", "desc": "Turn Undead also burns the undead it affects." }
+      ],
+      "subclasses": {
+        "life": { "name": "Life Domain", "level": 3, "domainSpells": ["aid", "bless", "cureWounds", "lesserRestoration"], "features": [
+          { "id": "discipleOfLife", "level": 3, "name": "Disciple of Life", "desc": "Your healing spells restore extra HP equal to 2 + the spell's level." },
+          { "id": "preserveLife", "level": 3, "name": "Preserve Life", "desc": "Channel Divinity: restore HP equal to five times your cleric level, split among creatures near you (no one above half their max)." }
+        ] }
+      }
+    },
+    "bard": {
+      "name": "Bard", "hitDie": 8, "primary": ["cha", "dex", "con", "wis", "int", "str"], "saves": ["dex", "cha"],
+      "armor": ["light"], "weapons": ["simple"], "tools": ["instrument"], "caster": { "ability": "cha", "cantrips": [0, 2, 2, 2, 3, 3], "prepared": [0, 4, 5, 6, 7, 9] },
+      "skillChoices": { "n": 3, "from": ["acrobatics", "animalHandling", "arcana", "athletics", "deception", "history", "insight", "intimidation", "investigation", "medicine", "nature", "perception", "performance", "persuasion", "religion", "sleightOfHand", "stealth", "survival"] },
+      "role": "support",
+      "features": [
+        { "id": "bardicInspiration", "level": 1, "name": "Bardic Inspiration", "desc": "Bonus action: give an ally a die (d6, d8 at level 5) they can add to a failed d20 roll. Uses equal your Charisma modifier; regain them on a long rest (short rest from level 5).", "resource": { "id": "bardicInspiration", "maxFormula": "max(1,cha)", "recharge": "long", "rechargeAt5": "short" } },
+        { "id": "spellcasting", "level": 1, "name": "Spellcasting", "desc": "You cast bard spells using Charisma." },
+        { "id": "expertise", "level": 2, "name": "Expertise", "desc": "Double your proficiency bonus for two skills.", "expertise": 2 },
+        { "id": "jackOfAllTrades", "level": 2, "name": "Jack of All Trades", "desc": "Add half your proficiency bonus to any ability check that doesn't already use it." },
+        { "id": "asi", "level": 4, "name": "Ability Score Improvement", "desc": "Raise ability scores or take a feat." },
+        { "id": "fontOfInspiration", "level": 5, "name": "Font of Inspiration", "desc": "You regain Bardic Inspiration on a short rest too." }
+      ],
+      "subclasses": {
+        "lore": { "name": "College of Lore", "level": 3, "bonusSkills": 3, "features": [
+          { "id": "bonusProficiencies", "level": 3, "name": "Bonus Proficiencies", "desc": "You gain three more skill proficiencies." },
+          { "id": "cuttingWords", "level": 3, "name": "Cutting Words", "desc": "Reaction: spend a Bardic Inspiration die to subtract it from an enemy's attack, check, or damage roll." }
+        ] }
+      }
+    }
+  },
+  "species": {
+    "human": { "name": "Human", "speed": 30, "size": "M", "traits": [
+      { "id": "resourceful", "name": "Resourceful", "desc": "You gain Heroic Inspiration after every long rest (reroll any one die).", "resource": { "id": "heroicInspiration", "max": 1, "recharge": "long" } },
+      { "id": "skillful", "name": "Skillful", "desc": "You gain one extra skill proficiency.", "extraSkill": 1 },
+      { "id": "versatile", "name": "Versatile", "desc": "You gain an extra origin feat." } ] },
+    "dwarf": { "name": "Dwarf", "speed": 30, "size": "M", "darkvision": 120, "traits": [
+      { "id": "dwarvenResilience", "name": "Dwarven Resilience", "desc": "Resistance to poison damage; advantage on saves against being poisoned." },
+      { "id": "dwarvenToughness", "name": "Dwarven Toughness", "desc": "+1 maximum HP per level.", "hpPerLevel": 1 },
+      { "id": "stonecunning", "name": "Stonecunning", "desc": "You can sense tremors and hidden passages in stone for a short time." } ] },
+    "elf": { "name": "Elf", "speed": 30, "size": "M", "darkvision": 60, "traits": [
+      { "id": "feyAncestry", "name": "Fey Ancestry", "desc": "Advantage on saves against being charmed." },
+      { "id": "keenSenses", "name": "Keen Senses", "desc": "Proficiency in Perception.", "grantsSkill": "perception" },
+      { "id": "trance", "name": "Trance", "desc": "You finish a long rest in 4 hours of meditation." } ] },
+    "gnome": { "name": "Gnome", "speed": 30, "size": "S", "darkvision": 60, "traits": [
+      { "id": "gnomishCunning", "name": "Gnomish Cunning", "desc": "Advantage on Intelligence, Wisdom, and Charisma saves." },
+      { "id": "rockGnome", "name": "Tinker's Lineage", "desc": "You know Mending and Prestidigitation and can build tiny clockwork toys." } ] },
+    "goliath": { "name": "Goliath", "speed": 35, "size": "M", "traits": [
+      { "id": "stonesEndurance", "name": "Giant Ancestry: Stone's Endurance", "desc": "Reaction: reduce damage you take by 1d12 + your Constitution modifier. Uses equal your proficiency bonus per long rest.", "resource": { "id": "stonesEndurance", "maxFormula": "pb", "recharge": "long" } },
+      { "id": "powerfulBuild", "name": "Powerful Build", "desc": "You count as one size larger for carrying, and have advantage on checks to end being grappled." } ] },
+    "halfling": { "name": "Halfling", "speed": 30, "size": "S", "traits": [
+      { "id": "brave", "name": "Brave", "desc": "Advantage on saves against being frightened." },
+      { "id": "nimbleness", "name": "Halfling Nimbleness", "desc": "You can move through the space of larger creatures." },
+      { "id": "luck", "name": "Luck", "desc": "When you roll a 1 on a d20 test, reroll it and use the new roll.", "rerollOnes": true },
+      { "id": "naturallyStealthy", "name": "Naturally Stealthy", "desc": "You can hide behind creatures larger than you." } ] },
+    "dragonborn": { "name": "Dragonborn", "speed": 30, "size": "M", "darkvision": 60, "traits": [
+      { "id": "breathWeapon", "name": "Breath Weapon", "desc": "In place of an attack, exhale a 15-foot cone. Dexterity save; 1d10 damage (2d10 at level 5), half on a success. Uses equal your proficiency bonus per long rest.", "resource": { "id": "breathWeapon", "maxFormula": "pb", "recharge": "long" } },
+      { "id": "draconicResistance", "name": "Damage Resistance", "desc": "Resistance to your ancestry's damage type." } ] },
+    "orc": { "name": "Orc", "speed": 30, "size": "M", "darkvision": 120, "traits": [
+      { "id": "adrenalineRush", "name": "Adrenaline Rush", "desc": "Bonus action Dash, gaining temporary HP equal to your proficiency bonus. Uses equal your proficiency bonus per short rest.", "resource": { "id": "adrenalineRush", "maxFormula": "pb", "recharge": "short" } },
+      { "id": "relentlessEndurance", "name": "Relentless Endurance", "desc": "Once per long rest, when you would drop to 0 HP, drop to 1 instead.", "resource": { "id": "relentless", "max": 1, "recharge": "long" } } ] },
+    "tiefling": { "name": "Tiefling", "speed": 30, "size": "M", "darkvision": 60, "traits": [
+      { "id": "infernalLegacy", "name": "Fiendish Legacy (Infernal)", "desc": "Resistance to fire damage. You know Fire Bolt; at level 3, Hellish Rebuke once per long rest.", "grantsCantrip": "fireBolt", "resist": ["fire"] },
+      { "id": "otherworldlyPresence", "name": "Otherworldly Presence", "desc": "You know Thaumaturgy." } ] }
+  },
+  "backgrounds": {
+    "acolyte": { "name": "Acolyte", "abilities": ["int", "wis", "cha"], "skills": ["insight", "religion"], "feat": "magicInitiate" },
+    "criminal": { "name": "Criminal", "abilities": ["dex", "con", "int"], "skills": ["sleightOfHand", "stealth"], "feat": "alert", "tools": ["thievesTools"] },
+    "sage": { "name": "Sage", "abilities": ["con", "int", "wis"], "skills": ["arcana", "history"], "feat": "magicInitiate" },
+    "soldier": { "name": "Soldier", "abilities": ["str", "dex", "con"], "skills": ["athletics", "intimidation"], "feat": "savageAttacker" },
+    "wanderingPlayer": { "name": "Wandering Player", "homebrew": true, "abilities": ["dex", "wis", "cha"], "skills": ["acrobatics", "performance"], "feat": "skilled" }
+  },
+  "feats": {
+    "alert": { "name": "Alert", "desc": "Add your proficiency bonus to initiative." },
+    "magicInitiate": { "name": "Magic Initiate", "desc": "Learn two cantrips and one 1st-level spell from a class list." },
+    "savageAttacker": { "name": "Savage Attacker", "desc": "Once per turn, roll weapon damage twice and use either roll." },
+    "skilled": { "name": "Skilled", "desc": "Gain three skill proficiencies." },
+    "defense": { "name": "Defense (fighting style)", "desc": "+1 AC while wearing armor.", "acBonus": 1 },
+    "archery": { "name": "Archery (fighting style)", "desc": "+2 to ranged weapon attack rolls." },
+    "greatWeaponFighting": { "name": "Great Weapon Fighting (fighting style)", "desc": "Treat 1s and 2s on two-handed weapon damage dice as 3s." },
+    "twoWeaponFighting": { "name": "Two-Weapon Fighting (fighting style)", "desc": "Add your ability modifier to the damage of your off-hand attack." },
+    "abilityScoreImprovement": { "name": "Ability Score Improvement", "desc": "+2 to one ability or +1 to two." },
+    "fortunesFavor": { "name": "Fortune's Favor", "homebrew": true, "desc": "You carry a little extra luck: luck points equal to your proficiency bonus, regained on a long rest. Spend one to roll an extra d20 and take the better.", "resource": { "id": "luck", "maxFormula": "pb", "recharge": "long" } },
+    "impostor": { "homebrew": true, "name": "Borrowed Face", "desc": "+1 Charisma. Advantage on Deception and Performance checks to pass as someone else, and you can mimic a voice you've heard for a minute.", "abilityBonus": { "cha": 1 } }
+  },
+  "armor": {
+    "none": { "name": "No armor", "base": 10, "dexMax": 99, "type": "none" },
+    "leather": { "name": "Leather", "base": 11, "dexMax": 99, "type": "light" },
+    "studded": { "name": "Studded leather", "base": 12, "dexMax": 99, "type": "light" },
+    "chainShirt": { "name": "Chain shirt", "base": 13, "dexMax": 2, "type": "medium" },
+    "scale": { "name": "Scale mail", "base": 14, "dexMax": 2, "type": "medium", "stealthDis": true },
+    "chainMail": { "name": "Chain mail", "base": 16, "dexMax": 0, "type": "heavy", "stealthDis": true },
+    "splint": { "name": "Splint", "base": 17, "dexMax": 0, "type": "heavy", "stealthDis": true }
+  },
+  "weapons": {
+    "dagger": { "name": "Dagger", "dmg": "1d4", "type": "piercing", "props": ["finesse", "light", "thrown"], "range": [20, 60], "cat": "simple" },
+    "club": { "name": "Club", "dmg": "1d4", "type": "bludgeoning", "props": ["light"], "cat": "simple" },
+    "mace": { "name": "Mace", "dmg": "1d6", "type": "bludgeoning", "props": [], "cat": "simple" },
+    "quarterstaff": { "name": "Quarterstaff", "dmg": "1d6", "type": "bludgeoning", "props": ["versatile"], "cat": "simple" },
+    "spear": { "name": "Spear", "dmg": "1d6", "type": "piercing", "props": ["thrown", "versatile"], "range": [20, 60], "cat": "simple" },
+    "javelin": { "name": "Javelin", "dmg": "1d6", "type": "piercing", "props": ["thrown"], "range": [30, 120], "cat": "simple" },
+    "sling": { "name": "Sling", "dmg": "1d4", "type": "bludgeoning", "props": ["ammunition"], "range": [30, 120], "cat": "simple", "ranged": true },
+    "shortbow": { "name": "Shortbow", "dmg": "1d6", "type": "piercing", "props": ["ammunition", "two-handed"], "range": [80, 320], "cat": "simple", "ranged": true },
+    "lightCrossbow": { "name": "Light crossbow", "dmg": "1d8", "type": "piercing", "props": ["ammunition", "loading"], "range": [80, 320], "cat": "simple", "ranged": true },
+    "shortsword": { "name": "Shortsword", "dmg": "1d6", "type": "piercing", "props": ["finesse", "light"], "cat": "martial" },
+    "scimitar": { "name": "Scimitar", "dmg": "1d6", "type": "slashing", "props": ["finesse", "light"], "cat": "martial" },
+    "rapier": { "name": "Rapier", "dmg": "1d8", "type": "piercing", "props": ["finesse"], "cat": "martial" },
+    "longsword": { "name": "Longsword", "dmg": "1d8", "type": "slashing", "props": ["versatile"], "cat": "martial" },
+    "warhammer": { "name": "Warhammer", "dmg": "1d8", "type": "bludgeoning", "props": ["versatile"], "cat": "martial" },
+    "greatsword": { "name": "Greatsword", "dmg": "2d6", "type": "slashing", "props": ["heavy", "two-handed"], "cat": "martial" },
+    "unarmed": { "name": "Unarmed strike", "dmg": "1", "type": "bludgeoning", "props": [], "cat": "simple" }
+  },
+  "spells": {
+    "fireBolt": { "name": "Fire Bolt", "level": 0, "school": "evocation", "classes": ["wizard"], "range": 120, "attack": "ranged", "dmg": "1d10", "dmgType": "fire", "scales": true, "desc": "Hurl a mote of fire: ranged spell attack, 1d10 fire." },
+    "rayOfFrost": { "name": "Ray of Frost", "level": 0, "school": "evocation", "classes": ["wizard"], "range": 60, "attack": "ranged", "dmg": "1d8", "dmgType": "cold", "scales": true, "slow": 10, "desc": "A frigid beam: ranged spell attack, 1d8 cold, and the target's speed drops by 10 feet until your next turn." },
+    "shockingGrasp": { "name": "Shocking Grasp", "level": 0, "school": "evocation", "classes": ["wizard"], "range": 5, "attack": "melee", "dmg": "1d8", "dmgType": "lightning", "scales": true, "desc": "Lightning from your hand: melee spell attack, 1d8 lightning; the target can't make opportunity attacks." },
+    "mageHand": { "name": "Mage Hand", "level": 0, "school": "conjuration", "classes": ["wizard", "bard"], "utility": true, "desc": "A floating spectral hand moves or carries small things." },
+    "minorIllusion": { "name": "Minor Illusion", "level": 0, "school": "illusion", "classes": ["wizard", "bard"], "utility": true, "tags": ["illusion"], "desc": "Create a sound or a small still image." },
+    "prestidigitation": { "name": "Prestidigitation", "level": 0, "school": "transmutation", "classes": ["wizard", "bard"], "utility": true, "desc": "Small magical tricks: clean, warm, chill, flavor, spark." },
+    "light": { "name": "Light", "level": 0, "school": "evocation", "classes": ["wizard", "cleric", "bard"], "utility": true, "desc": "Make an object glow like a torch." },
+    "message": { "name": "Message", "level": 0, "school": "transmutation", "classes": ["wizard", "bard"], "utility": true, "private": true, "desc": "Whisper a message to someone within 120 feet; only they hear it." },
+    "viciousMockery": { "name": "Vicious Mockery", "level": 0, "school": "enchantment", "classes": ["bard"], "range": 60, "save": "wis", "dmg": "1d6", "dmgType": "psychic", "scales": true, "debuff": "disOnNextAttack", "desc": "A magical insult: Wisdom save or 1d6 psychic and disadvantage on its next attack." },
+    "sacredFlame": { "name": "Sacred Flame", "level": 0, "school": "evocation", "classes": ["cleric"], "range": 60, "save": "dex", "dmg": "1d8", "dmgType": "radiant", "scales": true, "desc": "Radiant fire falls on a creature: Dexterity save or 1d8 radiant." },
+    "guidance": { "name": "Guidance", "level": 0, "school": "divination", "classes": ["cleric"], "utility": true, "concentration": true, "buff": "d4check", "desc": "An ally adds 1d4 to one ability check." },
+    "thaumaturgy": { "name": "Thaumaturgy", "level": 0, "school": "transmutation", "classes": ["cleric"], "utility": true, "desc": "Booming voice, flickering flames, tremors: small signs of power." },
+    "spareTheDying": { "name": "Spare the Dying", "level": 0, "school": "necromancy", "classes": ["cleric"], "range": 15, "stabilize": true, "desc": "Stabilize a creature at 0 HP." },
+    "mending": { "name": "Mending", "level": 0, "school": "transmutation", "classes": ["wizard", "cleric", "bard"], "utility": true, "desc": "Repair a single break or tear." },
+    "mageArmor": { "name": "Mage Armor", "level": 1, "school": "abjuration", "classes": ["wizard"], "self": true, "acSet": 13, "desc": "Your AC becomes 13 + Dexterity modifier for 8 hours.", "ward": true },
+    "magicMissile": { "name": "Magic Missile", "level": 1, "school": "evocation", "classes": ["wizard"], "range": 120, "autoHit": true, "dmg": "3d4+3", "dmgType": "force", "desc": "Three darts of force that never miss: 1d4+1 each." },
+    "shield": { "name": "Shield", "level": 1, "school": "abjuration", "classes": ["wizard"], "reaction": true, "acBonus": 5, "ward": true, "desc": "Reaction: +5 AC until your next turn." },
+    "sleep": { "name": "Sleep", "level": 1, "school": "enchantment", "classes": ["wizard", "bard"], "range": 60, "save": "wis", "area": 1, "condition": "unconscious", "concentration": true, "tags": ["enchantment"], "desc": "Creatures in a small area must make a Wisdom save or fall into a magical sleep." },
+    "burningHands": { "name": "Burning Hands", "level": 1, "school": "evocation", "classes": ["wizard"], "range": 15, "save": "dex", "dmg": "3d6", "dmgType": "fire", "half": true, "area": 1, "desc": "A 15-foot cone of flame: Dexterity save, 3d6 fire, half on a success." },
+    "thunderwave": { "name": "Thunderwave", "level": 1, "school": "evocation", "classes": ["wizard", "bard"], "range": 15, "save": "con", "dmg": "2d8", "dmgType": "thunder", "half": true, "area": 1, "push": 10, "desc": "A wave of force: Constitution save, 2d8 thunder and pushed 10 feet, half on a success." },
+    "detectMagic": { "name": "Detect Magic", "level": 1, "school": "divination", "classes": ["wizard", "cleric", "bard"], "utility": true, "ritual": true, "concentration": true, "desc": "Sense magic nearby." },
+    "disguiseSelf": { "name": "Disguise Self", "level": 1, "school": "illusion", "classes": ["wizard", "bard"], "utility": true, "tags": ["illusion"], "desc": "Change how you look for an hour." },
+    "charmPerson": { "name": "Charm Person", "level": 1, "school": "enchantment", "classes": ["wizard", "bard"], "range": 30, "save": "wis", "condition": "charmed", "tags": ["enchantment"], "desc": "A humanoid makes a Wisdom save or regards you as a friendly acquaintance for an hour." },
+    "hideousLaughter": { "name": "Hideous Laughter", "level": 1, "school": "enchantment", "classes": ["wizard", "bard"], "range": 30, "save": "wis", "condition": "incapacitated", "concentration": true, "tags": ["enchantment"], "desc": "A creature makes a Wisdom save or collapses laughing: prone and incapacitated." },
+    "healingWord": { "name": "Healing Word", "level": 1, "school": "abjuration", "classes": ["bard", "cleric"], "bonus": true, "range": 60, "heal": "2d4", "healMod": true, "desc": "Bonus action: a creature you can see regains 2d4 + your spellcasting modifier HP." },
+    "cureWounds": { "name": "Cure Wounds", "level": 1, "school": "abjuration", "classes": ["bard", "cleric"], "range": 5, "heal": "2d8", "healMod": true, "desc": "Touch: a creature regains 2d8 + your spellcasting modifier HP." },
+    "bless": { "name": "Bless", "level": 1, "school": "enchantment", "classes": ["cleric"], "range": 30, "concentration": true, "buff": "bless", "desc": "Up to three creatures add 1d4 to attack rolls and saves." },
+    "guidingBolt": { "name": "Guiding Bolt", "level": 1, "school": "evocation", "classes": ["cleric"], "range": 120, "attack": "ranged", "dmg": "4d6", "dmgType": "radiant", "markAdv": true, "desc": "A flash of light: ranged spell attack, 4d6 radiant, and the next attack against the target has advantage." },
+    "shieldOfFaith": { "name": "Shield of Faith", "level": 1, "school": "abjuration", "classes": ["cleric"], "bonus": true, "concentration": true, "acBonusAlly": 2, "ward": true, "desc": "Bonus action: a creature gains +2 AC." },
+    "heroism": { "name": "Heroism", "level": 1, "school": "enchantment", "classes": ["bard"], "concentration": true, "buff": "heroism", "tags": ["enchantment"], "desc": "A creature is immune to fear and gains temporary HP each turn." },
+    "invisibility": { "name": "Invisibility", "level": 2, "school": "illusion", "classes": ["wizard", "bard"], "concentration": true, "condition": "invisible", "tags": ["illusion"], "utility": true, "desc": "A creature turns invisible until it attacks or casts a spell." },
+    "holdPerson": { "name": "Hold Person", "level": 2, "school": "enchantment", "classes": ["wizard", "bard", "cleric"], "range": 60, "save": "wis", "condition": "paralyzed", "concentration": true, "tags": ["enchantment"], "desc": "A humanoid makes a Wisdom save or is paralyzed." },
+    "mistyStep": { "name": "Misty Step", "level": 2, "school": "conjuration", "classes": ["wizard"], "bonus": true, "teleport": 30, "desc": "Bonus action: teleport up to 30 feet." },
+    "scorchingRay": { "name": "Scorching Ray", "level": 2, "school": "evocation", "classes": ["wizard"], "range": 120, "attack": "ranged", "rays": 3, "dmg": "2d6", "dmgType": "fire", "desc": "Three rays of fire, each a ranged spell attack for 2d6 fire." },
+    "shatter": { "name": "Shatter", "level": 2, "school": "evocation", "classes": ["wizard", "bard"], "range": 60, "save": "con", "dmg": "3d8", "dmgType": "thunder", "half": true, "area": 1, "desc": "A painful ringing burst: Constitution save, 3d8 thunder, half on a success." },
+    "spiritualWeapon": { "name": "Spiritual Weapon", "level": 2, "school": "evocation", "classes": ["cleric"], "bonus": true, "range": 60, "attack": "melee", "dmg": "1d8", "dmgType": "force", "addMod": true, "desc": "A floating weapon of force strikes for 1d8 + your spellcasting modifier." },
+    "aid": { "name": "Aid", "level": 2, "school": "abjuration", "classes": ["cleric", "bard"], "buff": "aid", "desc": "Up to three creatures gain 5 maximum and current HP for 8 hours." },
+    "lesserRestoration": { "name": "Lesser Restoration", "level": 2, "school": "abjuration", "classes": ["cleric", "bard"], "cleanse": true, "desc": "End one condition: blinded, deafened, paralyzed, or poisoned." },
+    "suggestion": { "name": "Suggestion", "level": 2, "school": "enchantment", "classes": ["wizard", "bard"], "save": "wis", "concentration": true, "tags": ["enchantment"], "utility": true, "desc": "Suggest a reasonable course of action; a Wisdom save resists." },
+    "silence": { "name": "Silence", "level": 2, "school": "illusion", "classes": ["cleric", "bard"], "concentration": true, "utility": true, "tags": ["illusion"], "desc": "No sound in a 20-foot sphere." },
+    "fireball": { "name": "Fireball", "level": 3, "school": "evocation", "classes": ["wizard"], "range": 150, "save": "dex", "dmg": "8d6", "dmgType": "fire", "half": true, "area": 2, "desc": "A bead of fire blooms into an explosion: Dexterity save, 8d6 fire, half on a success." },
+    "counterspell": { "name": "Counterspell", "level": 3, "school": "abjuration", "classes": ["wizard"], "reaction": true, "utility": true, "desc": "Reaction: interrupt a creature casting a spell." },
+    "massHealingWord": { "name": "Mass Healing Word", "level": 3, "school": "abjuration", "classes": ["cleric", "bard"], "bonus": true, "heal": "2d4", "healMod": true, "massHeal": true, "desc": "Bonus action: up to six creatures regain 2d4 + your modifier HP." },
+    "spiritGuardians": { "name": "Spirit Guardians", "level": 3, "school": "conjuration", "classes": ["cleric"], "concentration": true, "aura": "3d8", "dmgType": "radiant", "desc": "Spirits swirl around you, harming enemies who come close." },
+    "revivify": { "name": "Revivify", "level": 3, "school": "necromancy", "classes": ["cleric"], "utility": true, "desc": "Return a creature that died within the last minute to life with 1 HP." },
+    "hypnoticPattern": { "name": "Hypnotic Pattern", "level": 3, "school": "illusion", "classes": ["wizard", "bard"], "save": "wis", "condition": "charmed", "area": 2, "concentration": true, "tags": ["illusion"], "desc": "Shimmering colors: creatures in the area make a Wisdom save or stand dazed." },
+    "dispelMagic": { "name": "Dispel Magic", "level": 3, "school": "abjuration", "classes": ["wizard", "cleric", "bard"], "utility": true, "desc": "End a spell on a creature or object." }
+  },
+  "conditions": {
+    "blinded": { "name": "Blinded", "desc": "Can't see. Attacks against you have advantage; your attacks have disadvantage." },
+    "charmed": { "name": "Charmed", "desc": "Can't attack the charmer, who has advantage on social checks against you." },
+    "frightened": { "name": "Frightened", "desc": "Disadvantage on checks and attacks while the source is in sight; can't move closer to it." },
+    "grappled": { "name": "Grappled", "desc": "Speed 0 until you break free." },
+    "incapacitated": { "name": "Incapacitated", "desc": "Can't take actions or reactions." },
+    "invisible": { "name": "Invisible", "desc": "Can't be seen. Your attacks have advantage; attacks against you have disadvantage." },
+    "paralyzed": { "name": "Paralyzed", "desc": "Can't move or act. Attacks against you have advantage, and hits from 5 feet are critical." },
+    "poisoned": { "name": "Poisoned", "desc": "Disadvantage on attack rolls and ability checks." },
+    "prone": { "name": "Prone", "desc": "Lying down. Standing up costs half your movement. Melee attacks against you have advantage; ranged ones disadvantage." },
+    "restrained": { "name": "Restrained", "desc": "Speed 0. Attacks against you have advantage; your attacks have disadvantage." },
+    "stunned": { "name": "Stunned", "desc": "Can't move or act; attacks against you have advantage." },
+    "unconscious": { "name": "Unconscious", "desc": "Out cold: can't act, drops what it holds, falls prone. Attacks against you have advantage." },
+    "frozen": { "name": "Frozen", "homebrew": true, "desc": "Locked in frost: speed 0 and attacks against you have advantage. Fire damage or the end of your next turn breaks the ice." },
+    "dodging": { "name": "Dodging", "desc": "Attacks against you have disadvantage until your next turn." }
+  },
+  "monsters": {
+    "commoner": { "name": "Commoner", "srd": "Commoner", "size": "M", "ac": 10, "hp": 4, "speed": 30, "abilities": [10, 10, 10, 10, 10, 10], "attacks": [{ "name": "Club", "toHit": 2, "dmg": "1d4", "type": "bludgeoning" }], "cr": 0, "xp": 10 },
+    "guard": { "name": "Company Watchman", "srd": "Guard", "size": "M", "ac": 16, "hp": 11, "speed": 30, "abilities": [13, 12, 12, 10, 11, 10], "attacks": [{ "name": "Spear", "toHit": 3, "dmg": "1d6+1", "type": "piercing", "range": 5 }], "cr": 0.125, "xp": 25 },
+    "bandit": { "name": "Bandit", "srd": "Bandit", "size": "M", "ac": 12, "hp": 11, "speed": 30, "abilities": [11, 12, 12, 10, 10, 10], "attacks": [{ "name": "Scimitar", "toHit": 3, "dmg": "1d6+1", "type": "slashing" }, { "name": "Light crossbow", "toHit": 3, "dmg": "1d8+1", "type": "piercing", "range": 80 }], "cr": 0.125, "xp": 25 },
+    "tough": { "name": "Tough", "srd": "Tough", "size": "M", "ac": 12, "hp": 32, "speed": 30, "abilities": [15, 14, 14, 10, 10, 11], "attacks": [{ "name": "Mace", "toHit": 4, "dmg": "1d6+2", "type": "bludgeoning" }, { "name": "Heavy crossbow", "toHit": 4, "dmg": "1d10+2", "type": "piercing", "range": 100 }], "cr": 0.5, "xp": 100, "traits": ["packTactics"] },
+    "scout": { "name": "Scout", "srd": "Scout", "size": "M", "ac": 13, "hp": 16, "speed": 30, "abilities": [11, 14, 12, 11, 13, 11], "attacks": [{ "name": "Shortsword", "toHit": 4, "dmg": "1d6+2", "type": "piercing" }, { "name": "Longbow", "toHit": 4, "dmg": "1d8+2", "type": "piercing", "range": 150 }], "cr": 0.5, "xp": 100 },
+    "spy": { "name": "Spy", "srd": "Spy", "size": "M", "ac": 12, "hp": 27, "speed": 30, "abilities": [10, 15, 10, 12, 14, 16], "attacks": [{ "name": "Shortsword", "toHit": 4, "dmg": "1d6+2", "type": "piercing" }], "cr": 1, "xp": 200, "traits": ["sneak"] },
+    "banditCaptain": { "name": "Bandit Captain", "srd": "Bandit Captain", "size": "M", "ac": 15, "hp": 52, "speed": 30, "abilities": [15, 16, 14, 14, 11, 14], "attacks": [{ "name": "Scimitar", "toHit": 5, "dmg": "1d6+3", "type": "slashing", "multi": 2 }], "cr": 2, "xp": 450 },
+    "animatedArmor": { "name": "Brass Automaton", "srd": "Animated Armor", "size": "M", "ac": 18, "hp": 33, "speed": 25, "abilities": [14, 11, 13, 1, 3, 1], "attacks": [{ "name": "Slam", "toHit": 4, "dmg": "1d6+2", "type": "bludgeoning", "multi": 2 }], "cr": 1, "xp": 200, "traits": ["construct", "freezable"] },
+    "wolf": { "name": "Wolf", "srd": "Wolf", "size": "M", "ac": 12, "hp": 11, "speed": 40, "abilities": [14, 15, 12, 3, 12, 6], "attacks": [{ "name": "Bite", "toHit": 4, "dmg": "1d6+2", "type": "piercing", "knockProne": true }], "cr": 0.25, "xp": 50, "traits": ["packTactics"] },
+    "mastiff": { "name": "Guard Hound", "srd": "Mastiff", "size": "M", "ac": 12, "hp": 5, "speed": 40, "abilities": [13, 14, 12, 3, 12, 7], "attacks": [{ "name": "Bite", "toHit": 3, "dmg": "1d6+1", "type": "piercing", "knockProne": true }], "cr": 0.125, "xp": 25 },
+    "giantRat": { "name": "Giant Rat", "srd": "Giant Rat", "size": "S", "ac": 13, "hp": 7, "speed": 30, "abilities": [7, 16, 11, 2, 10, 4], "attacks": [{ "name": "Bite", "toHit": 5, "dmg": "1d4+3", "type": "piercing" }], "cr": 0.125, "xp": 25, "traits": ["packTactics"] },
+    "noble": { "name": "Noble", "srd": "Noble", "size": "M", "ac": 15, "hp": 9, "speed": 30, "abilities": [11, 12, 11, 12, 14, 16], "attacks": [{ "name": "Rapier", "toHit": 3, "dmg": "1d8+1", "type": "piercing" }], "cr": 0.125, "xp": 25 },
+    "troll": { "name": "Troll", "srd": "Troll", "size": "L", "ac": 15, "hp": 94, "speed": 30, "abilities": [18, 13, 20, 7, 9, 7], "attacks": [{ "name": "Rend", "toHit": 7, "dmg": "2d6+4", "type": "slashing", "multi": 3 }], "cr": 5, "xp": 1800, "traits": ["regeneration"] }
+  },
+  "xpBudgetPerCharacter": [0, 50, 100, 150, 250, 500]
+}
