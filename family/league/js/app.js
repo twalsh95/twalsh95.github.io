@@ -77,17 +77,18 @@ function renderJoin(root, state) {
     finally { btn.disabled = false; }
   } },
     h('h2', { text: 'Join your league' }),
-    h('p', { id: 'join-hint', text: 'Enter the join code from the commissioner. You only need to do this once on this phone.' }),
+    h('p', { id: 'join-hint', text: 'Enter the join code from the commissioner. You only need to do this once. Afterwards you can make an account (the gear, top right) to follow the league on your other devices too.' }),
     h('label', { class: 'lg-field' }, h('span', { text: 'Join code' }), input),
     err);
   const btn = h('button', { class: 'fam-btn lg-wide', type: 'submit' }, 'Join');
-  form.append(btn, h('p', { class: 'lg-hint' }, 'Commissioner? ', h('a', { href: '#settings', onclick: (e) => { e.preventDefault(); renderSignInOnly(root); } }, 'Sign in instead.')));
+  form.append(btn, h('p', { class: 'lg-hint' }, 'Already have an account? ', h('a', { href: '#settings', onclick: (e) => { e.preventDefault(); renderSignInOnly(root); } }, 'Sign in instead'), '.'));
   root.append(form);
 }
 
 function renderSignInOnly(root) {
   clear(root);
-  settingsView.renderSignIn(root, { api: app.api, state: app.state, toast });
+  settingsView.renderSignIn(root, { api: app.api, state: app.state, toast }, { signInOnly: true });
+  root.append(h('p', { class: 'lg-hint' }, h('a', { href: '#', onclick: (e) => { e.preventDefault(); render(); } }, '← Back to the join code')));
 }
 
 function render() {

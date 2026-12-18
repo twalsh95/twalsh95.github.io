@@ -1,10 +1,11 @@
 /* Settings (commissioner only): league, season, scoring, money, Vegas, players, access.
  * Everyone else sees the sign-in form here. */
 
-import { h, field, sheet, confirmSheet, emptyState } from './ui.js';
+import { h, clear, field, sheet, confirmSheet, emptyState } from './ui.js';
 import { TIEBREAKERS, pointsTable, ordinal, computeStandings, vegasWinner, seasonClash } from './scoring.js';
 import { formatMoney, parseMoney } from './money.js';
-import { fmtDate } from './ui.js';
+import { fmtDate, download } from './ui.js';
+import { parseResults, planImport, TEMPLATE } from './import.js';
 
 export function render(root, ctx) {
   const { state } = ctx;
@@ -24,50 +25,107 @@ export function render(root, ctx) {
     h('button', { class: 'fam-btn fam-btn--outline', type: 'button', onclick: async () => { await ctx.api.signOut(); ctx.toast('Signed out.'); } }, 'Sign out')));
 }
 
-/* ---------- Sign-in (commissioner / scorekeeper) ---------- */
+/* ---------- Accounts: members, scorekeepers, commissioner ----------
+ * Members start out signed in anonymously (the join code is what lets them in). Making an account
+ * keeps their place on any device; it grants nothing more. Commissioner and scorekeeper rights come
+ * only from the UIDs listed on the league (adminUids / scorekeeperUids). */
 
-export function renderSignIn(root, ctx) {
+/** opts.signInOnly: the join screen's "already have an account" form. */
+export function renderSignIn(root, ctx, opts = {}) {
   const { state } = ctx;
   const signedIn = state.user && !state.user.anonymous;
+  const signOutBtn = () => h('button', { class: 'fam-btn fam-btn--outline', type: 'button', onclick: async () => { await ctx.api.signOut(); ctx.toast('Signed out.'); } }, 'Sign out');
   if (signedIn && state.role === 'scorekeeper') {
     root.append(h('section', { class: 'fam-card lg-panel' },
       h('h3', { text: 'Scorekeeper' }),
       h('p', { text: 'You can score and post league nights from the Night tab. Settings and money are for the commissioner.' }),
-      h('button', { class: 'fam-btn fam-btn--outline', type: 'button', onclick: () => ctx.api.signOut() }, 'Sign out')));
+      signOutBtn()));
     return;
   }
   if (signedIn) {
     root.append(h('section', { class: 'fam-card lg-panel' },
-      h('h3', { text: 'Signed in' }),
-      h('p', { text: 'This account isn\'t a commissioner or scorekeeper for this league yet. Send the commissioner this account ID so they can add you:' }),
-      h('p', { class: 'lg-code', text: state.user.uid }),
-      h('button', { class: 'fam-btn fam-btn--outline', type: 'button', onclick: () => ctx.api.signOut() }, 'Sign out')));
+      h('h3', { text: 'Your account' }),
+      h('p', null, 'Signed in as ', h('b', { text: state.user.email || 'a member' }), '. Sign in with this email on any phone or computer to follow the league there.'),
+      h('details', { class: 'lg-acct-id' },
+        h('summary', { text: 'Helping run the league?' }),
+        h('p', { class: 'lg-hint', text: 'Send the commissioner this account ID. They can make you a scorekeeper or a commissioner; an account on its own can only read the league.' }),
+        h('p', { class: 'lg-code', text: state.user.uid })),
+      signOutBtn()));
     return;
   }
-  const email = h('input', { type: 'email', autocomplete: 'username', required: true });
-  const pw = h('input', { type: 'password', autocomplete: 'current-password', required: true });
-  const err = h('p', { class: 'lg-error', role: 'alert' });
-  const btn = h('button', { class: 'fam-btn lg-wide', type: 'submit' }, 'Sign in');
-  root.append(h('form', { class: 'fam-card lg-panel lg-form', onsubmit: async (e) => {
-    e.preventDefault();
-    err.textContent = ''; btn.disabled = true;
-    try { await ctx.api.signIn(email.value, pw.value); ctx.toast('Signed in.'); if (location.hash !== '#settings') location.hash = '#settings'; }
-    catch (ex) { err.textContent = friendlyAuthError(ex); }
-    finally { btn.disabled = false; }
-  } },
-    h('h3', { text: 'Commissioner sign-in' }),
-    h('p', { class: 'lg-hint', text: state.mode === 'demo'
-      ? 'Demo: any email and password signs you in as the commissioner. Nothing is sent anywhere.'
-      : 'For the commissioner and scorekeeper only. Everyone else can read the league without signing in.' }),
-    field('Email', email), field('Password', pw), err, btn));
+
+  const demo = state.mode === 'demo';
+  let mode = opts.signInOnly ? 'signin' : 'create';
+  const panel = h('section', { class: 'fam-card lg-panel lg-form' });
+  root.append(panel);
+  draw();
+
+  function draw() {
+    clear(panel);
+    const email = h('input', { type: 'email', autocomplete: mode === 'create' ? 'email' : 'username', required: true });
+    const pw = h('input', { type: 'password', autocomplete: mode === 'create' ? 'new-password' : 'current-password', required: true, minlength: mode === 'create' ? 6 : null });
+    const pw2 = h('input', { type: 'password', autocomplete: 'new-password', required: true });
+    const err = h('p', { class: 'lg-error', role: 'alert' });
+    const btn = h('button', { class: 'fam-btn lg-wide', type: 'submit' }, mode === 'create' ? 'Create account' : 'Sign in');
+    const switcher = (label, to) => h('button', { class: 'lg-linkbtn', type: 'button', onclick: () => { mode = to; draw(); } }, label);
+
+    const form = h('form', { onsubmit: async (e) => {
+      e.preventDefault();
+      err.textContent = ''; btn.disabled = true;
+      try {
+        if (mode === 'create') {
+          if (pw.value.length < 6) throw Object.assign(new Error('Use a password of at least 6 characters.'), { code: 'short' });
+          if (pw.value !== pw2.value) throw Object.assign(new Error('The two passwords don\'t match.'), { code: 'mismatch' });
+          await ctx.api.createAccount(email.value, pw.value);
+          ctx.toast('Account created. You\'re all set.');
+        } else {
+          await ctx.api.signIn(email.value, pw.value);
+          ctx.toast('Signed in.');
+          if (location.hash !== '#settings') location.hash = '#settings';
+        }
+      } catch (ex) { err.textContent = friendlyAuthError(ex); }
+      finally { btn.disabled = false; }
+    } });
+
+    if (mode === 'create') {
+      form.append(
+        h('h3', { text: 'Make an account' }),
+        h('p', { class: 'lg-hint', text: demo
+          ? 'Demo: makes a pretend member account on this device. Nothing is sent anywhere.'
+          : 'Keep up with the league on any phone or computer: sign in there with the same email. An account only lets you follow the league; the commissioner decides who can change things.' }),
+        field('Email', email), field('Password', pw, 'At least 6 characters.'), field('Password again', pw2), err, btn,
+        h('p', { class: 'lg-hint' }, 'Already have an account? ', switcher('Sign in', 'signin'), '.'));
+    } else {
+      const forgot = h('button', { class: 'lg-linkbtn', type: 'button', onclick: async () => {
+        err.textContent = '';
+        if (!email.value.trim()) { err.textContent = 'Type your email above first, then tap "Forgot your password?"'; email.focus(); return; }
+        try { await ctx.api.resetPassword(email.value); ctx.toast('Check your email for a link to set a new password.'); }
+        catch (ex) { err.textContent = friendlyAuthError(ex); }
+      } }, 'Forgot your password?');
+      form.append(
+        h('h3', { text: 'Sign in' }),
+        h('p', { class: 'lg-hint', text: demo
+          ? 'Demo: any email and password signs you in as the commissioner. Nothing is sent anywhere.'
+          : 'Members, scorekeepers and the commissioner all sign in here.' }),
+        field('Email', email), field('Password', pw), err, btn,
+        h('p', { class: 'lg-hint' }, forgot),
+        opts.signInOnly ? null : h('p', { class: 'lg-hint' }, 'New here? ', switcher('Make an account', 'create'), '.'));
+    }
+    panel.append(form);
+  }
 }
 
 function friendlyAuthError(ex) {
   const code = (ex && ex.code) || '';
-  if (/invalid-credential|wrong-password|user-not-found|invalid-email/.test(code)) return 'That email and password didn\'t match.';
+  if (code === 'short' || code === 'mismatch') return ex.message;
+  if (/email-already-in-use|credential-already-in-use/.test(code)) return 'That email already has an account. Tap Sign in instead.';
+  if (/weak-password/.test(code)) return 'Use a password of at least 6 characters.';
+  if (/invalid-email/.test(code)) return 'That email address doesn\'t look right.';
+  if (/invalid-credential|wrong-password|user-not-found/.test(code)) return 'That email and password didn\'t match.';
+  if (/operation-not-allowed|admin-restricted-operation/.test(code)) return 'Accounts aren\'t switched on for this league yet. Ask the commissioner.';
   if (/too-many-requests/.test(code)) return 'Too many tries. Wait a few minutes and try again.';
-  if (/network/.test(code)) return 'No signal. Sign-in needs a connection.';
-  return (ex && ex.message) || 'Sign-in failed.';
+  if (/network/.test(code)) return 'No signal. This needs a connection.';
+  return (ex && ex.message) || 'That didn\'t work. Try again.';
 }
 
 /* ---------- Demo panel ---------- */
@@ -264,7 +322,10 @@ function seasonsPanel(ctx) {
         h('small', { class: 'lg-muted', text: `${fmtDate(p.start)} – ${fmtDate(p.end)}${p.champion ? ' · Champion: ' + p.champion : ''}` })),
       h('button', { class: 'fam-btn fam-btn--quiet', type: 'button', onclick: () => editPastSeason(ctx, p) }, 'Edit')))) : emptyState('None yet.'),
     h('button', { class: 'fam-btn fam-btn--outline', type: 'button', onclick: () => editPastSeason(ctx, null) }, '+ Add a past season'),
-    h('p', { class: 'lg-hint', text: 'Joining mid-season? Add the nights already played on the Calendar with their real dates, then score each one on the Night tab. Older seasons can be added here with just their dates and champion, plus any nights you want to enter.' }));
+    h('h4', { text: 'Results from a spreadsheet' }),
+    h('p', { class: 'lg-hint', text: 'Kept results in a spreadsheet? Bring in every night at once, current season or older ones. Each night lands in whichever season its date falls in.' }),
+    h('button', { class: 'fam-btn fam-btn--outline', type: 'button', onclick: () => importNights(ctx) }, 'Import nights from a spreadsheet'),
+    h('p', { class: 'lg-hint', text: 'Or add nights one at a time: put each on the Calendar with its real date, then score it on the Night tab.' }));
 }
 
 const seasonId = () => 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
@@ -428,4 +489,98 @@ function accessPanel(ctx) {
     h('ul', { class: 'lg-list' }, (lg.adminUids || []).map(uid => h('li', null, names[uid] || 'Commissioner', ' ', h('small', { class: 'lg-muted lg-code', text: uid })))),
     h('p', { class: 'lg-hint', text: 'Your account ID: ' + (ctx.state.user ? ctx.state.user.uid : '') }),
     err);
+}
+
+/* ---------- Import nights from a spreadsheet (parsing lives in import.js) ---------- */
+
+async function importNights(ctx) {
+  const paste = h('textarea', { rows: 6, spellcheck: 'false', placeholder: 'Date\tPlayer\tPlace\n1/10/2025\tAce\t1\n1/10/2025\tBea\t2' });
+  const file = h('input', { type: 'file', accept: '.csv,.tsv,.txt,text/csv,text/plain' });
+  const preview = h('div', { class: 'lg-import', 'aria-live': 'polite' });
+  const err = h('p', { class: 'lg-error', role: 'alert' });
+  let plan = null;
+  const inactive = h('input', { type: 'checkbox' });
+  const go = h('button', { class: 'fam-btn lg-wide', type: 'button', disabled: true }, 'Import');
+
+  function check(text) {
+    err.textContent = ''; preview.textContent = ''; go.disabled = true; plan = null;
+    if (!String(text || '').trim()) return;
+    const parsed = parseResults(text);
+    plan = planImport(parsed, ctx.state);
+    const todo = plan.nights.filter(n => !n.skip);
+    const skipped = plan.nights.filter(n => n.skip);
+    const results = todo.reduce((t, n) => t + n.rows.length, 0);
+    if (!todo.length) {
+      preview.append(h('p', { class: 'lg-error', text: parsed.problems[0] || (skipped.length ? 'Every night in this sheet is already posted.' : 'No results found.') }));
+    } else {
+      preview.append(h('p', null, h('b', { text: `${todo.length} night${todo.length === 1 ? '' : 's'}, ${results} results` }),
+        `, ${fmtDate(todo[0].date)} to ${fmtDate(todo[todo.length - 1].date)}.`));
+      const ul = h('ul', { class: 'lg-import__list' });
+      todo.slice(0, 4).forEach(n => ul.append(h('li', { text: `${fmtDate(n.date)}: ${n.rows.slice(0, 3).map(r => `${r.place}. ${r.name}`).join(', ')}${n.rows.length > 3 ? ` +${n.rows.length - 3} more` : ''}` })));
+      if (todo.length > 4) ul.append(h('li', { class: 'lg-muted', text: `…and ${todo.length - 4} more nights` }));
+      preview.append(ul);
+      if (plan.newNames.length) {
+        preview.append(h('p', null, h('b', { text: `New players (${plan.newNames.length}): ` }), plan.newNames.join(', '),
+          '. They\'ll be added. Check the spelling: a name that doesn\'t match an existing player exactly becomes a new player.'),
+          h('label', { class: 'lg-switch' }, inactive, h('span', { text: 'Add them as inactive (no longer playing)' })));
+      }
+      go.textContent = `Import ${todo.length} night${todo.length === 1 ? '' : 's'}`;
+      go.disabled = false;
+    }
+    if (skipped.length) preview.append(h('p', { class: 'lg-hint', text: `Skipped, already posted: ${skipped.map(n => fmtDate(n.date)).join(', ')}.` }));
+    if (parsed.problems.length && todo.length) {
+      preview.append(h('details', { class: 'lg-import__problems' }, h('summary', { text: `${parsed.problems.length} row${parsed.problems.length === 1 ? '' : 's'} to look at` }),
+        h('ul', null, parsed.problems.slice(0, 30).map(p => h('li', { text: p })))));
+    }
+  }
+  paste.addEventListener('input', () => check(paste.value));
+  file.addEventListener('change', async () => {
+    const f = file.files && file.files[0];
+    if (!f) return;
+    if (/\.xlsx?$|\.numbers$/i.test(f.name)) { err.textContent = 'Save the sheet as CSV first (File > Download > CSV in Google Sheets; File > Save As > CSV in Excel; File > Export To > CSV in Numbers), or copy the cells and paste them above.'; return; }
+    paste.value = await f.text();
+    check(paste.value);
+  });
+
+  await sheet('Import nights', (close) => {
+    go.addEventListener('click', async () => {
+      if (!plan) return;
+      go.disabled = true; err.textContent = '';
+      const todo = plan.nights.filter(n => !n.skip);
+      try {
+        const pid = new Map();
+        const norm = (s) => String(s).trim().toLowerCase().replace(/\s+/g, ' ');
+        for (const name of plan.newNames) {
+          go.textContent = `Adding ${name}…`;
+          pid.set(norm(name), await ctx.api.savePlayer({ name, nickname: '', active: !inactive.checked }));
+        }
+        const idFor = (name) => plan.pidFor(name) || pid.get(norm(name));
+        let done = 0;
+        for (const n of todo) {
+          go.textContent = `Importing ${++done} of ${todo.length}…`;
+          const eventId = n.eventId || await ctx.api.saveEvent({ date: n.date, time: '', host: '', location: '', notes: 'Imported from a spreadsheet', status: 'scheduled' });
+          const map = (k) => { const o = {}; n.rows.forEach(r => { if (r[k] > 0) o[idFor(r.name)] = r[k]; }); return o; };
+          await ctx.api.postNight({ eventId, date: n.date, finish: n.rows.map(r => ({ pid: idFor(r.name), place: r.place })),
+            knockouts: map('knockouts'), rebuys: map('rebuys'), addOns: map('addOns') });
+        }
+        ctx.toast(`Imported ${todo.length} night${todo.length === 1 ? '' : 's'}.`);
+        close(true); ctx.refresh();
+      } catch (ex) {
+        err.textContent = 'Stopped partway: ' + (ex.message || ex) + ' Nights already brought in are kept; import the same sheet again and they\'ll be skipped.';
+        go.disabled = false; go.textContent = 'Try again';
+      }
+    });
+    return h('div', { class: 'lg-form' },
+      h('p', { class: 'lg-hint', text: 'Copy the cells from your spreadsheet and paste them here, or choose a CSV file. Either layout works:' }),
+      h('ul', { class: 'lg-hint' },
+        h('li', null, h('b', { text: 'One row per player per night: ' }), 'Date, Player, Place, plus Knockouts, Rebuys and Add-ons if you track them.'),
+        h('li', null, h('b', { text: 'One row per night: ' }), 'Date first, then a column for each player holding their place. Leave it blank if they didn\'t play.')),
+      h('p', { class: 'lg-hint' }, 'Places can be 1, 1st or #1; tied players share a place. ',
+        h('a', { href: '#settings', onclick: (e) => { e.preventDefault(); download('league-results-template.csv', TEMPLATE, 'text/csv'); } }, 'Download a template'), '.'),
+      field('Paste results', paste),
+      field('Or choose a file', file),
+      preview, err,
+      h('p', { class: 'lg-hint', text: 'Money isn\'t recorded for imported nights. Nights already posted are skipped, so importing the same sheet twice is safe.' }),
+      h('div', { class: 'lg-actions' }, go));
+  });
 }

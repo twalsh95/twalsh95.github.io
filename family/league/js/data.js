@@ -11,7 +11,9 @@
  *       scorekeeperUids, staffNames }, players, events, nights, ledger, rules,
  *       fromCache, pendingWrites, online }
  *   join(code)                 member joins with a league join code
- *   signIn(email, password)    commissioner / scorekeeper sign-in
+ *   signIn(email, password)    sign in with an email account (member, scorekeeper or commissioner)
+ *   createAccount(email, pw)   member: turn this device's anonymous sign-in into an email account
+ *   resetPassword(email)       send a password-reset email
  *   signOut()
  *   savePlayer(player)         add or edit (players are deactivated, never deleted)
  *   saveEvent(event), deleteEvent(id)   (an event with a posted night can't be deleted)

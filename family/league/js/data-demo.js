@@ -10,6 +10,7 @@ import { newId } from './data.js';
 
 const KEY = 'league:demo';
 const ROLE_KEY = 'league:demo-role';
+const ACCT_KEY = 'league:demo-account';   // a member's demo account email
 const UIDS = { member: 'demo-member', scorekeeper: 'demo-scorekeeper', admin: 'demo-commissioner' };
 
 export function createDemoLayer() {
@@ -26,7 +27,9 @@ export function createDemoLayer() {
   const snapshot = () => ({
     status: 'ready',
     mode: 'demo',
-    user: { uid: UIDS[role], email: role === 'member' ? '' : role + '@demo.invalid', anonymous: role === 'member' },
+    user: role === 'member'
+      ? { uid: UIDS.member, email: store.get(ACCT_KEY, ''), anonymous: !store.get(ACCT_KEY, '') }
+      : { uid: UIDS[role], email: role + '@demo.invalid', anonymous: false },
     role,
     leagueId: 'demo',
     league: { ...db.league, settings: normalizeSettings(db.league.settings) },
@@ -73,7 +76,12 @@ export function createDemoLayer() {
       if (!email || !password) throw new Error('Enter an email and password.');
       role = 'admin'; store.set(ROLE_KEY, role); emit();
     },
-    async signOut() { role = 'member'; store.set(ROLE_KEY, role); emit(); },
+    async createAccount(email, password) {
+      if (!email || !password) throw new Error('Enter an email and password.');
+      store.set(ACCT_KEY, String(email).trim()); emit();
+    },
+    async resetPassword() { /* demo: nothing is sent */ },
+    async signOut() { role = 'member'; store.set(ROLE_KEY, role); store.remove(ACCT_KEY); emit(); },
     setDemoRole(r) { if (UIDS[r]) { role = r; store.set(ROLE_KEY, r); emit(); } },
     resetDemo() { db = buildDemoLeague(); save(); emit(); },
 

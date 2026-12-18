@@ -5,6 +5,9 @@
  *   - Everyone signs in anonymously behind the scenes, then enters the league join code once.
  *     The code is looked up at joinCodes/{code} (a get, never a list) and a membership doc
  *     leagues/{lid}/members/{uid} is written. Membership lets you read the league.
+ *   - A member can turn that anonymous sign-in into an email account (createAccount links it, so the
+ *     uid and membership stay the same) and sign in with it on any other device. An account by
+ *     itself grants nothing: rights come only from membership, adminUids or scorekeeperUids.
  *   - The commissioner (and any scorekeeper) signs in with email + password. Their uid is listed
  *     in the league doc's adminUids (or scorekeeperUids).
  *   - Offline persistence is on, so standings and the calendar show with no signal, and writes
@@ -14,7 +17,8 @@
 
 import { initializeApp } from '../vendor/firebase/firebase-app.js';
 import {
-  getAuth, onAuthStateChanged, signInAnonymously, signInWithEmailAndPassword, signOut as fbSignOut
+  getAuth, onAuthStateChanged, signInAnonymously, signInWithEmailAndPassword, signOut as fbSignOut,
+  EmailAuthProvider, linkWithCredential, sendPasswordResetEmail
 } from '../vendor/firebase/firebase-auth.js';
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
@@ -165,6 +169,17 @@ export function createFirestoreLayer(config, defaultLeagueId) {
     join,
     async signIn(email, password) {
       await signInWithEmailAndPassword(auth, String(email).trim(), password);
+    },
+    /** Member: keep this phone's place in the league as an email account (same uid, so same membership). */
+    async createAccount(email, password) {
+      const user = auth.currentUser;
+      if (!user || !user.isAnonymous) throw new Error('Sign out first, then create the account.');
+      const res = await linkWithCredential(user, EmailAuthProvider.credential(String(email).trim(), password));
+      state.user = { uid: res.user.uid, email: res.user.email || '', anonymous: false };
+      emit();
+    },
+    async resetPassword(email) {
+      await sendPasswordResetEmail(auth, String(email).trim());
     },
     async signOut() {
       await fbSignOut(auth);   // onAuthStateChanged signs back in anonymously and rejoins with the saved code

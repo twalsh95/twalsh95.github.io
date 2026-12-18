@@ -28,6 +28,7 @@
 import * as S from '../js/scoring.js';
 import * as M from '../js/money.js';
 import { buildIcs } from '../js/ics.js';
+import * as I from '../js/import.js';
 import { normalizeSettings, DEFAULT_SETTINGS, DEFAULT_RULES } from '../js/defaults.js';
 import { fillRules } from '../js/richtext.js';
 import { ruleVars } from '../js/view-rules.js';
@@ -301,6 +302,32 @@ eq('blank settings: buy-in, dues, Vegas, min nights are empty', [blankVars.buyIn
 const shown = DEFAULT_RULES.sections.map(s => [s.id, fillRules(s.body, blankVars).text]);
 truthy('blank league: no [not set] or $0.00 anywhere', shown.every(([, t]) => !/\[|not set|\$0\.00|\{/.test(t)));
 eq('blank league: only the unfilled Blinds section is hidden', shown.filter(([, t]) => !t).map(([id]) => id), ['blinds']);
+
+
+group('Spreadsheet import');
+eq('dates: US, ISO, short year, words', ['1/10/2025', '2025-01-10', '1/10/25', 'Jan 10, 2025', 'Friday, January 10, 2025', '2/30/2025', 'soon'].map(I.parseDate),
+  ['2025-01-10', '2025-01-10', '2025-01-10', '2025-01-10', '2025-01-10', '', '']);
+eq('places', ['1', '1st', '#2', '3.0', '', '-', 'DNP', 'x', 'first'].map(I.parsePlace).map(String), ['1', '1', '2', '3', '0', '0', '0', '0', 'NaN']);
+eq('tabs from a paste', I.splitTable('Date\tPlayer\tPlace\n1/1/2025\tAce\t1'), [['Date', 'Player', 'Place'], ['1/1/2025', 'Ace', '1']]);
+eq('CSV with quotes and CRLF', I.splitTable('Date,Player,Place\r\n1/1/2025,"Smith, Al",1\r\n1/1/2025,"Say ""Hi""",2\r\n'), [['Date', 'Player', 'Place'], ['1/1/2025', 'Smith, Al', '1'], ['1/1/2025', 'Say "Hi"', '2']]);
+const longR = I.parseResults('Date,Player,Place,KOs,Rebuys\n1/10/2025,Bea,2,1,\n1/10/2025,Ace,1,2,1\n1/10/2025,Cal,DNP,,\n2/14/2025,Ace,1,,\n2/14/2025,Cal,1,,\n2/14/2025,Bea,3,,');
+eq('long layout found', longR.layout, 'long');
+eq('long: nights sorted, DNP dropped, rows by place', longR.nights.map(n => [n.date, n.rows.map(r => r.name + r.place).join(' ')]), [['2025-01-10', 'Ace1 Bea2'], ['2025-02-14', 'Ace1 Cal1 Bea3']]);
+eq('long: knockouts and rebuys read', [longR.nights[0].rows[0].knockouts, longR.nights[0].rows[0].rebuys], [2, 1]);
+const wideR = I.parseResults('Date\tAce\tBea\tCal\n1/10/2025\t1\t3\t2\n2/14/2025\t2\t\t1st\n3/14/2025\t1\t\t');
+eq('wide layout found', wideR.layout, 'wide');
+eq('wide: blanks are absences; one-player night left out', wideR.nights.map(n => n.rows.map(r => r.name + r.place).join(' ')), ['Ace1 Cal2 Bea3', 'Cal1 Ace2']);
+truthy('wide: one-player night is reported', wideR.problems.some(p => p.includes('2025-03-14')));
+const badR = I.parseResults('Date,Player,Place\nlater,Ace,1\n1/1/2025,Ace,first\n1/1/2025,Bea,1\n1/1/2025,bea,2');
+eq('bad rows reported, duplicate name kept once', [badR.problems.length >= 3, badR.nights.length], [true, 0]);
+eq('unknown layout explains itself', I.parseResults('Name,Score\nAce,10').problems.length, 1);
+const league = { players: [{ id: 'p1', name: 'Ace' }, { id: 'p2', name: 'Beatrice', nickname: 'Bea' }],
+  events: [{ id: 'e1', date: '2025-01-10' }, { id: 'e2', date: '2025-02-14' }], nights: [{ id: 'e2' }] };
+const plan = I.planImport(longR, league);
+eq('plan: nickname matches, new player found', [plan.pidFor('bea'), plan.pidFor('ACE'), plan.newNames], ['p2', 'p1', ['Cal']]);
+eq('plan: reuse unposted event, skip posted one', plan.nights.map(n => [n.eventId, n.skip]), [['e1', ''], ['e2', 'already posted']]);
+eq('plan: no event that day means a new one', I.planImport(wideR, { players: [], events: [], nights: [] }).nights.map(n => n.eventId), [null, null]);
+truthy('template parses cleanly', (() => { const r = I.parseResults(I.TEMPLATE); return r.layout === 'long' && r.nights.length === 2 && !r.problems.length; })());
 
 group('Rules text');
 eq('describe formula mentions the numbers', S.describeScoring(F)[0].includes('1st gets 32'), true);
