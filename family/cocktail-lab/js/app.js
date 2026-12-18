@@ -1,7 +1,7 @@
 /* Cocktail Lab: app controller. Loads data, owns state, routes between views. */
 import * as store from './store.js';
 import { indexInventory } from './engine.js';
-import { analyze } from './balance.js';
+import { analyze, verdict } from './balance.js';
 import { mountBuilder, blankRecipe } from './builder.js';
 import { mountSettings } from './settings.js';
 import { mountInventory } from './inventory.js';
@@ -31,6 +31,13 @@ const app = {
   analyze(recipe) {
     // Shared recipes may carry ingredient snapshots; the engine falls back to them.
     return analyze(recipe, app.invIndex, app.state.settings.assumptions, {
+      strictZero: app.state.settings.strictZero, pref: app.state.settings.unitPref
+    });
+  },
+
+  /* The shaker's color and tips for the Build screen (balance.js verdict). */
+  verdict(recipe, a) {
+    return verdict(a, recipe, app.invIndex, app.state.settings.assumptions, {
       strictZero: app.state.settings.strictZero, pref: app.state.settings.unitPref
     });
   },
@@ -214,7 +221,33 @@ async function boot() {
   window.addEventListener('hashchange', route);
   route();
   registerOffline();
+  keepSafe(root);
 }
+
+/* Her work lives only in this browser. Two guards:
+ *   1. Ask the browser to treat the storage as persistent, so it isn't cleared to free space
+ *      (Safari can also clear a site's data after ~7 days unused unless it's on the Home Screen).
+ *   2. Once she has saved work, a gentle nudge to export a backup if it's been 30 days (or never),
+ *      with "Later" snoozing it for a week. Settings > Export everything records the date. */
+function keepSafe(root) {
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) { /* ignore */ }
+  const meta = store.load('backupMeta', {}) || {};
+  const day = 86400000, now = Date.now();
+  const hasWork = app.state.recipes.length > 0 || app.state.menus.length > 0 || Object.keys(app.state.costs || {}).length > 0;
+  const stale = !meta.lastBackup || now - meta.lastBackup > 30 * day;
+  const snoozed = meta.snoozeUntil && now < meta.snoozeUntil;
+  if (!hasWork || !stale || snoozed) return;
+  const bar = h('div', { class: 'cl-backup-nudge', role: 'status' },
+    h('p', null, meta.lastBackup ? 'It\'s been over a month since your last backup.' : 'Your recipes live only on this phone.',
+      ' A backup file keeps them safe if the phone is lost or the browser is cleared.'),
+    h('div', { class: 'cl-row' },
+      h('a', { class: 'fam-btn fam-btn--small', href: '#settings', onclick: () => bar.remove() }, 'Back up now'),
+      h('button', { type: 'button', class: 'fam-btn fam-btn--quiet fam-btn--small', onclick: () => {
+        store.save('backupMeta', { ...meta, snoozeUntil: now + 7 * day }); bar.remove();
+      } }, 'Later')));
+  root.prepend(bar);
+}
+
 
 /* Offline support: sw.js caches the app once it has loaded (https or localhost only). */
 function registerOffline() {

@@ -313,14 +313,25 @@ select.cl-input { padding-right: 0.25rem; }
 .cl-count__field > .cl-amount { width: 100%; }
 .cl-order__size { min-width: 0; font-size: 0.875rem; padding-left: 0.4rem; padding-right: 0.2rem; }
 
-/* ---------- Shaker (shakes when the mix changes; still for reduced motion) ---------- */
-.cl-shaker { width: 18px; height: 27px; flex: none; overflow: visible; color: var(--fam-ink-soft); }
-.cl-shaker__body { fill: currentColor; transform-box: view-box; transform-origin: 16px 44px; }
+/* ---------- Shaker: its color is the drink's balance; it shakes when the mix changes ---------- */
+:root {
+  --cl-v-green: #2e7d4f; --cl-v-purple: #7a45b8; --cl-v-blue: #2c6db5; --cl-v-yellow: #a87800; --cl-v-red: #c0262f;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --cl-v-green: #6fd39a; --cl-v-purple: #c6a3f5; --cl-v-blue: #8dbcf5; --cl-v-yellow: #f2c94c; --cl-v-red: #ff8a8a; }
+}
+.cl-shaker { width: 20px; height: 30px; flex: none; overflow: visible; color: var(--fam-ink-soft); }
+.cl-shaker--green { color: var(--cl-v-green); }
+.cl-shaker--purple { color: var(--cl-v-purple); }
+.cl-shaker--blue { color: var(--cl-v-blue); }
+.cl-shaker--yellow { color: var(--cl-v-yellow); }
+.cl-shaker--red { color: var(--cl-v-red); }
+.cl-shaker__body { fill: currentColor; transform-box: view-box; transform-origin: 16px 44px; transition: fill .3s; }
 .cl-shaker__shine { fill: none; stroke: var(--fam-bg); stroke-width: 1.6; stroke-linecap: round; opacity: .55; }
-.cl-shaker__drops { fill: var(--fam-accent); opacity: 0; }
-.cl-shaker.is-shaking { animation: cl-tint .9s ease-out; }
+.cl-shaker__drops { fill: currentColor; opacity: 0; }
 .cl-shaker.is-shaking .cl-shaker__body { animation: cl-shake .9s cubic-bezier(.36,.07,.19,.97); }
 .cl-shaker.is-shaking .cl-shaker__drops { animation: cl-drops .9s ease-out; }
+.cl-shaker.is-shaking { animation: cl-done .9s linear; }   /* lets builder.js know the shake ended */
 @keyframes cl-shake {
   0%, 100% { transform: none; }
   10% { transform: translateY(-3px) rotate(-16deg); }
@@ -336,12 +347,46 @@ select.cl-input { padding-right: 0.25rem; }
   45% { opacity: 1; }
   100% { opacity: 0; transform: translateY(-5px) scale(.6); }
 }
-@keyframes cl-tint { 0%, 80% { color: var(--fam-accent); } 100% { color: var(--fam-ink-soft); } }
-.cl-strip__link .cl-shaker { margin-right: -0.25rem; }
-.cl-shaker-head { display: flex; align-items: center; gap: var(--fam-space-2); }
+@keyframes cl-done { from { opacity: 1; } to { opacity: 1; } }
+
+/* The shaker is a button: a 44px target with a soft ring in the drink's color. */
 .cl-shaker-btn {
-  display: inline-grid; place-items: center; width: var(--fam-tap); height: var(--fam-tap);
-  margin: calc((var(--fam-tap) - 27px) / -2) 0 calc((var(--fam-tap) - 27px) / -2) -10px;
-  padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer;
+  display: inline-grid; place-items: center; flex: none; width: var(--fam-tap); height: var(--fam-tap);
+  padding: 0; border: 0; border-radius: 50%; cursor: pointer;
+  background: color-mix(in srgb, currentColor 12%, transparent);
 }
-.cl-shaker-btn:focus-visible { outline: 3px solid var(--fam-accent); outline-offset: 0; }
+.cl-shaker-btn:has(.cl-shaker--green) { color: var(--cl-v-green); }
+.cl-shaker-btn:has(.cl-shaker--purple) { color: var(--cl-v-purple); }
+.cl-shaker-btn:has(.cl-shaker--blue) { color: var(--cl-v-blue); }
+.cl-shaker-btn:has(.cl-shaker--yellow) { color: var(--cl-v-yellow); }
+.cl-shaker-btn:has(.cl-shaker--red) { color: var(--cl-v-red); }
+.cl-shaker-btn[aria-expanded="true"] { box-shadow: inset 0 0 0 2px currentColor; }
+.cl-shaker-btn:focus-visible { outline: 3px solid var(--fam-accent); outline-offset: 2px; }
+.cl-strip__row { display: flex; align-items: center; gap: var(--fam-space-2); }
+.cl-strip__row .cl-strip__link { flex: 1; }
+.cl-shaker-head { display: flex; align-items: center; gap: var(--fam-space-2); }
+
+/* Verdict badge, the nudge, and the color key */
+.cl-verdict { font-weight: 600; background: color-mix(in srgb, var(--v) 14%, var(--fam-surface)); color: var(--fam-ink); box-shadow: inset 0 0 0 1px var(--v); }
+.cl-verdict--green { --v: var(--cl-v-green); } .cl-verdict--purple { --v: var(--cl-v-purple); }
+.cl-verdict--blue { --v: var(--cl-v-blue); } .cl-verdict--yellow { --v: var(--cl-v-yellow); } .cl-verdict--red { --v: var(--cl-v-red); }
+#balance { scroll-margin-top: calc(var(--cl-head-h) + 56px); }
+.cl-balance { border-left: 4px solid var(--v, var(--fam-line)); }
+.cl-balance--green { --v: var(--cl-v-green); } .cl-balance--purple { --v: var(--cl-v-purple); }
+.cl-balance--blue { --v: var(--cl-v-blue); } .cl-balance--yellow { --v: var(--cl-v-yellow); } .cl-balance--red { --v: var(--cl-v-red); }
+.cl-verdict-say { margin: var(--fam-space-2) 0 0; font-weight: 600; }
+.cl-shake-prompt { margin: var(--fam-space-2) 0 0; padding: 10px 12px; border-radius: 10px; font-weight: 600;
+  background: color-mix(in srgb, var(--v, var(--fam-accent)) 12%, var(--fam-surface)); }
+.cl-onefix { margin: var(--fam-space-3) 0 0; }
+.cl-colorkey { margin-top: var(--fam-space-3); font-size: 0.875rem; color: var(--fam-ink-soft); }
+.cl-colorkey summary { cursor: pointer; min-height: var(--fam-tap); display: flex; align-items: center; }
+.cl-colorkey ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.cl-colorkey li { display: grid; grid-template-columns: 12px 1fr; gap: 8px; align-items: start; }
+.cl-dot { display: block; width: 12px; height: 12px; margin-top: 4px; border-radius: 50%; background: var(--v); }
+.cl-dot--green { --v: var(--cl-v-green); } .cl-dot--purple { --v: var(--cl-v-purple); }
+.cl-dot--blue { --v: var(--cl-v-blue); } .cl-dot--yellow { --v: var(--cl-v-yellow); } .cl-dot--red { --v: var(--cl-v-red); }
+
+/* Backup nudge (app.js keepSafe) */
+.cl-backup-nudge { margin-bottom: var(--fam-space-3); padding: var(--fam-space-3); border-radius: 12px;
+  background: var(--fam-surface); box-shadow: inset 0 0 0 1px var(--fam-line); }
+.cl-backup-nudge p { margin: 0 0 var(--fam-space-2); }

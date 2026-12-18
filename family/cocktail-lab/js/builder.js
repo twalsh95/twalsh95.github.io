@@ -211,7 +211,7 @@ export function mountBuilder(root, app) {
     const has = d.lines.length > 0;
     els.actions.append(
       h('button', { type: 'button', class: 'fam-btn', disabled: !has, onclick: () => app.saveDraft(false) }, saved ? 'Save changes' : 'Save'),
-      saved ? h('button', { type: 'button', class: 'fam-btn fam-btn--outline', onclick: () => app.saveDraft(true) }, 'Save as variation') : null,
+      saved ? h('button', { type: 'button', class: 'fam-btn fam-btn--outline', onclick: () => app.saveDraft(true) }, 'Save as variation') : '',
       h('button', { type: 'button', class: 'fam-btn fam-btn--outline', disabled: !has, onclick: () => shareRecipe(d, app) }, 'Share'),
       h('button', { type: 'button', class: 'fam-btn fam-btn--outline', disabled: !has, onclick: () => printSpecCards([d], app) }, 'Print card'),
       h('button', { type: 'button', class: 'fam-btn fam-btn--quiet', disabled: !has, onclick: () => exportRecipe(d, app) }, 'Export JSON'));
@@ -219,9 +219,20 @@ export function mountBuilder(root, app) {
 
   function update() {
     const a = app.analyze(app.state.draft);
-    renderStrip(els.strip, a, app);
-    renderResults(els.results, a, app);
+    const v = app.verdict(app.state.draft, a);
+    renderStrip(els.strip, a, app, v);
+    renderResults(els.results, a, app, v);
   }
+
+  // A shaker was tapped: show or hide the tips, shake, and bring the tips into view from the top bar.
+  app.on('tips', ({ scroll } = {}) => {
+    update();
+    shake([...root.querySelectorAll('.cl-shaker')]);
+    if (scroll) {
+      const card = root.querySelector('#balance');
+      if (card) card.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    }
+  });
 
   // Give the shakers a quick shake once the mix stops changing (not on every keystroke).
   let shakeTimer = 0;

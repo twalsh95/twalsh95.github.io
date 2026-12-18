@@ -82,6 +82,7 @@ export function mountSettings(root, app) {
       h('div', { class: 'cl-actions' },
         h('button', { type: 'button', class: 'fam-btn fam-btn--outline', onclick: () => {
           downloadJson('cocktail-lab-backup-' + new Date().toISOString().slice(0, 10) + '.json', store.exportAll());
+          store.noteBackup();
         } }, 'Export everything'),
         h('button', { type: 'button', class: 'fam-btn fam-btn--outline', onclick: async () => {
           try {

@@ -268,7 +268,7 @@ function addUnitFor(ing, pref) {
 /* Try adding `ing`: smallest practical amount that clears the flag. */
 function tryAdd(ing, flagId, ctx, why) {
   const unit = addUnitFor(ing, ctx.pref);
-  for (const margin of [0.1, 0]) {
+  for (const margin of (ctx.margins || [0.1, 0])) {
     for (const amt of addAmounts(unit)) {
       const patch = { type: 'add', ingredientId: ing.id, amount: amt, unit };
       if (clears(applyFix(ctx.recipe, patch), flagId, { ...ctx, margin })) {
@@ -283,7 +283,7 @@ function tryAdd(ing, flagId, ctx, why) {
 function tryReduce(i, flagId, ctx, why) {
   const line = ctx.recipe.lines[i];
   const ing = ctx.inv.get(line.ingredientId) || line.snapshot;
-  for (const margin of [0.1, 0]) {
+  for (const margin of (ctx.margins || [0.1, 0])) {
     for (const amt of reduceAmounts(line)) {
       const patch = { type: 'set', index: i, amount: amt };
       if (clears(applyFix(ctx.recipe, patch), flagId, { ...ctx, margin })) {
@@ -300,7 +300,7 @@ function tryReduce(i, flagId, ctx, why) {
 function tryIce(ice, flagId, ctx, why) {
   if (ctx.recipe.ice === ice || !ctx.recipe.method || ctx.recipe.method === 'none') return null;
   const patch = { type: 'ice', ice };
-  if (clears(applyFix(ctx.recipe, patch), flagId, { ...ctx, margin: 0 })) {
+  if (clears(applyFix(ctx.recipe, patch), flagId, { ...ctx, margin: ctx.margins ? ctx.margins[ctx.margins.length - 1] : 0 })) {
     return { text: `Switch to ${ice === 'large' ? 'a large cube' : ice === 'crushed' ? 'crushed ice' : 'standard cubes'}`, why, patch };
   }
   return null;
@@ -420,3 +420,54 @@ function swapNaFixes(boozyLines, ctx) {
   return out.slice(0, 3);
 }
 
+
+/* ---------- Shaker verdict: one color for the drink's balance ----------
+ *   balanced  green   no problems, nothing to polish
+ *   polish    purple  balanced, but it sits near the edge of a range and a small change centres it
+ *   close     blue    technically off, but within a whisker of the range: still a good drink
+ *   easy      yellow  off, and a single change (one amount or one ingredient) balances it
+ *   off       red     off, and no single change fixes everything
+ * `a` is analyze()'s result for the same recipe. Only the Build screen calls this. */
+export const VERDICTS = {
+  balanced: { label: 'Balanced', color: 'green', say: 'Balanced.' },
+  polish:   { label: 'Balanced, could be better', color: 'purple', say: 'Balanced. A small tweak could make it even better.' },
+  close:    { label: 'Close enough', color: 'blue', say: 'Just outside the usual range, but close enough to be a good drink.' },
+  easy:     { label: 'One change away', color: 'yellow', say: 'Off balance, but one change fixes it.' },
+  off:      { label: 'Off balance', color: 'red', say: 'Off balance.' },
+  none:     { label: '', color: 'none', say: '' }
+};
+
+const NEAR_LABELS = {
+  too_sweet: 'On the sweet side', too_sour: 'On the tart side', too_bitter: 'On the bitter side',
+  too_boozy: 'On the strong side', too_watery: 'On the light side', cloying: 'On the sweet side',
+  flat: 'A little flat', thin: 'A little thin'
+};
+
+export function verdict(a, recipe, inventory, assumptions, opts = {}) {
+  if (!a || a.empty) return { level: 'none', tips: [] };
+  const m = a.metrics, fam = a.family;
+  const ctx = { recipe, inv: indexInventory(inventory), assumptions, family: fam, strict: !!opts.strictZero,
+    pref: opts.pref === 'ml' ? 'ml' : 'oz', d: a.result };
+
+  if (a.balanced) {
+    // Near an edge: would it be flagged if every range were 12% narrower? Then offer a nudge
+    // that lands it well inside (20%, else 12%).
+    const near = flagIds(m, fam, 0.12);
+    const tips = near.map((id) => ({ id, label: NEAR_LABELS[id] || FLAG_LABELS[id], detail: FLAG_DETAIL[id](m, a.bands),
+      fixes: fixesFor(id, { ...ctx, margins: [0.2, 0.12] }) })).filter((t) => t.fixes.length);
+    return tips.length ? { level: 'polish', tips } : { level: 'balanced', tips: [] };
+  }
+
+  const hard = a.flags.some((f) => f.id === 'missing' || f.id === 'contains_alcohol');
+  // Close enough: no flag left if every range were 8% wider on each side.
+  if (!hard && flagIds(m, fam, -0.08).length === 0) return { level: 'close', tips: a.flags };
+
+  // One change away: some single suggested fix leaves no problems at all.
+  for (const f of a.flags) {
+    for (const fx of f.fixes) {
+      const after = analyze(applyFix(recipe, fx.patch), inventory, assumptions, opts);
+      if (!after.empty && after.flags.length === 0) return { level: 'easy', tips: a.flags, oneFix: fx };
+    }
+  }
+  return { level: 'off', tips: a.flags };
+}

@@ -1,7 +1,7 @@
 /* Results: the sticky summary strip and the full results panel (balance, numbers, flavor). */
 import { h, clear, fmt, toast, select } from './ui.js';
 import { formatVolume, formatAmount, METHODS, ICE, pourCost, fromMl, round, ML_PER_OZ, CONTAINERS, BATCH_DEFAULTS, batchPlan, serviceSteps, formatBatchVolume, formatBatchLine } from './engine.js';
-import { applyFix } from './balance.js';
+import { applyFix, VERDICTS } from './balance.js';
 import { radar, topNotes } from './radar.js';
 
 function stat(label, value, sub) {
@@ -25,13 +25,13 @@ function abvText(d, zero) {
   return d.abvPct > 0 ? fmt(d.abvPct, 2) + '%' : '0.0%';
 }
 
-/* A small cobbler shaker drawn in SVG (decorative). builder.js adds .is-shaking to give it a
- * quick shake whenever the mix changes; tapping the one on the results card shakes it too. */
-export function shaker(extraClass) {
+/* A small cobbler shaker drawn in SVG. Its color is the drink's balance (VERDICTS in balance.js);
+ * builder.js adds .is-shaking to give it a quick shake whenever the mix changes. */
+export function shaker(color) {
   const NS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('viewBox', '0 0 32 48');
-  svg.setAttribute('class', 'cl-shaker' + (extraClass ? ' ' + extraClass : ''));
+  svg.setAttribute('class', 'cl-shaker cl-shaker--' + (color || 'none'));
   svg.setAttribute('aria-hidden', 'true');
   svg.setAttribute('focusable', 'false');
   svg.innerHTML =
@@ -45,12 +45,38 @@ export function shaker(extraClass) {
   return svg;
 }
 
-/* The results-card shaker: a tap gives it a shake, just for fun. */
-function shakerButton() {
-  const b = h('button', { type: 'button', class: 'cl-shaker-btn', 'aria-label': 'Give it a shake' });
-  b.append(shaker());
-  b.addEventListener('click', () => shake([b.firstChild]));
+/* Tips stay hidden until she taps a shaker; a second tap hides them again. */
+let tipsOpen = false;
+export function tipsShown() { return tipsOpen; }
+
+function shakerButton(v, app, where) {
+  const info = VERDICTS[v.level] || VERDICTS.none;
+  const hasTips = v.tips.length > 0;
+  const b = h('button', { type: 'button', class: 'cl-shaker-btn cl-shaker-btn--' + where,
+    'aria-label': `${info.label || 'Balance'}. ${hasTips ? (tipsOpen ? 'Hide tips' : 'Show tips') : 'Give it a shake'}`,
+    'aria-expanded': hasTips ? String(tipsOpen) : null,
+    'aria-controls': hasTips ? 'bal-tips' : null });
+  b.append(shaker(info.color));
+  b.addEventListener('click', () => {
+    if (!hasTips) { shake([b.firstChild]); return; }
+    tipsOpen = !tipsOpen;
+    app.emit('tips', { open: tipsOpen, scroll: where === 'strip' && tipsOpen });
+  });
   return b;
+}
+
+function verdictBadge(v) {
+  const info = VERDICTS[v.level];
+  if (!info || !info.label) return null;
+  return h('span', { class: 'fam-badge cl-verdict cl-verdict--' + info.color }, info.label);
+}
+
+/* The nudge that tells her tips are waiting. */
+function promptText(v) {
+  if (v.level === 'polish') return 'Press the shaker for a tip to make it even better.';
+  if (v.level === 'close') return 'Press the shaker for ways to bring it into range.';
+  if (v.level === 'easy' || v.level === 'off') return 'Press the shaker for tips on this drink.';
+  return '';
 }
 
 /** Restart the shake animation on the given shaker SVGs. */
@@ -68,21 +94,22 @@ export function shake(nodes) {
   });
 }
 
-export function renderStrip(el, a, app) {
+export function renderStrip(el, a, app, v) {
   clear(el);
   const d = a.result;
   if (a.empty) { el.append(h('span', { class: 'cl-strip__empty' }, 'Add ingredients to see strength and balance.')); return; }
   const pref = app.state.settings.unitPref;
-  el.append(
+  el.append(h('div', { class: 'cl-strip__row' },
+    shakerButton(v, app, 'strip'),
     h('a', { href: '#results', class: 'cl-strip__link', 'aria-label': 'Jump to full results' },
-      shaker(),
       a.zeroProof ? null : h('span', { class: 'cl-strip__item' }, h('b', null, abvText(d, false)), ' ABV'),
       h('span', { class: 'cl-strip__item' }, h('b', null, formatVolume(d.finalVolumeMl, pref))),
       a.zeroProof ? null : h('span', { class: 'cl-strip__item' }, h('b', null, fmt(d.stdDrinks, 1)), ' std'),
-      statusBadges(a)));
+      a.zeroProof ? h('span', { class: 'fam-badge cl-badge--zero' }, 'Zero-proof') : null,
+      verdictBadge(v))));
 }
 
-export function renderResults(el, a, app) {
+export function renderResults(el, a, app, v) {
   clear(el);
   const d = a.result;
   const s = app.state.settings;
@@ -95,12 +122,12 @@ export function renderResults(el, a, app) {
     return;
   }
 
-  el.append(balanceCard(a, app));
+  el.append(balanceCard(a, app, v));
 
   // Numbers
   const card = h('section', { class: 'fam-card cl-card', 'aria-labelledby': 'res-h' },
     h('div', { class: 'cl-row cl-row--between' },
-      h('div', { class: 'cl-shaker-head' }, shakerButton(), h('h2', { id: 'res-h', class: 'cl-h2' }, 'Projected')),
+      h('h2', { id: 'res-h', class: 'cl-h2' }, 'Projected'),
       h('span', { class: 'fam-badge' }, 'Estimate')));
   const stats = h('dl', { class: 'cl-stats' });
   if (a.zeroProof) {
@@ -146,11 +173,12 @@ export function renderResults(el, a, app) {
       h('a', { href: '#inventory' }, 'Inventory'), '.')));
 }
 
-function balanceCard(a, app) {
-  const card = h('section', { class: 'fam-card cl-card', 'aria-labelledby': 'bal-h' },
+function balanceCard(a, app, v) {
+  const info = VERDICTS[v.level] || VERDICTS.none;
+  const card = h('section', { class: 'fam-card cl-card cl-balance cl-balance--' + info.color, id: 'balance', 'aria-labelledby': 'bal-h' },
     h('div', { class: 'cl-row cl-row--between cl-row--wrap' },
-      h('h2', { id: 'bal-h', class: 'cl-h2' }, 'Balance'),
-      h('div', { class: 'cl-row' }, statusBadges(a))),
+      h('div', { class: 'cl-shaker-head' }, shakerButton(v, app, 'card'), h('h2', { id: 'bal-h', class: 'cl-h2' }, 'Balance')),
+      verdictBadge(v)),
     h('p', { class: 'cl-muted cl-family' }, `Reads as: `, h('b', null, a.familyLabel.toLowerCase()), familyHint(a)));
 
   if (a.zeroProof) {
@@ -160,35 +188,54 @@ function balanceCard(a, app) {
     card.append(h('label', { class: 'cl-check', for: id }, cb, ' Strictly 0.0% (no bitters or kombucha with alcohol)'));
   }
 
-  if (!a.flags.length) {
+  if (v.level === 'balanced') {
     card.append(h('p', { class: 'cl-ok' }, a.zeroProof
       ? 'Sweetness, acidity and structure sit where the zero-proof calibration drinks do.'
       : 'Sweetness, acidity, strength and dilution sit where the classics in this family do.'));
+  } else {
+    card.append(h('p', { class: 'cl-verdict-say' }, info.say));
   }
 
-  const list = h('ul', { class: 'cl-flags' });
-  for (const f of a.flags) {
-    const fixes = h('ol', { class: 'cl-fixes' });
-    for (const fx of f.fixes) {
-      fixes.append(h('li', { class: 'cl-fix' },
-        h('div', { class: 'cl-fix__text' }, h('b', null, fx.text), h('span', { class: 'cl-fix__why' }, fx.why)),
-        h('button', { type: 'button', class: 'fam-btn fam-btn--outline fam-btn--small', 'aria-label': `Apply: ${fx.text}`,
-          onclick: () => {
-            app.state.draft = applyFix(app.state.draft, fx.patch);
-            app.draftChanged();
-            app.emit('draft:replace');
-            toast('Applied: ' + fx.text);
-          } }, 'Apply')));
+  const prompt = promptText(v);
+  if (prompt && !tipsOpen) card.append(h('p', { class: 'cl-shake-prompt' }, prompt));
+
+  if (tipsOpen && v.tips.length) {
+    const box = h('div', { id: 'bal-tips', class: 'cl-tips' });
+    if (v.level === 'easy' && v.oneFix) box.append(h('p', { class: 'cl-onefix' }, 'One change balances it: ', h('b', null, v.oneFix.text), '.'));
+    const list = h('ul', { class: 'cl-flags' });
+    for (const f of v.tips) {
+      const fixes = h('ol', { class: 'cl-fixes' });
+      for (const fx of f.fixes) {
+        fixes.append(h('li', { class: 'cl-fix' },
+          h('div', { class: 'cl-fix__text' }, h('b', null, fx.text), h('span', { class: 'cl-fix__why' }, fx.why)),
+          h('button', { type: 'button', class: 'fam-btn fam-btn--outline fam-btn--small', 'aria-label': `Apply: ${fx.text}`,
+            onclick: () => {
+              app.state.draft = applyFix(app.state.draft, fx.patch);
+              app.draftChanged();
+              app.emit('draft:replace');
+              toast('Applied: ' + fx.text);
+            } }, 'Apply')));
+      }
+      list.append(h('li', { class: 'cl-flag' },
+        h('h3', { class: 'cl-flag__title' }, f.label),
+        h('p', { class: 'cl-flag__detail' }, f.detail),
+        f.fixes.length ? fixes : (f.id === 'missing' ? null : h('p', { class: 'cl-hint' }, 'No single in-stock change fixes this cleanly. Try rebalancing two ingredients, or check the inventory.'))));
     }
-    list.append(h('li', { class: 'cl-flag' },
-      h('h3', { class: 'cl-flag__title' }, f.label),
-      h('p', { class: 'cl-flag__detail' }, f.detail),
-      f.fixes.length ? fixes : (f.id === 'missing' ? null : h('p', { class: 'cl-hint' }, 'No single in-stock change fixes this cleanly. Try rebalancing two ingredients, or check the inventory.'))));
+    box.append(list);
+    for (const n of a.notes) box.append(h('p', { class: 'cl-hint' }, n));
+    box.append(h('p', { class: 'cl-hint' }, 'Targets come from where classic specs land. A tip is a starting point, not a rule. ',
+      h('a', { href: '#settings' }, 'How this works'), '.'));
+    card.append(box);
+  } else {
+    for (const n of a.notes) card.append(h('p', { class: 'cl-hint' }, n));
   }
-  if (a.flags.length) card.append(list);
-  for (const n of a.notes) card.append(h('p', { class: 'cl-hint' }, n));
-  card.append(h('p', { class: 'cl-hint' }, 'Targets come from where classic specs land. A tip is a starting point, not a rule. ',
-    h('a', { href: '#settings' }, 'How this works'), '.'));
+
+  card.append(h('details', { class: 'cl-colorkey' },
+    h('summary', null, 'What the shaker colors mean'),
+    h('ul', null, ['green', 'purple', 'blue', 'yellow', 'red'].map((c) => {
+      const k = Object.keys(VERDICTS).find((x) => VERDICTS[x].color === c);
+      return h('li', null, h('span', { class: 'cl-dot cl-dot--' + c, 'aria-hidden': 'true' }), h('span', null, h('b', null, VERDICTS[k].label), ' · ', VERDICTS[k].say));
+    }))));
   return card;
 }
 

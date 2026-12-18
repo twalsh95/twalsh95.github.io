@@ -53,3 +53,10 @@ export function importAll(data) {
   }
   return done;
 }
+
+/* Remember when she last exported a backup (app.js nudges after 30 days). Not part of backups. */
+export function noteBackup() {
+  const meta = load('backupMeta', {}) || {};
+  save('backupMeta', { ...meta, lastBackup: Date.now(), snoozeUntil: 0 });
+  if (typeof document !== 'undefined') document.querySelectorAll('.cl-backup-nudge').forEach((n) => n.remove());
+}
