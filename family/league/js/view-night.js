@@ -58,12 +58,15 @@ function renderPick(root, ctx) {
   if (!open.length) {
     root.append(emptyState('No scheduled nights to score. Add one on the Calendar.'));
   } else {
-    root.append(h('p', { text: 'Which night are you scoring?' }));
-    root.append(h('ul', { class: 'lg-picklist' }, open.slice(0, 6).map(e => h('li', null,
+    const pick = (list) => h('ul', { class: 'lg-picklist' }, list.map(e => h('li', null,
       h('button', { class: 'lg-pick', type: 'button', onclick: () => startDraft(ctx, e) },
-        h('strong', { text: fmtDate(e.date) + (e.date === today ? ' (tonight)' : '') }),
-        h('span', { text: [e.time && fmtTime(e.time), e.host && 'at ' + e.host].filter(Boolean).join(' ') }))))));
+        h('strong', { text: fmtDate(e.date) + (e.date === today ? ' (tonight)' : e.date < today ? ' (already played)' : '') }),
+        h('span', { text: [e.time && fmtTime(e.time), e.host && 'at ' + e.host].filter(Boolean).join(' ') })))));
+    root.append(h('p', { text: 'Which night are you scoring?' }));
+    root.append(pick(open.slice(0, 6)));
+    if (open.length > 6) root.append(h('details', { class: 'lg-details' }, h('summary', null, `More nights (${open.length - 6})`), pick(open.slice(6))));
   }
+  root.append(h('p', { class: 'lg-hint', text: 'Entering nights that were already played? Add each one on the Calendar with its real date, then score it here: tap players out from last place to first.' }));
   if (ctx.state.role === 'admin' && ctx.state.nights.length) {
     root.append(h('details', { class: 'lg-details' },
       h('summary', null, 'Fix a posted night'),

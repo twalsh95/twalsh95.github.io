@@ -2,7 +2,7 @@
  * Everyone else sees the sign-in form here. */
 
 import { h, field, sheet, confirmSheet, emptyState } from './ui.js';
-import { TIEBREAKERS, pointsTable, ordinal } from './scoring.js';
+import { TIEBREAKERS, pointsTable, ordinal, computeStandings, vegasWinner, seasonClash } from './scoring.js';
 import { formatMoney, parseMoney } from './money.js';
 import { fmtDate } from './ui.js';
 
@@ -15,6 +15,7 @@ export function render(root, ctx) {
     return;
   }
   root.append(settingsForm(root, ctx));
+  root.append(seasonsPanel(ctx));
   root.append(playersPanel(ctx));
   root.append(accessPanel(ctx));
   root.append(h('section', { class: 'fam-card lg-panel' },
@@ -190,7 +191,8 @@ function settingsForm(root, ctx) {
         vegasPerNightCents: c(vegasEach, 'Vegas cut'), vegasTargetCents: c(vegasTarget, 'Vegas target'),
         payoutSplit: splitVals, payoutRoundCents: Number(roundTo.value)
       },
-      vegas: { method: (method.querySelector('input:checked') || {}).value || 'points', finalEventId: finalEv.value }
+      vegas: { method: (method.querySelector('input:checked') || {}).value || 'points', finalEventId: finalEv.value },
+      pastSeasons: s.pastSeasons || []
     };
     if (out.money.vegasPerNightCents > out.money.buyInCents) problems.push('The Vegas cut can\'t be more than the buy-in.');
     return { out, problems };
@@ -245,6 +247,112 @@ function settingsForm(root, ctx) {
 
 function group(title, open, ...children) {
   return h('details', { class: 'fam-card lg-panel lg-group', open }, h('summary', null, h('h3', { text: title })), ...children);
+}
+
+/* ---------- Seasons: start a new one, add or edit past ones ---------- */
+
+function seasonsPanel(ctx) {
+  const s = ctx.settings;
+  const past = s.pastSeasons || [];
+  return h('details', { class: 'fam-card lg-panel lg-group' },
+    h('summary', null, h('h3', { text: `Seasons${past.length ? ` (${past.length} past)` : ''}` })),
+    h('p', { class: 'lg-hint', text: 'Each season is a date range. Its nights, standings and champion stay in the record, and members can look back at them on Standings.' }),
+    h('button', { class: 'fam-btn', type: 'button', onclick: () => startNewSeason(ctx) }, 'Start a new season'),
+    h('h4', { text: 'Past seasons' }),
+    past.length ? h('ul', { class: 'lg-list' }, past.map(p => h('li', { class: 'lg-player' },
+      h('span', { class: 'lg-grow' }, p.label, h('br'),
+        h('small', { class: 'lg-muted', text: `${fmtDate(p.start)} – ${fmtDate(p.end)}${p.champion ? ' · Champion: ' + p.champion : ''}` })),
+      h('button', { class: 'fam-btn fam-btn--quiet', type: 'button', onclick: () => editPastSeason(ctx, p) }, 'Edit')))) : emptyState('None yet.'),
+    h('button', { class: 'fam-btn fam-btn--outline', type: 'button', onclick: () => editPastSeason(ctx, null) }, '+ Add a past season'),
+    h('p', { class: 'lg-hint', text: 'Joining mid-season? Add the nights already played on the Calendar with their real dates, then score each one on the Night tab. Older seasons can be added here with just their dates and champion, plus any nights you want to enter.' }));
+}
+
+const seasonId = () => 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+
+/** Close the current season (it becomes a past season with today's rules) and open a new one. */
+async function startNewSeason(ctx) {
+  const s = ctx.settings;
+  const nights = ctx.standings.nights;
+  const firstNight = nights.length ? nights[0].date : '';
+  const lastNight = nights.length ? nights[nights.length - 1].date : '';
+  const vw = vegasWinner(ctx.standings, ctx.state.nights, s);
+  const leader = vw.pids.map(pid => (ctx.state.players.find(p => p.id === pid) || {}).name).filter(Boolean).join(' & ');
+  const I = (attrs) => h('input', attrs);
+  const oldLabel = I({ type: 'text', maxlength: 40, value: s.season.label || '' });
+  const oldStart = I({ type: 'date', value: s.season.start || firstNight });
+  const oldEnd = I({ type: 'date', value: s.season.end || lastNight });
+  const champ = I({ type: 'text', maxlength: 80, value: leader });
+  const newLabel = I({ type: 'text', maxlength: 40, value: '' });
+  const newStart = I({ type: 'date', value: '' });
+  const newEnd = I({ type: 'date', value: '' });
+  const err = h('p', { class: 'lg-error', role: 'alert' });
+  await sheet('Start a new season', (close) => h('form', { class: 'lg-form', onsubmit: async (e) => {
+    e.preventDefault();
+    const os = oldStart.value, oe = oldEnd.value, ns = newStart.value;
+    if (!os || !oe) { err.textContent = 'Give the season that\'s ending a start and an end date.'; return; }
+    if (oe < os) { err.textContent = 'The ending season finishes before it starts.'; return; }
+    if (!ns) { err.textContent = 'Give the new season a start date.'; return; }
+    if (ns <= oe) { err.textContent = 'The new season has to start after the old one ends.'; return; }
+    if (newEnd.value && newEnd.value < ns) { err.textContent = 'The new season ends before it starts.'; return; }
+    const clash = seasonClash(os, oe, s.pastSeasons, null, null);
+    if (clash) { err.textContent = `Those dates overlap ${clash}.`; return; }
+    const archived = { id: seasonId(), label: oldLabel.value.trim() || os.slice(0, 4) + ' season', start: os, end: oe,
+      champion: champ.value.trim(), notes: '', season: { ...s.season }, scoring: s.scoring, vegas: s.vegas };
+    try {
+      await ctx.api.saveSettings({ ...s,
+        season: { ...s.season, label: newLabel.value.trim(), start: ns, end: newEnd.value },
+        vegas: { ...s.vegas, finalEventId: '' },
+        pastSeasons: [archived, ...(s.pastSeasons || [])] });
+      ctx.toast('New season started.'); close(true); ctx.refresh();
+    } catch (ex) { err.textContent = ex.message; }
+  } },
+    h('p', { class: 'lg-hint', text: 'The season that\'s ending keeps its nights, standings and scoring rules. The new one starts with everyone on 0 points; players, settings, rules and money carry over.' }),
+    h('h4', { text: 'Season that\'s ending' }),
+    field('Name', oldLabel),
+    h('div', { class: 'lg-row2' }, field('Started', oldStart), field('Ended', oldEnd)),
+    field('Champion', champ, leader ? 'Filled in with the current leader. Change it if needed.' : 'Who won it (optional).'),
+    h('h4', { text: 'New season' }),
+    field('Name', newLabel),
+    h('div', { class: 'lg-row2' }, field('Starts', newStart), field('Ends', newEnd)),
+    err,
+    h('div', { class: 'lg-actions' }, h('button', { class: 'fam-btn lg-wide', type: 'submit' }, 'Start the new season'))));
+}
+
+/** Add an older season, or edit / delete one. A new past season is scored with today's rules. */
+async function editPastSeason(ctx, p) {
+  const s = ctx.settings;
+  const I = (attrs) => h('input', attrs);
+  const label = I({ type: 'text', maxlength: 40, value: p ? p.label : '' });
+  const start = I({ type: 'date', value: p ? p.start : '' });
+  const end = I({ type: 'date', value: p ? p.end : '' });
+  const champ = I({ type: 'text', maxlength: 80, value: p ? p.champion : '' });
+  const notes = h('textarea', { rows: 3, maxlength: 500 }, p ? p.notes : '');
+  const err = h('p', { class: 'lg-error', role: 'alert' });
+  const others = (s.pastSeasons || []).filter(x => !p || x.id !== p.id);
+  const save = (list) => ctx.api.saveSettings({ ...s, pastSeasons: list });
+  await sheet(p ? 'Edit past season' : 'Add a past season', (close) => h('form', { class: 'lg-form', onsubmit: async (e) => {
+    e.preventDefault();
+    if (!start.value || !end.value) { err.textContent = 'A past season needs a start and an end date.'; return; }
+    if (end.value < start.value) { err.textContent = 'The season ends before it starts.'; return; }
+    const clash = seasonClash(start.value, end.value, others, s.season, null);
+    if (clash) { err.textContent = `Those dates overlap ${clash}.`; return; }
+    const item = { ...(p || { id: seasonId(), season: { ...s.season }, scoring: s.scoring, vegas: { ...s.vegas, finalEventId: '' } }),
+      label: label.value.trim(), start: start.value, end: end.value, champion: champ.value.trim(), notes: notes.value };
+    try { await save([item, ...others]); ctx.toast(p ? 'Season saved.' : 'Past season added.'); close(true); ctx.refresh(); }
+    catch (ex) { err.textContent = ex.message; }
+  } },
+    field('Name', label),
+    h('div', { class: 'lg-row2' }, field('Started', start), field('Ended', end)),
+    field('Champion', champ, 'Who won it, if you know.'),
+    field('Notes', notes, 'Anything worth remembering: where the final was, the Vegas trip, a famous hand.'),
+    p ? null : h('p', { class: 'lg-hint', text: 'It\'s scored with the current points settings. To fill in its nights, add them on the Calendar with their real dates and score them on the Night tab.' }),
+    err,
+    h('div', { class: 'lg-actions' },
+      p ? h('button', { class: 'fam-btn fam-btn--outline lg-btn--danger', type: 'button', onclick: async () => {
+        if (!(await confirmSheet('Delete this season?', `"${p.label}" is removed from the list. Its nights aren't deleted; any that fall inside the current season's dates will count for it.`, 'Delete', true))) return;
+        try { await save(others); ctx.toast('Season deleted.'); close(true); ctx.refresh(); } catch (ex) { err.textContent = ex.message; }
+      } }, 'Delete') : null,
+      h('button', { class: 'fam-btn lg-grow', type: 'submit' }, 'Save'))));
 }
 
 /* ---------- Players ---------- */

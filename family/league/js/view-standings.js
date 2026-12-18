@@ -1,26 +1,53 @@
 /* Standings tab and per-player history. Everything is computed from posted nights (scoring.js). */
 
 import { h, fmtDate, fmtPoints, emptyState } from './ui.js';
-import { vegasWinner, ordinal, TIEBREAKERS } from './scoring.js';
+import { vegasWinner, ordinal, TIEBREAKERS, pastSeasonStandings } from './scoring.js';
 
 export function render(root, ctx) {
   if (ctx.route.name === 'player') return renderPlayer(root, ctx, ctx.route.arg);
-  const { settings, standings, state } = ctx;
+  const { state } = ctx;
+  const pastList = ctx.settings.pastSeasons || [];
+  const past = ctx.route.name === 'season' ? pastList.find(p => p.id === ctx.route.arg) : null;
+  // a past season is shown with the rules it was scored with
+  const settings = past ? { ...ctx.settings, season: { ...past.season, label: past.label }, scoring: past.scoring, vegas: past.vegas } : ctx.settings;
+  const standings = past ? pastSeasonStandings(state.players, state.nights, past) : ctx.standings;
   const season = settings.season;
   const played = standings.nights.length;
 
   root.append(h('div', { class: 'lg-titlerow' },
     h('h2', { text: 'Standings' }),
-    h('span', { class: 'lg-sub', text: (season.label || 'Season') + (season.nights ? ` · night ${played} of ${season.nights}` : ` · ${played} night${played === 1 ? '' : 's'}`) })));
+    h('span', { class: 'lg-sub', text: (season.label || 'Season') + (past
+      ? ` · ${played} night${played === 1 ? '' : 's'}`
+      : season.nights ? ` · night ${played} of ${season.nights}` : ` · ${played} night${played === 1 ? '' : 's'}`) })));
 
-  const vw = vegasWinner(standings, state.nights, settings);
-  const names = vw.pids.map(pid => nameOf(state.players, pid));
-  root.append(h('a', { class: 'fam-card lg-vegas-mini', href: '#money' },
-    h('span', { class: 'lg-chip', 'aria-hidden': 'true' }, '♠'),
-    h('span', null,
-      h('strong', { text: vw.method === 'finalNight' ? 'Vegas: final night' : 'Vegas race' }),
-      h('br'),
-      h('span', { text: names.length ? `${names.join(' & ')}: ${vw.note.toLowerCase()}` : vw.note }))));
+  if (pastList.length) {
+    root.append(h('nav', { class: 'lg-toc', 'aria-label': 'Seasons' },
+      h('a', { class: 'fam-badge' + (past ? '' : ' is-current'), href: '#standings', 'aria-current': past ? null : 'page' }, 'This season'),
+      pastList.map(p => h('a', { class: 'fam-badge' + (past && past.id === p.id ? ' is-current' : ''), href: '#season/' + encodeURIComponent(p.id), 'aria-current': past && past.id === p.id ? 'page' : null }, p.label))));
+  }
+
+  if (past) {
+    root.append(h('div', { class: 'fam-card lg-vegas-mini' },
+      h('span', { class: 'lg-chip', 'aria-hidden': 'true' }, '♛'),
+      h('span', null,
+        h('strong', { text: past.champion ? 'Champion: ' + past.champion : 'Season over' }),
+        h('br'),
+        h('span', { text: `${fmtDate(past.start)} – ${fmtDate(past.end)}` }))));
+    if (past.notes) root.append(h('p', { class: 'lg-hint', text: past.notes }));
+    if (!played) {
+      root.append(emptyState('No nights were entered for this season.'));
+      return;
+    }
+  } else {
+    const vw = vegasWinner(standings, state.nights, settings);
+    const names = vw.pids.map(pid => nameOf(state.players, pid));
+    root.append(h('a', { class: 'fam-card lg-vegas-mini', href: '#money' },
+      h('span', { class: 'lg-chip', 'aria-hidden': 'true' }, '♠'),
+      h('span', null,
+        h('strong', { text: vw.method === 'finalNight' ? 'Vegas: final night' : 'Vegas race' }),
+        h('br'),
+        h('span', { text: names.length ? `${names.join(' & ')}: ${vw.note.toLowerCase()}` : vw.note }))));
+  }
 
   if (!standings.rows.length) {
     root.append(emptyState('No players yet. The commissioner can add them in Settings.'));

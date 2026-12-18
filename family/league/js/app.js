@@ -11,7 +11,7 @@ import * as rulesView from './view-rules.js';
 import * as settingsView from './view-settings.js';
 
 const VIEWS = {
-  standings: standingsView, player: standingsView, calendar: calendarView,
+  standings: standingsView, player: standingsView, season: standingsView, calendar: calendarView,
   night: nightView, money: moneyView, rules: rulesView, settings: settingsView
 };
 
@@ -53,7 +53,7 @@ function setTitle(state) {
 }
 
 function renderNav() {
-  const active = app.route.name === 'player' ? 'standings' : app.route.name;
+  const active = app.route.name === 'player' || app.route.name === 'season' ? 'standings' : app.route.name;
   document.querySelectorAll('.lg-tabbar a').forEach(a => {
     if (a.dataset.tab === active) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');

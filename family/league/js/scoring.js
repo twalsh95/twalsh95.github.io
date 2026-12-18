@@ -183,7 +183,10 @@ export function compareRows(a, b, tiebreakers) {
 export function computeStandings(players, nights, settings) {
   const season = (settings && settings.season) || {};
   const scoring = (settings && settings.scoring) || {};
-  const counted = seasonNights(nights, season);
+  // nights inside a past season's dates belong to that season, never the current one
+  const past = (settings && Array.isArray(settings.pastSeasons)) ? settings.pastSeasons : [];
+  const counted = seasonNights(nights, season)
+    .filter(n => !past.some(p => p.start && p.end && n.date >= p.start && n.date <= p.end));
   const scored = counted.map(n => ({ night: n, rows: scoreNight(n, scoring) }));
 
   const byPid = new Map();
@@ -255,6 +258,20 @@ export function computeStandings(players, nights, settings) {
     }
   });
   return { rows: out, nights: counted };
+}
+
+/** Standings for one past season, scored with the settings it was saved with. */
+export function pastSeasonStandings(players, nights, past) {
+  return computeStandings(players, nights, { season: past.season, scoring: past.scoring, vegas: past.vegas, pastSeasons: [] });
+}
+
+/** Does a new or edited season's date range overlap another one? Returns the clashing label or ''. */
+export function seasonClash(start, end, pastSeasons, currentSeason, ignoreId) {
+  const overlaps = (a1, a2, b1, b2) => a1 <= (b2 || '9999-12-31') && (b1 || '0000-01-01') <= a2;
+  const hit = (pastSeasons || []).find(p => p.id !== ignoreId && overlaps(start, end, p.start, p.end));
+  if (hit) return hit.label;
+  if (currentSeason && currentSeason.start && overlaps(start, end, currentSeason.start, currentSeason.end)) return currentSeason.label || 'the current season';
+  return '';
 }
 
 /** Who is in line for (or has won) the Vegas prize.

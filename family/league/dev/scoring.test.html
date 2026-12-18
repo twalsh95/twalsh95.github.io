@@ -270,6 +270,26 @@ eq('min 3: prize goes to the best qualified player', S.vegasWinner(q3, qNights, 
 const q9 = S.computeStandings(qPlayers, qNights, qSet(9));
 eq('nobody qualified yet', S.vegasWinner(q9, qNights, qSet(9)).pids, []);
 
+group('Past seasons');
+const psRaw = [{ id: 'old', label: '2025', start: '2025-01-01', end: '2025-12-31', champion: 'Al', scoring: { table: [3, 2, 1] } },
+  { id: 'bad', start: '2025-05-01' }, { label: 'backwards', start: '2024-05-01', end: '2024-01-01' }];
+const psN = normalizeSettings({ pastSeasons: psRaw, scoring: { table: [10, 5, 2] } });
+eq('incomplete or backwards past seasons are dropped', psN.pastSeasons.map(p => p.id), ['old']);
+eq('a past season keeps its own scoring', psN.pastSeasons[0].scoring.table, [3, 2, 1]);
+eq('no past seasons by default', normalizeSettings({}).pastSeasons, []);
+const psNights = [
+  { eventId: 'o1', date: '2025-06-01', finish: [{ pid: 'a', place: 1 }, { pid: 'b', place: 2 }] },
+  { eventId: 'n1', date: '2026-02-01', finish: [{ pid: 'b', place: 1 }, { pid: 'a', place: 2 }] }];
+const psCur = S.computeStandings(qPlayers, psNights, psN);
+eq('current season (no dates) skips nights inside a past season', psCur.nights.map(n => n.eventId), ['n1']);
+const psOld = S.pastSeasonStandings(qPlayers, psNights, psN.pastSeasons[0]);
+eq('past season counts only its own nights', psOld.nights.map(n => n.eventId), ['o1']);
+eq('past season scored with its own table', psOld.rows.find(r => r.pid === 'a').points, 3);
+eq('overlap with a past season is caught', S.seasonClash('2025-11-01', '2026-01-31', psN.pastSeasons, null, null), '2025');
+eq('no overlap', S.seasonClash('2024-01-01', '2024-12-31', psN.pastSeasons, null, null), '');
+eq('overlap with the current season is caught', S.seasonClash('2026-01-01', '2026-03-01', [], { label: 'Now', start: '2026-02-01', end: '' }, null), 'Now');
+eq('editing a season does not clash with itself', S.seasonClash('2025-02-01', '2025-11-30', psN.pastSeasons, null, 'old'), '');
+
 group('Rules with blank settings');
 eq('blank setting drops its line', fillRules('Buy-in is {buyIn}.\nDues are {dues}.', { buyIn: '$20.00', dues: '' }).text, 'Buy-in is $20.00.');
 eq('bracket text is hidden', fillRules('Starting stack: [to be set].\n\nBe nice.', {}).text, 'Be nice.');

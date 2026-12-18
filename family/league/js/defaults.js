@@ -43,7 +43,8 @@ export const DEFAULT_SETTINGS = {
   vegas: {
     method: 'points',       // 'points' | 'finalNight'
     finalEventId: ''
-  }
+  },
+  pastSeasons: []           // closed seasons, newest first (normalizePastSeasons)
 };
 
 /* Each sentence that uses a {setting} is on its own line: if that setting is blank, the line is
@@ -123,6 +124,33 @@ export function normalizeSettings(input) {
     vegas: {
       method: v.method === 'finalNight' ? 'finalNight' : 'points',
       finalEventId: str(v.finalEventId, 100, '')
-    }
+    },
+    pastSeasons: normalizePastSeasons(s.pastSeasons)
   };
+}
+
+/* Past seasons: a closed date range scored with the rules it had then. Nights inside a past
+ * season's dates belong to it and never count for the current season.
+ * { id, label, start, end, champion, notes, season: {...}, scoring: {...}, vegas: {...} } */
+export function normalizePastSeasons(list) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  list.slice(0, 40).forEach((p, i) => {
+    if (!p || typeof p !== 'object') return;
+    const start = date(p.start), end = date(p.end);
+    if (!start || !end || end < start) return;
+    const inner = normalizeSettings({ season: p.season || {}, scoring: p.scoring || {}, vegas: p.vegas || {} });
+    out.push({
+      id: str(p.id, 40, '').replace(/[^A-Za-z0-9_-]/g, '') || 'season' + i,
+      label: str(p.label, 40, '').trim() || start.slice(0, 4) + ' season',
+      start, end,
+      champion: str(p.champion, 80, '').trim(),
+      notes: str(p.notes, 500, ''),
+      season: { label: '', start, end, nights: inner.season.nights, dropWorst: inner.season.dropWorst,
+        dropIncludesAbsences: inner.season.dropIncludesAbsences, minNights: inner.season.minNights },
+      scoring: inner.scoring,
+      vegas: inner.vegas
+    });
+  });
+  return out.sort((a, b) => (a.start < b.start ? 1 : -1));   // newest first
 }
