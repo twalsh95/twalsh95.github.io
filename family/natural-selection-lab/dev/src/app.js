@@ -186,19 +186,7 @@
   /* ---------- gift mode (family hub only) ---------- */
   (function gift() {
     if (!GIFT) return;
-    var dlg = document.getElementById('gift');
-    // the note stays hidden until its placeholder text is replaced with a real message
-    var ready = !/\[[^\]]*\]/.test(dlg.textContent);
     document.getElementById('back-hub').hidden = false;
-    if (!ready) return;
-    document.querySelectorAll('.gift-only').forEach(function (el) { el.hidden = false; });
-    document.getElementById('gift-open').addEventListener('click', function () { dlg.showModal(); });
-    document.getElementById('gift-close').addEventListener('click', function () { dlg.close(); });
-    var seen = null; try { seen = localStorage.getItem('family:natural-selection-lab:gift-seen'); } catch (e) { /* ignore */ }
-    if (!seen && dlg.showModal) {
-      dlg.showModal();
-      dlg.addEventListener('close', function () { try { localStorage.setItem('family:natural-selection-lab:gift-seen', '1'); } catch (e) { /* ignore */ } }, { once: true });
-    }
   })();
 
   /* ---------- SVG drawing ---------- */

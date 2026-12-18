@@ -2,39 +2,39 @@
   "apps": [
     {
       "label": "For Mom",
-      "title": "Something's on its way",
+      "title": "Natural Selection Lab",
       "slug": "natural-selection-lab",
       "hash": "gift",
       "status": "live",
-      "description": "Wrapping is still in progress."
+      "description": "Run populations through changing worlds and watch evolution happen, with field notes and a report."
     },
     {
       "label": "For Dad",
-      "title": "Something's on its way",
+      "title": "League Night",
       "slug": "league",
-      "status": "coming-soon",
-      "description": "Wrapping is still in progress."
+      "status": "live",
+      "description": "The league's home: standings, the calendar, game night, the money and the rules, all in one place."
     },
     {
       "label": "For my fiancée",
-      "title": "Something's on its way",
+      "title": "Cocktail Lab",
       "slug": "cocktail-lab",
       "status": "live",
-      "description": "Wrapping is still in progress."
+      "description": "Build drinks in the shaker, see how balanced they are, keep your recipes and track your bar."
     },
     {
       "label": "For my brother",
-      "title": "Something's on its way",
+      "title": "Your studio",
       "slug": "brother",
       "status": "live",
-      "description": "Wrapping is still in progress."
+      "description": "Light Lab, Narrative Studio, a claymation studio and The Table, all under one roof."
     },
     {
       "label": "For my sister",
-      "title": "Something's on its way",
+      "title": "Bench",
       "slug": "bench",
       "status": "live",
-      "description": "Wrapping is still in progress."
+      "description": "Your projects, measurements and sketchbook, with figures drawn to anyone's measurements and the sewing maths done for you."
     }
   ]
 }

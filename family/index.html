@@ -44,6 +44,9 @@
     .hub-card--soon .hub-card__title { color: var(--fam-ink-soft); }
     .hub-card--soon .fam-badge { align-self: flex-start; margin-top: auto; }
 
+    /* One note for everyone, above the cards. Hidden while it still has [placeholder] text. */
+    .hub-note { margin: 0 0 var(--fam-space-5); background: var(--fam-surface); border: 1px solid var(--fam-line); border-radius: var(--fam-radius); overflow: hidden; box-shadow: var(--fam-shadow); }
+    .hub-note .fam-gift__body h2 { margin-top: 0; }
     .hub-msg { text-align: center; color: var(--fam-ink-soft); }
     .hub-foot { text-align: center; color: var(--fam-ink-soft); font-size: 0.875rem; margin-top: var(--fam-space-6); }
   </style>
@@ -56,6 +59,20 @@
       <p>A little something for each of you. Find your card and tap it to open.</p>
     </header>
 
+    <!-- CHANGE: the note to everyone. Line breaks inside the message are kept, so write it like a card.
+         It stays hidden until every [bracketed placeholder] is replaced.
+         REMINDER: this repo is public, so anyone can read this message on GitHub. -->
+    <section class="hub-note" id="hub-note" aria-labelledby="hub-note-heading" hidden>
+      <div class="fam-gift__ribbon" aria-hidden="true"></div>
+      <div class="fam-gift__body">
+        <h2 id="hub-note-heading">[To all of you]</h2>
+        <p class="fam-gift__message">[Your message goes here.]
+
+[A second paragraph, if you like.]</p>
+        <p class="fam-gift__sign">[Love, me]</p>
+      </div>
+    </section>
+
     <ul class="hub-list" id="apps" aria-live="polite"></ul>
     <noscript><p class="hub-msg">Turn on JavaScript to see your gifts.</p></noscript>
 
@@ -65,6 +82,9 @@
   <script src="shared/family.js"></script>
   <script>
     (function () {
+      var note = document.getElementById('hub-note');
+      if (note && !/\[[^\]]*\]/.test(note.textContent)) note.hidden = false;
+
       var list = document.getElementById('apps');
       var el = Family.el;
 

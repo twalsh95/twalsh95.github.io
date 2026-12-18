@@ -152,7 +152,6 @@ function registerServiceWorker() {
 }
 
 export async function start() {
-  window.Family.giftCard();
   app.route = parseRoute();
   window.addEventListener('hashchange', onRoute);
   try {

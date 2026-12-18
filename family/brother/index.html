@@ -82,24 +82,8 @@
       <span aria-hidden="true">&larr;</span> All gifts
     </a>
     <h1 class="fam-header__title">Your studio</h1>
-    <button class="fam-btn fam-btn--quiet" type="button" data-gift-open aria-label="Read the note again">
-      <span aria-hidden="true">&#9993;</span>
-    </button>
   </header>
 
-  <!-- Gift card: shows on the first visit, and again from the envelope button. -->
-  <dialog class="fam-gift" aria-labelledby="gift-heading">
-    <div class="fam-gift__ribbon" aria-hidden="true"></div>
-    <div class="fam-gift__body">
-      <!-- CHANGE: the greeting, message and sign-off -->
-      <h2 id="gift-heading">Merry Christmas!</h2>
-      <p class="fam-gift__message">[Your message goes here.]
-
-[A second line, if you like.]</p>
-      <p class="fam-gift__sign">[Love, me]</p>
-      <button class="fam-btn" type="button" data-gift-close autofocus>Open my gift</button>
-    </div>
-  </dialog>
 
   <main class="fam-wrap">
     <section class="studio-intro">
@@ -157,7 +141,6 @@
   <script src="../shared/family.js"></script>
   <script>
     Family.ready(function () {
-      Family.giftCard();
 
       var list = document.getElementById('apps');
       var el = Family.el;

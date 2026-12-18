@@ -3,7 +3,7 @@
  * Cache-first from a versioned app-shell cache, so the app opens instantly and works offline
  * once it has loaded. All files update together: after changing any file, bump VERSION so
  * devices fetch the new set. Her work is in IndexedDB and is never touched here. */
-const VERSION = '2026-12-18-1';
+const VERSION = '2026-12-18-hub-note';
 const CACHE = 'bench-' + VERSION;
 
 const SHELL = [

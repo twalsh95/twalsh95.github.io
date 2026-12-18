@@ -294,7 +294,6 @@ td.num { text-align: right; }
       <a class="btn btn--quiet gift-only" id="back-hub" href="../" hidden><span aria-hidden="true">&larr;</span> All gifts</a>
       <p class="top__title"><button class="linkish" type="button" data-go="home">Natural Selection Lab</button></p>
       <div class="top__tools">
-        <button class="btn btn--quiet gift-only" type="button" id="gift-open" hidden aria-label="Read the note again"><span aria-hidden="true">&#9993;</span></button>
         <button class="btn btn--quiet" type="button" data-go="notes">Field notes</button>
         <button class="btn btn--quiet" type="button" data-go="report">My report</button>
         <details class="menu">
@@ -317,17 +316,6 @@ td.num { text-align: right; }
     </div>
   </header>
 
-  <dialog class="gift" id="gift" aria-labelledby="gift-heading">
-    <div class="gift__ribbon" aria-hidden="true"></div>
-    <div class="gift__body">
-      <h2 id="gift-heading">Merry Christmas, Mom!</h2>
-      <p class="gift__message">[Your message goes here.]
-
-[A second line, if you like.]</p>
-      <p class="gift__sign">[Love, me]</p>
-      <button class="btn btn--primary" type="button" id="gift-close" autofocus>Open my gift</button>
-    </div>
-  </dialog>
 
   <main id="main" class="wrap" tabindex="-1"></main>
   <div id="live" class="sr-only" aria-live="polite"></div>
@@ -2105,19 +2093,7 @@ td.num { text-align: right; }
   /* ---------- gift mode (family hub only) ---------- */
   (function gift() {
     if (!GIFT) return;
-    var dlg = document.getElementById('gift');
-    // the note stays hidden until its placeholder text is replaced with a real message
-    var ready = !/\[[^\]]*\]/.test(dlg.textContent);
     document.getElementById('back-hub').hidden = false;
-    if (!ready) return;
-    document.querySelectorAll('.gift-only').forEach(function (el) { el.hidden = false; });
-    document.getElementById('gift-open').addEventListener('click', function () { dlg.showModal(); });
-    document.getElementById('gift-close').addEventListener('click', function () { dlg.close(); });
-    var seen = null; try { seen = localStorage.getItem('family:natural-selection-lab:gift-seen'); } catch (e) { /* ignore */ }
-    if (!seen && dlg.showModal) {
-      dlg.showModal();
-      dlg.addEventListener('close', function () { try { localStorage.setItem('family:natural-selection-lab:gift-seen', '1'); } catch (e) { /* ignore */ } }, { once: true });
-    }
   })();
 
   /* ---------- SVG drawing ---------- */

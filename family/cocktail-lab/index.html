@@ -34,26 +34,8 @@
     <!-- CHANGE: the app's name -->
     <h1 class="fam-header__title">Cocktail Lab</h1>
     <a class="fam-btn fam-btn--quiet cl-help-btn" href="#help" aria-label="Guide and help"><span aria-hidden="true">?</span></a>
-    <button class="fam-btn fam-btn--quiet" type="button" data-gift-open aria-label="Read the note again">
-      <span aria-hidden="true">&#9993;</span>
-    </button>
   </header>
 
-  <!-- Gift card intro: shows on the first visit, and again from the envelope button. -->
-  <dialog class="fam-gift" aria-labelledby="gift-heading">
-    <div class="fam-gift__ribbon" aria-hidden="true"></div>
-    <div class="fam-gift__body">
-      <!-- CHANGE: the greeting, message and sign-off.
-           REMINDER: this repo is public, so anyone can read this message on GitHub. -->
-      <h2 id="gift-heading">Merry Christmas!</h2>
-      <!-- Line breaks inside this paragraph are kept, so you can write it like a card. -->
-      <p class="fam-gift__message">[Your message goes here.]
-
-[A second line, if you like.]</p>
-      <p class="fam-gift__sign">[Love, me]</p>
-      <button class="fam-btn" type="button" data-gift-close autofocus>Open my gift</button>
-    </div>
-  </dialog>
 
   <main class="fam-wrap app" id="app">
     <!-- ============ APP CODE GOES HERE ============ -->
@@ -78,7 +60,6 @@
   <script src="../shared/family.js"></script>
   <script>
     Family.ready(function () {
-      Family.giftCard();   // remembered per page; pass { always: true } to show it every visit
 
     });
   </script>
