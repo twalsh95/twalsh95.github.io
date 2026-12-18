@@ -50,6 +50,13 @@
     if (!dialog) return;
     var key = 'gift-seen:' + (opts.key || location.pathname);
 
+    // A note that still has [placeholder] text stays hidden, along with its "read again" buttons,
+    // until a real message is written in.
+    if (/\[[^\]]*\]/.test(dialog.textContent)) {
+      document.querySelectorAll('[data-gift-open]').forEach(function (b) { b.hidden = true; b.style.display = 'none'; });
+      return;
+    }
+
     function open() {
       if (typeof dialog.showModal === 'function') {
         if (!dialog.open) dialog.showModal();

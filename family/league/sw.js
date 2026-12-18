@@ -3,7 +3,7 @@
  * Caches the app shell so the app opens with no signal. It only handles same-origin GETs inside
  * this folder: Firestore and sign-in traffic go to Google's servers and are never touched here
  * (Firestore keeps its own offline copy in IndexedDB). After changing any app file, bump VERSION. */
-const VERSION = '2026-12-17-1';
+const VERSION = '2026-12-17-gift';
 const CACHE = 'league-' + VERSION;
 
 const SHELL = [
