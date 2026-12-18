@@ -2,24 +2,31 @@
  * {placeholders} pull numbers from Settings so the rules never drift from the real settings. */
 
 import { h, sheet, field, confirmSheet } from './ui.js';
-import { renderRich, fillPlaceholders } from './richtext.js';
+import { renderRich, fillRules } from './richtext.js';
 import { describeScoring, TIEBREAKERS } from './scoring.js';
 import { formatMoney } from './money.js';
 import { DEFAULT_RULES } from './defaults.js';
 
+/* Values for {placeholders}. A setting that is blank or zero gives '', and fillRules() then leaves
+ * out the whole line that uses it, so a league can skip anything it doesn't do. */
 export function ruleVars(settings) {
   const m = settings.money, cur = m.currency;
   const sched = { none: '', season: ' per season', monthly: ' per month', nightly: ' per night played' }[m.duesSchedule];
+  const cash = (c) => (c ? formatMoney(c, cur) : '');
+  const count = (n) => (n ? String(n) : '');
   return {
     leagueName: settings.name,
-    buyIn: m.buyInCents ? formatMoney(m.buyInCents, cur) : '[not set]',
-    vegasPerNight: m.vegasPerNightCents ? formatMoney(m.vegasPerNightCents, cur) : 'None',
-    dues: m.duesSchedule !== 'none' && m.duesCents ? formatMoney(m.duesCents, cur) + sched : 'none',
-    vegasTarget: m.vegasTargetCents ? formatMoney(m.vegasTargetCents, cur) : '[not set]',
-    dropWorst: String(settings.season.dropWorst),
-    seasonNights: String(settings.season.nights),
-    cashPlaces: String(settings.scoring.cashPlaces),
-    payoutSplit: m.payoutSplit.map(p => p + '%').join(' / '),
+    buyIn: cash(m.buyInCents),
+    rebuy: cash(m.rebuyCents),
+    addOn: cash(m.addOnCents),
+    vegasPerNight: cash(m.vegasPerNightCents),
+    dues: m.duesSchedule !== 'none' && m.duesCents ? formatMoney(m.duesCents, cur) + sched : '',
+    vegasTarget: cash(m.vegasTargetCents),
+    dropWorst: count(settings.season.dropWorst),
+    seasonNights: count(settings.season.nights),
+    minNights: count(settings.season.minNights),
+    cashPlaces: count(settings.scoring.cashPlaces),
+    payoutSplit: m.payoutSplit.length ? m.payoutSplit.map(p => p + '%').join(' / ') : '',
     tiebreakers: settings.scoring.tiebreakers.map((k, i) => `${i + 1}. ${TIEBREAKERS[k].label}`).join('\n') || 'Tied players share the place.',
     vegasMethod: settings.vegas.method === 'finalNight'
       ? 'The Vegas trip goes to the winner of the final night.'
@@ -37,18 +44,26 @@ export function render(root, ctx) {
     admin ? h('button', { class: 'fam-btn fam-btn--outline', type: 'button', onclick: () => editSection(ctx, rules, -1) }, '+ Section') : null));
 
   root.append(h('nav', { class: 'lg-toc', 'aria-label': 'Rule sections' },
-    rules.sections.map(s => h('a', { class: 'fam-badge', href: '#rules', onclick: (e) => {
+    rules.sections.filter(s => admin || s.id === 'scoring' || fillRules(s.body, vars).text).map(s => h('a', { class: 'fam-badge', href: '#rules', onclick: (e) => {
       e.preventDefault();
       const t = document.getElementById('rule-' + s.id);
       if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } }, s.title))));
 
   rules.sections.forEach((s, i) => {
+    const filled = fillRules(s.body, vars);
+    const empty = !filled.text && s.id !== 'scoring';   // scoring always has the automatic summary
+    if (empty && !admin) return;                         // nothing filled in yet: members don't see it
     const sec = h('section', { class: 'fam-card lg-rule', id: 'rule-' + s.id, 'aria-labelledby': 'rh-' + s.id },
       h('div', { class: 'lg-titlerow' },
         h('h3', { id: 'rh-' + s.id, text: s.title }),
         admin ? h('button', { class: 'fam-btn fam-btn--quiet', type: 'button', 'aria-label': 'Edit ' + s.title, onclick: () => editSection(ctx, rules, i) }, 'Edit') : null),
-      h('div', { class: 'lg-rich' }, renderRich(fillPlaceholders(s.body, vars))));
+      h('div', { class: 'lg-rich' }, renderRich(filled.text)));
+    if (admin && (empty || filled.hidden)) {
+      sec.append(h('p', { class: 'lg-hint lg-hidden-note', text: empty
+        ? 'Hidden from the league: nothing is filled in yet. Tap Edit to add text, or delete the section if your league doesn\'t use it.'
+        : `${filled.hidden} line${filled.hidden === 1 ? '' : 's'} hidden from the league: a setting it uses is blank, or it still has [bracketed] text to fill in.` }));
+    }
     if (s.id === 'scoring') {
       sec.append(h('div', { class: 'lg-auto' },
         h('p', { class: 'lg-eyebrow', text: 'How points work (from the current settings)' }),
@@ -75,7 +90,11 @@ async function editSection(ctx, rules, index) {
   const body = h('textarea', { rows: 12, maxlength: 8000, class: 'lg-mono' }, s.body);
   const preview = h('div', { class: 'lg-rich lg-preview' });
   const vars = ruleVars(ctx.settings);
-  const draw = () => preview.replaceChildren(renderRich(fillPlaceholders(body.value, vars)));
+  const draw = () => {
+    const f = fillRules(body.value, vars);
+    preview.replaceChildren(renderRich(f.text));
+    if (f.hidden) preview.append(h('p', { class: 'lg-hint', text: `${f.hidden} line${f.hidden === 1 ? '' : 's'} won't show to the league yet (a blank setting or [bracketed] text).` }));
+  };
   body.addEventListener('input', draw);
   draw();
   const err = h('p', { class: 'lg-error', role: 'alert' });

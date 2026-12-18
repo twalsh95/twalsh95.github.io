@@ -78,14 +78,27 @@ export function splitPot(potCents, percents, roundCents) {
   return shares;
 }
 
-/** What one night brings in: buy-ins, the Vegas cut, and the prize pot. */
-export function nightPot(playerCount, money) {
+/** Total count in a { pid: n } map (rebuys or add-ons), ignoring junk. */
+export function countAll(map) {
+  return Object.values(map || {}).reduce((s, v) => s + Math.max(0, Math.round(Number(v) || 0)), 0);
+}
+
+/** What one night brings in: buy-ins, the Vegas cut, rebuys and add-ons, and the prize pot.
+ *  extras: { rebuys: { pid: n }, addOns: { pid: n } }. Rebuys and add-ons go to the prize pot
+ *  (the Vegas cut comes from buy-ins only). Leagues with no rebuy/add-on price ignore them. */
+export function nightPot(playerCount, money, extras) {
   const n = Math.max(0, playerCount || 0);
-  const buyIn = Math.max(0, Math.round(Number(money && money.buyInCents) || 0));
-  const vegasEach = Math.min(buyIn, Math.max(0, Math.round(Number(money && money.vegasPerNightCents) || 0)));
+  const cents = (v) => Math.max(0, Math.round(Number(v) || 0));
+  const buyIn = cents(money && money.buyInCents);
+  const vegasEach = Math.min(buyIn, cents(money && money.vegasPerNightCents));
   const buyInsCents = n * buyIn;
   const vegasCents = n * vegasEach;
-  return { buyInsCents, vegasCents, potCents: buyInsCents - vegasCents };
+  const rebuyCount = cents(money && money.rebuyCents) ? countAll(extras && extras.rebuys) : 0;
+  const addOnCount = cents(money && money.addOnCents) ? countAll(extras && extras.addOns) : 0;
+  const rebuysCents = rebuyCount * cents(money && money.rebuyCents);
+  const addOnsCents = addOnCount * cents(money && money.addOnCents);
+  return { buyInsCents, vegasCents, rebuyCount, addOnCount, rebuysCents, addOnsCents,
+    potCents: buyInsCents - vegasCents + rebuysCents + addOnsCents };
 }
 
 /** Summarise the ledger.
@@ -127,10 +140,21 @@ export function summarize(players, ledger, settings, nightsPlayedByPid, today) {
  *  the first listed). */
 export function nightLedgerEntries(night, rowsByPlace, money) {
   const n = rowsByPlace.length;
-  const pot = nightPot(n, money);
+  const extras = { rebuys: night.rebuys, addOns: night.addOns };
+  const pot = nightPot(n, money, extras);
   const base = { date: night.date, eventId: night.eventId };
   const out = [];
   if (money.buyInCents) rowsByPlace.forEach(r => out.push({ ...base, type: 'buyin', pid: r.pid, amountCents: money.buyInCents, note: 'League night buy-in' }));
+  // one entry per player for their rebuys, and one for their add-ons
+  const perPlayer = (map, price, label) => {
+    if (!price) return;
+    rowsByPlace.forEach(r => {
+      const k = Math.max(0, Math.round(Number((map || {})[r.pid]) || 0));
+      if (k) out.push({ ...base, type: 'buyin', pid: r.pid, amountCents: k * price, note: k === 1 ? label : `${label} ×${k}` });
+    });
+  };
+  perPlayer(night.rebuys, money.rebuyCents, 'Rebuy');
+  perPlayer(night.addOns, money.addOnCents, 'Add-on');
   if (pot.vegasCents) out.push({ ...base, type: 'vegas', amountCents: pot.vegasCents, note: `Vegas cut, ${n} players` });
   const shares = splitPot(pot.potCents, money.payoutSplit, money.payoutRoundCents);
   // group tied places and give them the sum of the shares they cover

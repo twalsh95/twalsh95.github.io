@@ -123,6 +123,12 @@ body.lg {
 .lg-code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; overflow-wrap: anywhere; }
 .lg-actions { display: flex; flex-wrap: wrap; gap: var(--fam-space-2); margin-top: var(--fam-space-3); }
 .lg-actions--split { justify-content: space-between; align-items: center; }
+/* rebuy / add-on counters: label, minus, count, plus on one even row */
+.lg-extras .lg-actions--split { display: grid; grid-template-columns: 1fr 44px 3ch 44px; gap: 10px; }
+.lg-extras .lg-calc__n { text-align: center; }
+.lg-hidden-note { margin-top: 8px; font-style: italic; }
+.lg-qual { display: block; flex-basis: 100%; font-size: 0.78em; font-weight: 400; }
+.lg-standings th a:has(.lg-qual) { flex-wrap: wrap; }
 .lg-wide { width: 100%; }
 .lg-grow { flex: 1; min-width: 0; }
 .lg-back { margin: 0 0 var(--fam-space-2) calc(-1 * var(--fam-space-3)); }

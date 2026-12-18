@@ -78,7 +78,7 @@ function renderPick(root, ctx) {
 function dayNum(iso) { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; }
 
 function startDraft(ctx, ev) {
-  saveDraft({ eventId: ev.id, date: ev.date, stage: 'checkin', checkedIn: [], busts: [], knockouts: {}, sameHand: false, chop: false });
+  saveDraft({ eventId: ev.id, date: ev.date, stage: 'checkin', checkedIn: [], busts: [], knockouts: {}, rebuys: {}, addOns: {}, sameHand: false, chop: false });
   rerender(ctx);
 }
 
@@ -94,7 +94,8 @@ function editPosted(ctx, night) {
     hand++;
     g.pids.forEach(pid => busts.push({ pid, hand }));
   });
-  saveDraft({ eventId: night.eventId, date: night.date, stage: 'review', checkedIn, busts, knockouts: { ...(night.knockouts || {}) }, sameHand: false, chop: chopGroup, fixing: true });
+  saveDraft({ eventId: night.eventId, date: night.date, stage: 'review', checkedIn, busts, knockouts: { ...(night.knockouts || {}) },
+    rebuys: { ...(night.rebuys || {}) }, addOns: { ...(night.addOns || {}) }, sameHand: false, chop: chopGroup, fixing: true });
   rerender(ctx);
 }
 
@@ -151,7 +152,27 @@ function renderPlay(root, ctx, draft) {
       h('span', null, `Next player went out on the same hand as ${nameOf(ctx, last.pid)}`)));
   }
 
+  const money = ctx.settings.money;
+  const extrasOn = !!(money.rebuyCents || money.addOnCents);
+  draft.rebuys = draft.rebuys || {};
+  draft.addOns = draft.addOns || {};
+
   const bust = async (pid) => {
+    if (money.rebuyCents) {
+      const choice = await sheet(`${nameOf(ctx, pid)} busted`, (close) => [
+        h('p', { text: 'Are they out, or buying back in?' }),
+        h('div', { class: 'lg-actions' },
+          h('button', { class: 'fam-btn fam-btn--outline', type: 'button', onclick: () => close('rebuy') }, `Rebuy (${formatMoney(money.rebuyCents)})`),
+          h('button', { class: 'fam-btn', type: 'button', onclick: () => close('out') }, 'They\'re out'))
+      ]);
+      if (choice === undefined) return;
+      if (choice === 'rebuy') {
+        draft.rebuys[pid] = (draft.rebuys[pid] || 0) + 1;
+        saveDraft(draft); rerender(ctx);
+        ctx.toast(`${nameOf(ctx, pid)} rebought (${draft.rebuys[pid]}). Fix mistakes under "Rebuys / add-ons".`);
+        return;
+      }
+    }
     let by = null;
     if (askKO) {
       const others = remaining.filter(x => x !== pid);
@@ -174,7 +195,12 @@ function renderPlay(root, ctx, draft) {
   root.append(h('div', { class: 'lg-tiles lg-tiles--big' }, remaining.slice().sort((a, b) => nameOf(ctx, a).localeCompare(nameOf(ctx, b))).map(pid =>
     h('button', { class: 'lg-tile lg-tile--bust', type: 'button', onclick: () => bust(pid) },
       nameOf(ctx, pid),
-      draft.knockouts[pid] ? h('span', { class: 'lg-tile__ko', text: `${draft.knockouts[pid]} KO` }) : null))));
+      draft.knockouts[pid] ? h('span', { class: 'lg-tile__ko', text: `${draft.knockouts[pid]} KO` }) : null,
+      draft.rebuys[pid] ? h('span', { class: 'lg-tile__ko', text: `${draft.rebuys[pid]} rebuy` }) : null))));
+  if (extrasOn) {
+    root.append(h('button', { class: 'fam-btn fam-btn--outline lg-wide', type: 'button', onclick: async () => { await extrasSheet(ctx, draft); rerender(ctx); } },
+      money.rebuyCents && money.addOnCents ? 'Rebuys / add-ons' : money.rebuyCents ? 'Rebuys' : 'Add-ons'));
+  }
 
   root.append(h('div', { class: 'lg-dock' },
     h('button', { class: 'fam-btn fam-btn--outline', type: 'button', disabled: !draft.busts.length, onclick: () => {
@@ -233,13 +259,19 @@ function renderReview(root, ctx, draft) {
   const admin = ctx.state.role === 'admin';
   const already = ctx.state.ledger.some(e => e.eventId === draft.eventId);
   let recordBox = null;
-  if (money.buyInCents) {
-    const pot = nightPot(rows.length, money);
+  if (money.buyInCents || money.rebuyCents || money.addOnCents) {
+    const pot = nightPot(rows.length, money, draft);
     const shares = splitPot(pot.potCents, money.payoutSplit, money.payoutRoundCents);
+    const parts = [`Buy-ins ${formatMoney(pot.buyInsCents)}`];
+    if (pot.rebuyCount) parts.push(`${pot.rebuyCount} rebuy${pot.rebuyCount === 1 ? '' : 's'} ${formatMoney(pot.rebuysCents)}`);
+    if (pot.addOnCount) parts.push(`${pot.addOnCount} add-on${pot.addOnCount === 1 ? '' : 's'} ${formatMoney(pot.addOnsCents)}`);
+    if (pot.vegasCents) parts.push(`Vegas fund ${formatMoney(pot.vegasCents)}`);
+    parts.push(`prize pot ${formatMoney(pot.potCents)}`);
     root.append(h('details', { class: 'lg-details', open: true },
       h('summary', null, 'Money for this night'),
-      h('p', { text: `Buy-ins ${formatMoney(pot.buyInsCents)} · Vegas fund ${formatMoney(pot.vegasCents)} · prize pot ${formatMoney(pot.potCents)}` }),
-      h('p', { text: 'Suggested payouts: ' + shares.map((c, i) => `${ordinal(i + 1)} ${formatMoney(c)}`).join(', ') + '.' }),
+      h('p', { text: parts.join(' · ') }),
+      shares.length ? h('p', { text: 'Suggested payouts: ' + shares.map((c, i) => `${ordinal(i + 1)} ${formatMoney(c)}`).join(', ') + '.' }) : null,
+      money.rebuyCents || money.addOnCents ? h('button', { class: 'fam-btn fam-btn--quiet', type: 'button', onclick: async () => { await extrasSheet(ctx, draft); rerender(ctx); } }, 'Edit rebuys / add-ons') : null,
       h('p', { class: 'lg-hint', text: 'Shown for reference. The app records money; it never moves it.' })));
     if (admin) {
       recordBox = h('input', { type: 'checkbox', checked: !already && !draft.fixing });
@@ -274,8 +306,9 @@ function renderReview(root, ctx, draft) {
     draft.stage = 'posting'; draft.withLedger = withLedger; saveDraft(draft);
     status.textContent = navigator.onLine === false ? 'No signal. Saved on this phone; it will post when you\'re back online.' : 'Posting…';
     try {
-      await ctx.api.postNight({ eventId: draft.eventId, date: ev.date, finish, knockouts: draft.knockouts });
-      if (withLedger) await ctx.api.addLedger(nightLedgerEntries({ eventId: draft.eventId, date: ev.date }, rows, money));
+      const extras = { rebuys: money.rebuyCents ? (draft.rebuys || {}) : {}, addOns: money.addOnCents ? (draft.addOns || {}) : {} };
+      await ctx.api.postNight({ eventId: draft.eventId, date: ev.date, finish, knockouts: draft.knockouts, ...extras });
+      if (withLedger) await ctx.api.addLedger(nightLedgerEntries({ eventId: draft.eventId, date: ev.date, ...extras }, rows, money));
       draft.stage = 'posted'; saveDraft(draft);
       ctx.toast('Posted. The standings are updated.');
     } catch (ex) {
@@ -308,6 +341,46 @@ function renderPosted(root, ctx, draft) {
     h('div', { class: 'lg-actions' },
       h('a', { class: 'fam-btn', href: '#standings', onclick: () => clearDraft() }, 'See standings'),
       h('button', { class: 'fam-btn fam-btn--outline', type: 'button', onclick: () => { clearDraft(); rerender(ctx); } }, 'Done'))));
+}
+
+/* ---------- Rebuys and add-ons ---------- */
+
+/** A sheet with − / + counters per checked-in player, for add-ons and for fixing rebuys.
+ *  Saves the draft after every tap. Only shows the kinds the league has a price for. */
+function extrasSheet(ctx, draft) {
+  const money = ctx.settings.money;
+  const kinds = [];
+  if (money.rebuyCents) kinds.push({ key: 'rebuys', label: 'Rebuys', price: money.rebuyCents });
+  if (money.addOnCents) kinds.push({ key: 'addOns', label: 'Add-ons', price: money.addOnCents });
+  const players = draft.checkedIn.slice().sort((a, b) => nameOf(ctx, a).localeCompare(nameOf(ctx, b)));
+  return sheet(kinds.map(k => k.label).join(' and '), (close) => {
+    const total = h('p', { class: 'lg-sub', 'aria-live': 'polite' });
+    const drawTotal = () => {
+      const pot = nightPot(draft.checkedIn.length, money, draft);
+      total.textContent = kinds.map(k => `${k.label}: ${k.key === 'rebuys' ? pot.rebuyCount : pot.addOnCount} (${formatMoney(k.key === 'rebuys' ? pot.rebuysCents : pot.addOnsCents)})`).join(' · ');
+    };
+    const counter = (pid, k) => {
+      const out = h('output', { class: 'lg-calc__n', text: String(draft[k.key][pid] || 0) });
+      const step = (d) => {
+        const v = Math.max(0, (draft[k.key][pid] || 0) + d);
+        if (v) draft[k.key][pid] = v; else delete draft[k.key][pid];
+        out.textContent = String(v);
+        saveDraft(draft); drawTotal();
+      };
+      return h('div', { class: 'lg-actions lg-actions--split' },
+        h('span', { text: k.label.replace(/s$/, '') }),
+        h('button', { class: 'fam-btn fam-btn--outline', type: 'button', 'aria-label': `One fewer ${k.label.toLowerCase().replace(/s$/, '')} for ${nameOf(ctx, pid)}`, onclick: () => step(-1) }, '−'),
+        out,
+        h('button', { class: 'fam-btn fam-btn--outline', type: 'button', 'aria-label': `One more ${k.label.toLowerCase().replace(/s$/, '')} for ${nameOf(ctx, pid)}`, onclick: () => step(1) }, '+'));
+    };
+    drawTotal();
+    return [
+      total,
+      h('ul', { class: 'lg-list' }, players.map(pid => h('li', { class: 'lg-extras' },
+        h('strong', { text: nameOf(ctx, pid) }), ...kinds.map(k => counter(pid, k))))),
+      h('button', { class: 'fam-btn lg-wide', type: 'button', onclick: () => close(true) }, 'Done')
+    ];
+  });
 }
 
 /* ---------- Points tables ---------- */

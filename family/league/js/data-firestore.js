@@ -188,13 +188,17 @@ export function createFirestoreLayer(config, defaultLeagueId) {
     /** The night's id is its event's id, so posting twice (a retry after a lost signal)
      *  overwrites the same doc instead of adding a second night. Resolves on server ack. */
     async postNight(night) {
-      const kos = {};
-      Object.entries(night.knockouts || {}).forEach(([k, v]) => { if (v > 0) kos[k] = v; });
-      await setDoc(L('nights', night.eventId), {
+      const positive = (m) => { const o = {}; Object.entries(m || {}).forEach(([k, v]) => { if (v > 0) o[k] = Math.round(v); }); return o; };
+      const doc_ = {
         eventId: night.eventId, date: night.date,
         finish: night.finish.map(f => ({ pid: f.pid, place: f.place })),
-        knockouts: kos, posted: true, postedBy: uid(), postedAt: serverTimestamp()
-      });
+        knockouts: positive(night.knockouts), posted: true, postedBy: uid(), postedAt: serverTimestamp()
+      };
+      // rebuys / add-ons only when used, so leagues without them write exactly what they did before
+      const rebuys = positive(night.rebuys), addOns = positive(night.addOns);
+      if (Object.keys(rebuys).length) doc_.rebuys = rebuys;
+      if (Object.keys(addOns).length) doc_.addOns = addOns;
+      await setDoc(L('nights', night.eventId), doc_);
     },
     async deleteNight(id) { await deleteDoc(L('nights', id)); },
     async addLedger(entries) {

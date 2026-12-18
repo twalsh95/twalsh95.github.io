@@ -11,7 +11,7 @@ export function render(root, ctx) {
 
   root.append(h('div', { class: 'lg-titlerow' },
     h('h2', { text: 'Standings' }),
-    h('span', { class: 'lg-sub', text: season.label + (season.nights ? ` · night ${played} of ${season.nights}` : ` · ${played} night${played === 1 ? '' : 's'}`) })));
+    h('span', { class: 'lg-sub', text: (season.label || 'Season') + (season.nights ? ` · night ${played} of ${season.nights}` : ` · ${played} night${played === 1 ? '' : 's'}`) })));
 
   const vw = vegasWinner(standings, state.nights, settings);
   const names = vw.pids.map(pid => nameOf(state.players, pid));
@@ -38,7 +38,8 @@ export function render(root, ctx) {
       h('th', { scope: 'col', class: 'num', abbr: 'Cashes' }, '$'))),
     h('tbody', null, standings.rows.map(r => h('tr', { class: r.rank <= 3 && r.nights ? 'is-top' : '' },
       h('td', { class: 'num' }, (r.tiedRank ? 'T' : '') + r.rank),
-      h('th', { scope: 'row' }, h('a', { href: '#player/' + encodeURIComponent(r.pid) }, r.name, r.active ? null : h('span', { class: 'lg-muted' }, ' (inactive)'))),
+      h('th', { scope: 'row' }, h('a', { href: '#player/' + encodeURIComponent(r.pid) }, r.name, r.active ? null : h('span', { class: 'lg-muted' }, ' (inactive)'),
+        season.minNights && !r.qualified ? h('span', { class: 'lg-muted lg-qual' }, `${season.minNights - r.nights} more to qualify`) : null)),
       h('td', { class: 'num lg-pts' }, fmtPoints(r.points)),
       h('td', { class: 'num' }, r.nights),
       h('td', { class: 'num' }, r.wins),
@@ -47,9 +48,10 @@ export function render(root, ctx) {
 
   const tb = settings.scoring.tiebreakers.map(k => TIEBREAKERS[k].label.toLowerCase());
   root.append(h('p', { class: 'lg-hint' },
-    `GP = nights played, W = wins, $ = cashes (top ${settings.scoring.cashPlaces}). `,
+    settings.scoring.cashPlaces ? `GP = nights played, W = wins, $ = cashes (top ${settings.scoring.cashPlaces}). ` : 'GP = nights played, W = wins. ',
     season.dropWorst ? `Each player's worst ${season.dropWorst} night${season.dropWorst === 1 ? ' is' : 's are'} dropped${season.dropIncludesAbsences ? ' (missed nights count as 0)' : ''}. ` : '',
     tb.length ? `Ties are broken by ${tb.join(', then ')}. ` : 'Ties share a place. ',
+    season.minNights ? `Players need ${season.minNights} nights to qualify for the Vegas prize. ` : '',
     'Tap a name for their nights.'));
 }
 
