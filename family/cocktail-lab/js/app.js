@@ -4,6 +4,7 @@ import { indexInventory } from './engine.js';
 import { analyze, verdict } from './balance.js';
 import { mountBuilder, blankRecipe } from './builder.js';
 import { mountSettings } from './settings.js';
+import { mountHelp } from './help.js';
 import { mountInventory } from './inventory.js';
 import { mountRecipes } from './recipes.js';
 import { decodeHash } from './share.js';
@@ -12,7 +13,7 @@ import { mountOrdering } from './ordering.js';
 import { cleanStock } from './order.js';
 import { h, uid, toast } from './ui.js';
 
-const VIEWS = ['build', 'recipes', 'inventory', 'order', 'settings'];
+const VIEWS = ['build', 'recipes', 'inventory', 'order', 'settings', 'help'];
 
 const listeners = {};
 const app = {
@@ -153,7 +154,8 @@ function route() {
   const hash = location.hash.slice(1);
   if (hash.startsWith('r=')) { handleShared(hash); showView('build'); return; }
   if (hash === 'results') return; // in-page jump to the results panel
-  showView(VIEWS.includes(hash) ? hash : 'build');
+  const view = hash.split('/')[0];
+  showView(VIEWS.includes(view) ? view : 'build');
   app.emit('route', hash);
 }
 
@@ -217,6 +219,7 @@ async function boot() {
   mountInventory(document.getElementById('view-inventory'), app);
   mountOrdering(document.getElementById('view-order'), app);
   mountSettings(document.getElementById('view-settings'), app);
+  mountHelp(document.getElementById('view-help'), app);
 
   window.addEventListener('hashchange', route);
   route();
@@ -238,8 +241,8 @@ function keepSafe(root) {
   const snoozed = meta.snoozeUntil && now < meta.snoozeUntil;
   if (!hasWork || !stale || snoozed) return;
   const bar = h('div', { class: 'cl-backup-nudge', role: 'status' },
-    h('p', null, meta.lastBackup ? 'It\'s been over a month since your last backup.' : 'Your recipes live only on this phone.',
-      ' A backup file keeps them safe if the phone is lost or the browser is cleared.'),
+    h('p', null, meta.lastBackup ? 'It\'s been over a month since your last backup.' : 'Your recipes are saved only on this device.',
+      ' A backup file keeps them safe if the device is lost or the browser clears its data.'),
     h('div', { class: 'cl-row' },
       h('a', { class: 'fam-btn fam-btn--small', href: '#settings', onclick: () => bar.remove() }, 'Back up now'),
       h('button', { type: 'button', class: 'fam-btn fam-btn--quiet fam-btn--small', onclick: () => {

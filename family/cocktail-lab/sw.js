@@ -4,7 +4,7 @@
  * offline once it has loaded. All files update together: after changing any file,
  * bump VERSION so phones fetch the new set (no mixing of old and new modules).
  * User data is in localStorage and is never touched here. */
-const VERSION = '2026-12-17-verdict';
+const VERSION = '2026-12-17-guide';
 const CACHE = 'cocktail-lab-' + VERSION;
 
 const SHELL = [
@@ -22,6 +22,7 @@ const SHELL = [
   'js/builder.js',
   'js/data.js',
   'js/engine.js',
+  'js/help.js',
   'js/inventory.js',
   'js/order.js',
   'js/ordering.js',
@@ -34,6 +35,12 @@ const SHELL = [
   'js/share.js',
   'js/store.js',
   'js/ui.js',
+  'help/build.jpg',
+  'help/prompt.jpg',
+  'help/tips.jpg',
+  'help/recipes.jpg',
+  'help/inventory.jpg',
+  'help/backup.jpg',
   '../shared/family.css',
   '../shared/family.js'
 ];

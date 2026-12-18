@@ -429,11 +429,11 @@ function swapNaFixes(boozyLines, ctx) {
  *   off       red     off, and no single change fixes everything
  * `a` is analyze()'s result for the same recipe. Only the Build screen calls this. */
 export const VERDICTS = {
-  balanced: { label: 'Balanced', color: 'green', say: 'Balanced.' },
+  balanced: { label: 'Balanced', color: 'green', say: 'Sits where classic drinks of its kind do. Nothing to fix.' },
   polish:   { label: 'Balanced, could be better', color: 'purple', say: 'Balanced. A small tweak could make it even better.' },
   close:    { label: 'Close enough', color: 'blue', say: 'Just outside the usual range, but close enough to be a good drink.' },
   easy:     { label: 'One change away', color: 'yellow', say: 'Off balance, but one change fixes it.' },
-  off:      { label: 'Off balance', color: 'red', say: 'Off balance.' },
+  off:      { label: 'Off balance', color: 'red', say: 'Off balance, and it needs more than one change.' },
   none:     { label: '', color: 'none', say: '' }
 };
 
