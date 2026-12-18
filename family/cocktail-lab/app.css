@@ -312,3 +312,36 @@ select.cl-input { padding-right: 0.25rem; }
 .cl-count .cl-amount { width: 3.25rem; flex: none; min-width: 0; }
 .cl-count__field > .cl-amount { width: 100%; }
 .cl-order__size { min-width: 0; font-size: 0.875rem; padding-left: 0.4rem; padding-right: 0.2rem; }
+
+/* ---------- Shaker (shakes when the mix changes; still for reduced motion) ---------- */
+.cl-shaker { width: 18px; height: 27px; flex: none; overflow: visible; color: var(--fam-ink-soft); }
+.cl-shaker__body { fill: currentColor; transform-box: view-box; transform-origin: 16px 44px; }
+.cl-shaker__shine { fill: none; stroke: var(--fam-bg); stroke-width: 1.6; stroke-linecap: round; opacity: .55; }
+.cl-shaker__drops { fill: var(--fam-accent); opacity: 0; }
+.cl-shaker.is-shaking { animation: cl-tint .9s ease-out; }
+.cl-shaker.is-shaking .cl-shaker__body { animation: cl-shake .9s cubic-bezier(.36,.07,.19,.97); }
+.cl-shaker.is-shaking .cl-shaker__drops { animation: cl-drops .9s ease-out; }
+@keyframes cl-shake {
+  0%, 100% { transform: none; }
+  10% { transform: translateY(-3px) rotate(-16deg); }
+  22% { transform: translateY(1px) rotate(14deg); }
+  34% { transform: translateY(-3px) rotate(-14deg); }
+  46% { transform: translateY(1px) rotate(12deg); }
+  58% { transform: translateY(-2px) rotate(-8deg); }
+  70% { transform: rotate(5deg); }
+  82% { transform: rotate(-2deg); }
+}
+@keyframes cl-drops {
+  0%, 30% { opacity: 0; transform: none; }
+  45% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-5px) scale(.6); }
+}
+@keyframes cl-tint { 0%, 80% { color: var(--fam-accent); } 100% { color: var(--fam-ink-soft); } }
+.cl-strip__link .cl-shaker { margin-right: -0.25rem; }
+.cl-shaker-head { display: flex; align-items: center; gap: var(--fam-space-2); }
+.cl-shaker-btn {
+  display: inline-grid; place-items: center; width: var(--fam-tap); height: var(--fam-tap);
+  margin: calc((var(--fam-tap) - 27px) / -2) 0 calc((var(--fam-tap) - 27px) / -2) -10px;
+  padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer;
+}
+.cl-shaker-btn:focus-visible { outline: 3px solid var(--fam-accent); outline-offset: 0; }
