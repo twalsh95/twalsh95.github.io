@@ -1400,5 +1400,35 @@
       "leave",
       "bolt"
     ]
+  },
+  "maps": {
+    "brawlIndoor": {
+      "name": "Close quarters",
+      "theme": "stone",
+      "homebrew": true,
+      "rows": [
+        "############",
+        "#P..c....E.#",
+        "#P.....h...#",
+        "#..hh....L.#",
+        "#P.....c.E.#",
+        "#P.........#",
+        "############"
+      ]
+    },
+    "brawlOutdoor": {
+      "name": "Open ground",
+      "theme": "town",
+      "homebrew": true,
+      "rows": [
+        "##############",
+        "#P...s....E..#",
+        "#P.......^...#",
+        "#....h...L...#",
+        "#P...h....E..#",
+        "#P..s........#",
+        "##############"
+      ]
+    }
   }
 }

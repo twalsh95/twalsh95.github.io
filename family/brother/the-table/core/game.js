@@ -26,6 +26,8 @@ export function createGame(data) {
   const campaignOf = (S) => data.campaigns[S.campaignId];
   const chapterOf = (S) => campaignOf(S).chapters[S.chapterIdx];
   const sceneOf = (S, id = S.sceneId) => chapterOf(S).scenes[id];
+  // Written encounters, plus the one improvised fight a Smarter DM reading may have started.
+  const encOf = (S, id) => (S.improvEnc?.id === id ? S.improvEnc : chapterOf(S).encounters?.[id] || campaignOf(S).encounters?.[id]);
   const R = (S) => ({ dice: new Rng(S.rng, 'dice'), world: new Rng(S.rng, 'world'), flavor: new Rng(S.rng, 'flavor') });
 
   const ctx = {
@@ -47,7 +49,7 @@ export function createGame(data) {
     rand: (n) => ctx._rng ? ctx._rng.int(n) : 0,
     partyHasItem: (S, id) => [].concat(id).every((i) => S.items.includes(i) || ctx.partyIds(S).some((c) => S.chars[c].items.includes(i))),
     partyCanCast: (S, sid) => ctx.partyIds(S).some((id) => canCast(S, id, sid)),
-    campaignMap: (S, id) => chapterOf(S).maps?.[id] || campaignOf(S).maps?.[id],
+    campaignMap: (S, id) => chapterOf(S).maps?.[id] || campaignOf(S).maps?.[id] || common.maps?.[id],
     quirkInit: (S, id) => S.quirks.filter((q) => q.holder === id).reduce((s, q) => s + (q.initiative || 0), 0),
     cluesFor: (S) => S.clues.length
   };
@@ -115,6 +117,7 @@ export function createGame(data) {
           case 'attitude': for (const [n, dv] of Object.entries(v)) if (S.npcs[n]) S.npcs[n].attitude = Math.max(-3, Math.min(3, S.npcs[n].attitude + dv)); break;
           case 'memory': if (S.npcs[v.npc]) S.npcs[v.npc].memory.push(fill(v.note, S, ctx, vars)); break;
           case 'reveal': if (S.npcs[v]) S.npcs[v].revealed = true; break;
+          case 'npcGone': if (S.npcs[v]) S.npcs[v].gone = true; break;
           case 'rep': for (const [f, dv] of Object.entries(v)) S.rep[f] = (S.rep[f] || 0) + dv; break;
           case 'tension': setTension(S, S.tension + v); break;
           case 'clock': for (const [id, dv] of Object.entries(v)) tickClock(S, r, id, dv); break;
@@ -357,6 +360,7 @@ export function createGame(data) {
     const list = [...(sc.choices || [])];
     for (const h of activeHooks(S)) list.push(...(h.scenes?.[S.sceneId]?.choices || []));
     for (const npcId of [].concat(sc.talk || [])) {
+      if (S.npcs[npcId]?.gone) continue;
       const npcDef = campaignOf(S).npcs[npcId];
       for (const tp of npcDef?.topics || []) list.push({ id: `topic:${npcId}:${tp.id}`, label: fill(tp.label, S, ctx), topic: tp, npc: npcId, once: tp.once !== false, requires: { when: { all: [{ attitude: { [npcId]: `>=${tp.min ?? -3}` } }, tp.when || {}] } } });
     }
@@ -696,7 +700,7 @@ export function createGame(data) {
 
   // ---------------- combat glue ----------------
   function beginCombat(S, r, encId, after) {
-    const base = chapterOf(S).encounters?.[encId] || campaignOf(S).encounters?.[encId];
+    const base = encOf(S, encId);
     if (!base) throw new Error('Missing encounter ' + encId);
     const enc = { ...base, id: encId };
     if (base.mapSlot) enc.map = ctx.slotValue(S, base.mapSlot, 'map');
@@ -730,7 +734,7 @@ export function createGame(data) {
 
   function endCombat(S, r) {
     const C = S.combat;
-    const enc = chapterOf(S).encounters?.[C.encId] || campaignOf(S).encounters?.[C.encId];
+    const enc = encOf(S, C.encId);
     const win = C.result === 'win';
     const out = win ? enc.onWin : enc.onLose;
     setPending(S, { kind: 'combatEnd', seat: leaderSeat(S), win, why: C.why });
@@ -744,9 +748,10 @@ export function createGame(data) {
 
   function continueAfterCombat(S, r) {
     const { win, encId, after } = S.combatOutcome;
-    const enc = chapterOf(S).encounters?.[encId] || campaignOf(S).encounters?.[encId];
+    const enc = encOf(S, encId);
     const out = win ? enc.onWin : enc.onLose;
     S.combat = null; S.combatOutcome = null;
+    if (S.improvEnc?.id === encId) S.improvEnc = null;
     for (const id of ctx.partyIds(S)) if (S.chars[id].hp <= 0) S.chars[id].hp = 1;
     applyEffects(S, r, out?.effects);
     if (win && enc.loot) grantLoot(S, r, enc.loot);
@@ -821,7 +826,23 @@ export function createGame(data) {
     ]);
     return { options: (options || []).map((o) => ({ id: o.id, locked: !!o.locked || o.id === '__onward' })), npcs, skills: srd.skillNames, approaches: common.approaches, improvDC: sc.improvDC || 13, names };
   }
-  function sceneNpcIds(S) { return [].concat(sceneOf(S)?.talk || []).filter((id) => S.npcs[id]); }
+  function sceneNpcIds(S) { return [].concat(sceneOf(S)?.talk || []).filter((id) => S.npcs[id] && !S.npcs[id].gone); }
+
+  // Is this NPC still needed by the written story? True if any scene the party hasn't
+  // finished (in this chapter or later) mentions them, or a later encounter does. Fights
+  // with story-critical NPCs are talked down instead (the DM pushes back).
+  function storyNeedsNpc(S, id) {
+    const camp = campaignOf(S); const needle = `"${id}"`;
+    for (let ci = S.chapterIdx; ci < camp.chapters.length; ci++) {
+      const ch = camp.chapters[ci];
+      for (const [sid, sc] of Object.entries(ch.scenes || {})) {
+        if (ci === S.chapterIdx && (sid === S.sceneId || S.visited[sid])) continue;
+        if (JSON.stringify(sc).includes(needle)) return true;
+      }
+      if (ci > S.chapterIdx && JSON.stringify(ch.encounters || {}).includes(needle)) return true;
+    }
+    return false;
+  }
 
   // An optional AI reading (already in the command, so replays never call the AI) goes
   // first in "Did you mean…", if it passes the same checks it passed in the browser.
@@ -833,7 +854,14 @@ export function createGame(data) {
     const base = { ai: true, flavor: a.flavor, why: a.why || 'the DM (AI) read it that way' };
     if (a.kind === 'option') { const o = S.pending.options.find((x) => x.id === a.optionId); return { ...base, choice: o.id, label: o.label }; }
     if (a.kind === 'talk') return { ...base, talk: true, npc: a.npcId, line: a.line, label: `Talk to ${S.npcs[a.npcId].name}` };
-    return { ...base, improv: true, approach: a.approach, skill: a.skill, dc: a.dc, tiers: a.tiers, said: a.label, label: `${a.label} (${srd.skillNames[a.skill]} check)` };
+    const improv = { ...base, improv: true, approach: a.approach, skill: a.skill, dc: a.dc, tiers: a.tiers, said: a.label, label: `${a.label} (${srd.skillNames[a.skill]} check)`, ...(a.npcId && a.kind === 'improvise' ? { mood: { npc: a.npcId, win: a.moodWin, lose: a.moodLose } } : {}) };
+    if (a.kind !== 'fight') return improv;
+    const who = S.npcs[a.npcId].name;
+    // The story still needs them: the DM steps in, and the move becomes a check.
+    if (storyNeedsNpc(S, a.npcId)) return { ...improv, pushback: a.line, mood: { npc: a.npcId, win: a.moodWin, lose: a.moodLose }, label: `Go after ${who} (the moment won't allow a fight: ${srd.skillNames[a.skill]} check)` };
+    // Otherwise the player picks the stakes.
+    const fight = { ...base, fight: true, npc: a.npcId, monster: a.monster, helpers: a.helpers };
+    return [{ ...fight, stakes: 'brawl', label: `Start a fight with ${who} (rough them up, nobody dies)` }, { ...fight, stakes: 'lethal', label: `Fight ${who} for real` }];
   }
 
   function handleFreeText(S, r, seat, text, ai) {
@@ -851,7 +879,7 @@ export function createGame(data) {
     const hints = approachHints(text, common);
     const appr = (interp && !interp.custom && !interp.spell && !interp.item && interp.approach) || Object.entries(hints).sort((a, b) => b[1] - a[1])[0]?.[0];
     if (appr && common.approaches[appr]?.skill) cands.push({ improv: true, approach: appr, skill: common.approaches[appr].skill, label: `Do it your way (${srd.skillNames[common.approaches[appr].skill]} check)`, why: interp?.why || `it sounds like ${common.approaches[appr].label.toLowerCase()}`, score: 1 + (hints[appr] || 0) });
-    if (aiPick) cands.push({ ...aiPick, score: 50 });
+    for (const [i, p] of [].concat(aiPick || []).entries()) cands.push({ ...p, score: 50 - i });
     cands.sort((a, b) => (b.custom ? 99 : b.score ?? 5) - (a.custom ? 99 : a.score ?? 5));
     const seen = new Set();
     const list = cands.filter((c) => { const k = c.choice || c.label; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 3).map((c) => ({ ...c, actor }));
@@ -865,6 +893,8 @@ export function createGame(data) {
     S.pending = back;
     if (interp.ai && interp.flavor) narrate(S, interp.flavor, { kind: 'flavor' });
     if (interp.choice) return resolveChoice(S, r, interp.choice, interp.actor);
+    if (interp.fight) return startImprovFight(S, r, interp);
+    if (interp.pushback) narrate(S, interp.pushback);
     const sc = sceneOf(S);
     if (interp.custom) {
       const h = (sc.custom || [])[interp.custom.idx];
@@ -888,11 +918,14 @@ export function createGame(data) {
     if (interp.ai && interp.tiers) {
       // The AI wrote the outcomes; the engine still sets the effects and rolls the dice.
       const t = interp.tiers; const lead = (s) => `{actor} goes for it: “${q}”. ${s}`;
+      // A move aimed at someone can leave a mark on how they feel about the party.
+      const m = interp.mood && S.npcs[interp.mood.npc] ? interp.mood : null;
+      const att = (dv) => (m && dv ? [{ attitude: { [m.npc]: dv } }] : []);
       const choice = { id: `improv:${S.step}`, label: `“${q}”`, approach: interp.approach, check: { skill, dc: interp.dc, tiers: {
-        critSuccess: { text: [lead(t.critSuccess)], effects: [{ edge: 'your bold move left them off balance' }, { tension: -2 }] },
-        success: { text: [lead(t.success)], effects: [{ edge: 'your improvised plan pays off' }, { tension: -1 }] },
-        fail: { text: [lead(t.fail)], effects: [{ tension: 1 }] },
-        critFail: { text: [lead(t.critFail)], effects: [{ tension: 2 }] } } }, once: true };
+        critSuccess: { text: [lead(t.critSuccess)], effects: [{ edge: 'your bold move left them off balance' }, { tension: -2 }, ...att(m && m.win > 0 ? m.win + 1 : m?.win)] },
+        success: { text: [lead(t.success)], effects: [{ edge: 'your improvised plan pays off' }, { tension: -1 }, ...att(m?.win)] },
+        fail: { text: [lead(t.fail)], effects: [{ tension: 1 }, ...att(m?.lose)] },
+        critFail: { text: [lead(t.critFail)], effects: [{ tension: 2 }, ...att(m && m.lose < 0 ? m.lose - 1 : m?.lose)] } } }, once: true };
       S.extraChoices = [...(S.extraChoices || []), choice];
       S.pending.options.push({ id: choice.id, label: choice.label, approach: choice.approach, check: { skill, dc: choice.check.dc } });
       return resolveChoice(S, r, choice.id, interp.actor);
@@ -905,6 +938,28 @@ export function createGame(data) {
     S.extraChoices = [...(S.extraChoices || []), choice];
     S.pending.options.push({ id: choice.id, label: choice.label, approach: choice.approach, check: { skill, dc: choice.check.dc } });
     return resolveChoice(S, r, choice.id, interp.actor);
+  }
+
+  // A fight the written story didn't plan, started from a Smarter DM reading. The engine
+  // builds it from fixed parts (a stat block from a short list, a generic map, set
+  // outcomes); the AI only picked who, which stat block, and how many friends join in.
+  function startImprovFight(S, r, f) {
+    const npc = S.npcs[f.npc];
+    if (!npc || npc.gone || !srd.monsters[f.monster]) return buildChoices(S, r);
+    const who = npc.name; const brawl = f.stakes !== 'lethal';
+    const enemies = [{ monster: f.monster, count: 1, name: who }];
+    if (f.helpers > 0) enemies.push({ monster: f.monster === 'mastiff' || f.monster === 'wolf' ? f.monster : 'commoner', count: f.helpers, name: 'Their friend' });
+    const id = `improvFight:${S.step}`;
+    S.improvEnc = {
+      id, title: `Fight with ${who}`, map: sceneOf(S)?.outdoor ? 'brawlOutdoor' : 'brawlIndoor', goal: { type: 'defeat' }, enemies,
+      intro: [brawl ? `{actor} goes for ${who}. Fists up, nobody reaching for steel yet.` : `{actor} goes for ${who}, and this time it's serious.`],
+      onWin: brawl
+        ? { text: [`${who} is down, groaning, very much alive, and very much not your friend anymore.`], effects: [{ attitude: { [f.npc]: -3 } }, { tension: 2 }, { memory: { npc: f.npc, note: 'The party beat them in a fight.' } }] }
+        : { text: [`${who} does not get up. The scene goes very quiet, and word of this will travel.`], effects: [{ npcGone: f.npc }, { tension: 3 }] },
+      onLose: { text: [`You come to on the ground. ${who} is standing over you, catching their breath, and making a point of it.`], effects: [{ attitude: { [f.npc]: -1 } }, { tension: 1 }] }
+    };
+    S.improvEnc.intro = S.improvEnc.intro.map((s) => s.replace('{actor}', shortName(S.chars[f.actor || ctx.partyIds(S)[0]].sheet.name)));
+    return beginCombat(S, r, id, null);
   }
 
   // A line of AI scene color, recorded as a command so replays don't call the AI.

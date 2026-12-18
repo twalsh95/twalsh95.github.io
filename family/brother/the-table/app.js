@@ -11,7 +11,7 @@ import { shortName } from './core/text.js';
 import { sceneSVG, campaignMapSVG, d20SVG } from './ui/art.js';
 import { ambientStart, ambientStop, ambientVolume, speak, stopSpeaking } from './ui/audio.js';
 import { buildAiContext, allowedFromView, validateAiAnswer, validateFlavor } from './core/interp.js';
-import { pickInterpreter } from './ui/ai-client.js';
+import { pickInterpreter, interpreterForTest, migrateCreds, PROVIDERS } from './ui/ai-client.js';
 
 const store = new Store(new LocalStorageAdapter('family:brother:the-table'));
 const $app = document.getElementById('app');
@@ -24,7 +24,7 @@ const APP = {
   setup: null, roster: { cls: '', role: '', level: 1 }, combatUI: { target: null, menu: null }, timer: null, holdComputer: false,
   tray: { sides: 20, count: 1, mod: 0, mode: null, history: [], last: null, tracker: { hp: 10, hpMax: 10, luck: 2, luckMax: 2, insp: 3, inspMax: 3, slots: [0, 0, 0], slotsMax: [2, 0, 0] } },
   replaySeen: [], unmatched: [], turnMarks: {}, deferMark: {}, hudChar: null, scrollTop: false,
-  aiCreds: { mode: 'remote', url: '', secret: '', apiKey: '' }, aiBusy: null, flavorAsked: null, boardZoom: 'fit', boardCursor: null, boardFocus: false
+  aiCreds: migrateCreds(null), aiBusy: null, flavorAsked: null, boardZoom: 'fit', boardCursor: null, boardFocus: false
 };
 
 // ---------- tiny DOM helper ----------
@@ -61,7 +61,7 @@ async function boot() {
     Object.assign(APP.settings, (await store.load('settings')) || {});
     APP.replaySeen = (await store.load('replaySeen')) || [];
     APP.unmatched = (await store.load('unmatched')) || [];
-    APP.aiCreds = { ...APP.aiCreds, ...((await store.load('secret:ai')) || {}) };
+    APP.aiCreds = migrateCreds(await store.load('secret:ai'));
     const tray = await store.load('tray'); if (tray) APP.tray = { ...APP.tray, ...tray, history: [] };
     applyTheme();
     await rebuildCatalog();
@@ -120,7 +120,7 @@ function homeScreen() {
       btn('🎲  Dice tray', () => openTray()),
       btn('⚙  Settings', () => go('settings')),
       btn('ℹ  About and credits', () => go('about'))),
-    h('p', { class: 'small muted center', style: 'margin-top:24px' }, APP.settings.ai ? 'Smarter DM is on: the actions you type are sent to an AI to read. No accounts, no tracking.' : 'Everything stays on this device. No accounts, no tracking.')
+    h('p', { class: 'small muted center', style: 'margin-top:24px' }, APP.settings.ai ? 'Smarter DM is on: the actions you type are sent to an AI to read. No tracking.' : 'Kept on this device, and in your account when you are signed in on your studio page. No tracking.')
   ];
 }
 store.loadGame('auto').then((g) => { APP.hasAuto = !!g; if (APP.screen === 'home' && APP.base) render(); }).catch(() => {});
@@ -540,8 +540,8 @@ async function submitFreeText(v, text) {
   if (APP.aiBusy?.token !== token) return; // the player chose the quick reading meanwhile
   APP.aiBusy = null;
   const pre = raw ? validateAiAnswer(raw, allowedFromView(v, APP.base.common, APP.base.srd)) : null;
-  if (raw && !pre.ok && APP.settings.debug) toast(`Smarter DM answer not used (${pre.why}).`);
-  if (!raw && !pre) toast('The Smarter DM couldn\'t answer just now, so the DM used the quick reading.', 3000);
+  if (raw && !pre.ok) toast(pre.why === 'unclear' ? 'The Smarter DM wasn\'t sure what you meant either, so the DM used the quick reading.' : `The Smarter DM's answer didn't pass the game's checks (${pre.why}), so the DM used the quick reading.`, 5000);
+  if (!raw && !pre) toast(`The Smarter DM couldn't answer just now (${it.lastWhy || 'no answer'}), so the DM used the quick reading.`, 5000);
   dispatch({ t: 'freeText', seat: v.you, text, ...(pre?.ok ? { aiInterp: pre.value } : {}) });
 }
 function thinkingPanel() {
@@ -567,21 +567,20 @@ function maybeFlavor() {
   });
 }
 function aiSettings(st) {
-  const c = APP.aiCreds;
-  const field = (k, label, attrs = {}) => [h('label', { for: 'ai-' + k }, label), h('input', { id: 'ai-' + k, value: c[k] || '', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', ...attrs, onchange: async (e) => { c[k] = e.target.value.trim(); await saveCreds(); } })];
+  const c = APP.aiCreds; const p = PROVIDERS[c.provider];
+  const keyField = h('input', { id: 'ai-key', type: 'password', value: c.keys[c.provider] || '', placeholder: p.keyHint, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', onchange: async (e) => { c.keys[c.provider] = e.target.value.trim(); await saveCreds(); } });
   return [
     h('h2', {}, 'Smarter DM (uses AI)'),
-    h('p', { class: 'small muted' }, 'Off by default; the game plays fully without it. When it\'s on, the words you type, the current scene text, the options on screen, and your character\'s skill bonuses are sent to an AI so it can work out what you meant. Character names are swapped for their class ("the fighter"). Nothing else is sent, and the DM still asks "Did you mean…" before anything happens.'),
+    h('p', { class: 'small muted' }, 'Off by default; the game plays fully without it. To use it you need your own API key from Anthropic, OpenAI, or Google, and that company bills you for what you use. When it\'s on, the words you type, the current scene text, the options on screen, and your character\'s skill bonuses are sent to that company so its AI can work out what you meant. Character names are swapped for their class ("the fighter"). Nothing else is sent, and the DM still asks "Did you mean…" before anything happens.'),
     h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!st.ai, onchange: async (e) => { st.ai = e.target.checked; await saveSettings(); render(); } }), 'Smarter DM (uses AI)'),
     st.ai ? h('div', { class: 'card' },
-      seg(c.mode, [['remote', 'Game proxy (access code)'], ['direct', 'My own Anthropic key']], async (m) => { c.mode = m; await saveCreds(); render(); }, 'How to connect'),
-      c.mode === 'direct'
-        ? [field('apiKey', 'Your Anthropic API key', { type: 'password', placeholder: 'sk-ant-…' }), h('p', { class: 'small muted' }, 'Your key is stored only in this browser and sent only to api.anthropic.com. Use is billed to your own Anthropic account, so give the key a spending limit in the Anthropic Console. Anyone using this device could find it; use "Forget" below on shared devices.')]
-        : [field('url', 'Proxy address', { type: 'url', placeholder: 'https://….workers.dev', inputmode: 'url' }), field('secret', 'Access code', { type: 'password' }), h('p', { class: 'small muted' }, 'The access code is stored only in this browser. It is never put in saves or exports.')],
+      seg(c.provider, Object.entries(PROVIDERS).map(([k, v]) => [k, v.name]), async (m) => { c.provider = m; await saveCreds(); render(); }, 'Whose AI'),
+      h('label', { for: 'ai-key' }, `Your ${p.company} API key`), keyField,
+      h('p', { class: 'small muted' }, `Uses ${p.model}. Your key is stored only in this browser and sent only to ${p.host}. Use is billed to your own ${p.company} account, so give the key a spending limit there. A chat subscription (like ChatGPT Plus, Claude Pro, or Gemini Advanced) is not an API key. Anyone using this device could find the key; use "Forget" below on shared devices.`),
       h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!st.aiFlavor, onchange: async (e) => { st.aiFlavor = e.target.checked; await saveSettings(); } }), 'Scene color when you arrive somewhere', h('span', { class: 'small muted' }, ' (one extra AI call per new scene)')),
       h('div', { class: 'row', style: 'margin-top:8px' },
-        btn('Test connection', async (e) => { e.currentTarget.disabled = true; const r = await interpreter().test(); toast(r.note, 6000); render(); }, 'primary'),
-        btn('Forget AI settings on this device', async () => { APP.aiCreds = { mode: 'remote', url: '', secret: '', apiKey: '' }; await store.remove('secret:ai'); st.ai = false; await saveSettings(); render(); }, 'danger'))) : null
+        btn('Test connection', async (e) => { e.currentTarget.disabled = true; c.keys[c.provider] = keyField.value.trim(); await saveCreds(); const r = await interpreterForTest(APP.aiCreds).test(); toast(r.note, 6000); render(); }, 'primary'),
+        btn('Forget AI settings on this device', async () => { APP.aiCreds = migrateCreds(null); await store.remove('secret:ai'); st.ai = false; await saveSettings(); render(); }, 'danger'))) : null
   ];
 }
 
@@ -1007,7 +1006,7 @@ function aboutScreen() {
     backBar('About and credits'),
     h('div', { class: 'card' }, h('h2', {}, 'Credits'), h('p', {}, SRD_CREDIT), h('p', {}, h('a', { href: 'https://creativecommons.org/licenses/by/4.0/', rel: 'noopener noreferrer' }, 'Creative Commons Attribution 4.0 (CC BY 4.0)'))),
     h('div', { class: 'card' }, h('h2', {}, 'Original content'), h('p', {}, 'Campaigns, characters, and story text are original. Rules entries not found in the SRD 5.2 are original homebrew with their own names and wording, marked "homebrew" in the game:'), h('ul', {}, [...hb, 'Frozen (condition)', 'No-death house rule: three failed death saves take a character out of the fight; they wake afterward with 1 HP', 'Quirky trinkets', 'Flask of winter water (item)'].map((x) => h('li', {}, x)))),
-    h('div', { class: 'card' }, h('h2', {}, 'Privacy'), h('p', {}, 'No accounts, no sign-in, no analytics, and no network calls except loading this game\'s own files. Characters, saves, and settings stay in this browser unless you export them. The optional Smarter DM (off unless you turn it on in Settings) sends the words you type, the current scene, and the options on screen to an AI, with character names swapped for their class; nothing else.')),
+    h('div', { class: 'card' }, h('h2', {}, 'Privacy'), h('p', {}, 'No analytics or tracking. Characters, saves, and settings are kept in this browser. When you are signed in on your studio page they are also saved to your own account online, so they are safe and follow you to other devices; nobody else can open them. AI keys and unlocked packs stay on each device. The optional Smarter DM (off unless you turn it on in Settings) sends the words you type, the current scene, and the options on screen straight to the AI company whose API key you entered (Anthropic, OpenAI, or Google), with character names swapped for their class; nothing else. There is no game server in between.')),
     h('div', { class: 'card' }, h('h2', {}, 'Rating'), h('p', {}, 'PG-13: comedy, grit, and suspense. No gore.'))
   ];
 }
