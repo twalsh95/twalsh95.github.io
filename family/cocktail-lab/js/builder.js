@@ -2,7 +2,7 @@
 import { h, clear, parseAmount, field, select, toast } from './ui.js';
 import { UNITS, METHODS, ICE, SERVES, ML_PER_OZ, round, hasTag, BATCH_DEFAULTS, isAtService, defaultAtService } from './engine.js';
 import { pickIngredient } from './picker.js';
-import { renderResults, renderStrip } from './results.js';
+import { renderResults, renderStrip, shake } from './results.js';
 import { shareRecipe, exportRecipe } from './recipes.js';
 import { printSpecCards } from './print.js';
 
@@ -223,9 +223,18 @@ export function mountBuilder(root, app) {
     renderResults(els.results, a, app);
   }
 
-  app.on('draft:replace', () => { renderFields(); renderLines(); update(); renderActions(); });
+  // Give the shakers a quick shake once the mix stops changing (not on every keystroke).
+  let shakeTimer = 0;
+  function shakeSoon() {
+    clearTimeout(shakeTimer);
+    shakeTimer = setTimeout(() => {
+      if (app.state.draft.lines.length) shake([...root.querySelectorAll('.cl-shaker')]);
+    }, 350);
+  }
+
+  app.on('draft:replace', () => { renderFields(); renderLines(); update(); renderActions(); shakeSoon(); });
   app.on('recipes', renderActions);
-  app.on('draft:change', () => { update(); renderActions(); });
+  app.on('draft:change', () => { update(); renderActions(); shakeSoon(); });
   app.on('inventory', () => { renderLines(); update(); fillExamples(); });
   app.on('settings', () => { renderLines(); update(); });
 

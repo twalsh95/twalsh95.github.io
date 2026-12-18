@@ -25,6 +25,49 @@ function abvText(d, zero) {
   return d.abvPct > 0 ? fmt(d.abvPct, 2) + '%' : '0.0%';
 }
 
+/* A small cobbler shaker drawn in SVG (decorative). builder.js adds .is-shaking to give it a
+ * quick shake whenever the mix changes; tapping the one on the results card shakes it too. */
+export function shaker(extraClass) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 32 48');
+  svg.setAttribute('class', 'cl-shaker' + (extraClass ? ' ' + extraClass : ''));
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  svg.innerHTML =
+    '<g class="cl-shaker__drops"><circle cx="3" cy="10" r="1.6"/><circle cx="29" cy="7" r="1.3"/><circle cx="27" cy="15" r="1.1"/></g>' +
+    '<g class="cl-shaker__body">' +
+      '<rect x="13" y="1.5" width="6" height="4" rx="1.5"/>' +                       // cap
+      '<path d="M10.5 6.5h11l1.5 8h-14z"/>' +                                       // strainer top
+      '<path d="M8 15.5h16l-2.6 28a2 2 0 0 1-2 1.8h-6.8a2 2 0 0 1-2-1.8z"/>' +        // tin
+      '<path class="cl-shaker__shine" d="M11.5 19l1.6 21"/>' +
+    '</g>';
+  return svg;
+}
+
+/* The results-card shaker: a tap gives it a shake, just for fun. */
+function shakerButton() {
+  const b = h('button', { type: 'button', class: 'cl-shaker-btn', 'aria-label': 'Give it a shake' });
+  b.append(shaker());
+  b.addEventListener('click', () => shake([b.firstChild]));
+  return b;
+}
+
+/** Restart the shake animation on the given shaker SVGs. */
+export function shake(nodes) {
+  nodes.forEach((n) => {
+    if (!n || !n.classList) return;
+    n.classList.remove('is-shaking');
+    void n.getBoundingClientRect();   // restart the animation
+    n.classList.add('is-shaking');
+    // the inner parts' animations bubble up too: wait for the shaker's own one to end
+    const done = (e) => { if (e.target !== n) return; n.classList.remove('is-shaking'); n.removeEventListener('animationend', done); };
+    n.removeEventListener('animationend', n._clDone || done);
+    n._clDone = done;
+    n.addEventListener('animationend', done);
+  });
+}
+
 export function renderStrip(el, a, app) {
   clear(el);
   const d = a.result;
@@ -32,6 +75,7 @@ export function renderStrip(el, a, app) {
   const pref = app.state.settings.unitPref;
   el.append(
     h('a', { href: '#results', class: 'cl-strip__link', 'aria-label': 'Jump to full results' },
+      shaker(),
       a.zeroProof ? null : h('span', { class: 'cl-strip__item' }, h('b', null, abvText(d, false)), ' ABV'),
       h('span', { class: 'cl-strip__item' }, h('b', null, formatVolume(d.finalVolumeMl, pref))),
       a.zeroProof ? null : h('span', { class: 'cl-strip__item' }, h('b', null, fmt(d.stdDrinks, 1)), ' std'),
@@ -56,7 +100,7 @@ export function renderResults(el, a, app) {
   // Numbers
   const card = h('section', { class: 'fam-card cl-card', 'aria-labelledby': 'res-h' },
     h('div', { class: 'cl-row cl-row--between' },
-      h('h2', { id: 'res-h', class: 'cl-h2' }, 'Projected'),
+      h('div', { class: 'cl-shaker-head' }, shakerButton(), h('h2', { id: 'res-h', class: 'cl-h2' }, 'Projected')),
       h('span', { class: 'fam-badge' }, 'Estimate')));
   const stats = h('dl', { class: 'cl-stats' });
   if (a.zeroProof) {

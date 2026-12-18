@@ -142,6 +142,9 @@ function settingsForm(root, ctx) {
 
   // Money
   const buyIn = cash(s.money.buyInCents);
+  const rebuy = cash(s.money.rebuyCents);
+  const addOn = cash(s.money.addOnCents);
+  const minNights = num(s.season.minNights, { min: 0, max: 200, step: 1 });
   const dues = cash(s.money.duesCents);
   const sched = h('select', null, [['none', 'No dues'], ['season', 'Once a season'], ['monthly', 'Every month'], ['nightly', 'Each night played']]
     .map(([v, l]) => h('option', { value: v, selected: s.money.duesSchedule === v }, l)));
@@ -166,22 +169,24 @@ function settingsForm(root, ctx) {
     const c = (input, label) => { const v = input.value.trim() ? parseMoney(input.value) : 0; if (v == null || v < 0) problems.push(label + ' isn\'t a money amount.'); return v || 0; };
     const tableVals = listNums(table.value);
     if (tableVals.some(x => !Number.isFinite(x) || x < 0)) problems.push('The points table needs numbers separated by commas.');
+    else if (!tableVals.length && ((preset.querySelector('input:checked') || {}).value || 'table') === 'table') problems.push('The points table is empty, so every place would score 0. Add points for at least 1st place, or pick another points system.');
     const splitVals = listNums(split.value);
     if (splitVals.some(x => !Number.isFinite(x) || x < 0)) problems.push('The payout split needs numbers separated by commas.');
     else if (splitVals.length && splitVals.reduce((a, b) => a + b, 0) !== 100) problems.push('The payout split should add up to 100.');
     if (start.value && end.value && end.value < start.value) problems.push('The season ends before it starts.');
     const out = {
       name: name.value.trim(),
-      season: { label: label.value.trim(), start: start.value, end: end.value, nights: Number(nights.value), dropWorst: Number(drop.value), dropIncludesAbsences: dropAbs.checked },
-      schedule: { defaultTime: defTime.value || '19:00', durationMinutes: Math.round(Number(dur.value) * 60) },
+      season: { label: label.value.trim(), start: start.value, end: end.value, nights: Number(nights.value), dropWorst: Number(drop.value), dropIncludesAbsences: dropAbs.checked, minNights: Number(minNights.value) || 0 },
+      schedule: { defaultTime: defTime.value || '19:00', durationMinutes: Math.round((Number(dur.value) || 4) * 60) },
       scoring: {
         preset: (preset.querySelector('input:checked') || {}).value || 'table',
-        table: tableVals, formulaK: Number(k.value), attendanceBonus: Number(att.value) || 0, knockoutBonus: Number(ko.value) || 0,
+        table: tableVals, formulaK: Number(k.value) || 10, attendanceBonus: Number(att.value) || 0, knockoutBonus: Number(ko.value) || 0,
         trackKnockouts: trackKo.checked, cashPlaces: Number(cashPlaces.value), tiebreakers: tbState.slice()
       },
       money: {
         currency: s.money.currency,
-        buyInCents: c(buyIn, 'Buy-in'), duesCents: c(dues, 'Dues'), duesSchedule: sched.value,
+        buyInCents: c(buyIn, 'Buy-in'), rebuyCents: c(rebuy, 'Rebuy'), addOnCents: c(addOn, 'Add-on'),
+        duesCents: c(dues, 'Dues'), duesSchedule: sched.value,
         vegasPerNightCents: c(vegasEach, 'Vegas cut'), vegasTargetCents: c(vegasTarget, 'Vegas target'),
         payoutSplit: splitVals, payoutRoundCents: Number(roundTo.value)
       },
@@ -221,12 +226,15 @@ function settingsForm(root, ctx) {
       h('p', { class: 'lg-label', text: 'Tiebreakers, in order' }), tbList,
       preview),
     group('Money', false,
+      h('p', { class: 'lg-hint', text: 'Leave anything your league doesn\'t use blank: it\'s left out of the app and the rules.' }),
       h('div', { class: 'lg-row2' }, field('Buy-in ($)', buyIn), field('Vegas cut per buy-in ($)', vegasEach)),
+      h('div', { class: 'lg-row2' }, field('Rebuy ($)', rebuy, 'Blank = no rebuys.'), field('Add-on ($)', addOn, 'Blank = no add-ons.')),
       h('div', { class: 'lg-row2' }, field('Dues ($)', dues), field('Dues are owed', sched)),
       field('Vegas fund target ($)', vegasTarget),
       field('Payout split (%)', split, 'For example 50, 30, 20 for the top three.'),
       field('Round payouts', roundTo)),
-    group('Vegas prize', false, method, field('Final night', finalEv, 'Only used for "Winner of a final night".')),
+    group('Vegas prize', false, method, field('Final night', finalEv, 'Only used for "Winner of a final night".'),
+      field('Nights needed to qualify', minNights, 'For "Points leader": the prize goes to the best-placed player who has played at least this many nights. 0 = no minimum.')),
     err,
     h('div', { class: 'lg-dock lg-dock--form' },
       h('button', { class: 'fam-btn fam-btn--outline', type: 'button', onclick: () => ctx.refresh() }, 'Undo changes'),

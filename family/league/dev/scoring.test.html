@@ -28,7 +28,9 @@
 import * as S from '../js/scoring.js';
 import * as M from '../js/money.js';
 import { buildIcs } from '../js/ics.js';
-import { normalizeSettings, DEFAULT_SETTINGS } from '../js/defaults.js';
+import { normalizeSettings, DEFAULT_SETTINGS, DEFAULT_RULES } from '../js/defaults.js';
+import { fillRules } from '../js/richtext.js';
+import { ruleVars } from '../js/view-rules.js';
 
 const out = document.getElementById('out');
 let pass = 0, fail = 0, list;
@@ -191,7 +193,7 @@ eq('format', [M.formatMoney(123450), M.formatMoney(7), M.formatMoney(-310)], ['$
 eq('split 50/30/20 of $100', M.splitPot(10000, [50, 30, 20], 100), [5000, 3000, 2000]);
 eq('split rounds to dollars, leftover to 1st', M.splitPot(12500, [50, 30, 20], 100), [6300, 3700, 2500]);
 eq('split always sums to the pot', M.splitPot(9999, [60, 25, 15], 100).reduce((a, b) => a + b), 9999);
-eq('night pot: 8 x $20 with $5 to Vegas', M.nightPot(8, { buyInCents: 2000, vegasPerNightCents: 500 }), { buyInsCents: 16000, vegasCents: 4000, potCents: 12000 });
+{ const p8 = M.nightPot(8, { buyInCents: 2000, vegasPerNightCents: 500 }); eq('night pot: 8 x $20 with $5 to Vegas', [p8.buyInsCents, p8.vegasCents, p8.potCents], [16000, 4000, 12000]); }
 const season = { start: '2027-01-01', end: '2027-06-30' };
 eq('dues: season', M.duesOwed({ duesCents: 5000, duesSchedule: 'season' }, season, 0, '2027-03-01'), 5000);
 eq('dues: season not started', M.duesOwed({ duesCents: 5000, duesSchedule: 'season' }, season, 0, '2026-12-01'), 0);
@@ -234,6 +236,51 @@ eq('bad date cleared', n.season.start, '');
 eq('cents rounded to whole', n.money.buyInCents, 13);
 eq('bad dues schedule', n.money.duesSchedule, 'none');
 eq('empty input gives defaults', normalizeSettings(null).scoring.table, DEFAULT_SETTINGS.scoring.table);
+
+group('Blank settings and optional extras');
+const n0 = normalizeSettings({});
+eq('min nights defaults to 0 (no minimum)', n0.season.minNights, 0);
+eq('rebuy defaults to 0 (no rebuys)', n0.money.rebuyCents, 0);
+eq('add-on defaults to 0', n0.money.addOnCents, 0);
+eq('junk min nights becomes 0', normalizeSettings({ season: { minNights: 'lots' } }).season.minNights, 0);
+const noMoney = M.nightPot(6, n0.money);
+eq('no buy-in: pot is 0', noMoney.potCents, 0);
+eq('no buy-in: split of 0 is all zeros', M.splitPot(0, [50, 30, 20], 100), [0, 0, 0]);
+const rb = M.nightPot(5, { buyInCents: 2000, vegasPerNightCents: 500, rebuyCents: 2000, addOnCents: 1000 }, { rebuys: { a: 2, b: 1 }, addOns: { a: 1, c: 1, d: 1 } });
+eq('rebuys counted', [rb.rebuyCount, rb.rebuysCents], [3, 6000]);
+eq('add-ons counted', [rb.addOnCount, rb.addOnsCents], [3, 3000]);
+eq('pot = buy-ins − Vegas + rebuys + add-ons', rb.potCents, 10000 - 2500 + 6000 + 3000);
+eq('rebuys ignored when the league has no rebuy price', M.nightPot(5, { buyInCents: 2000 }, { rebuys: { a: 3 } }).potCents, 10000);
+const led = M.nightLedgerEntries({ eventId: 'e', date: '2027-01-08', rebuys: { a: 2 } }, [{ pid: 'a', place: 1 }, { pid: 'b', place: 2 }], { buyInCents: 1000, rebuyCents: 1000, vegasPerNightCents: 0, payoutSplit: [100], payoutRoundCents: 1 });
+truthy('ledger records the rebuys', led.some(e => e.pid === 'a' && e.note === 'Rebuy ×2' && e.amountCents === 2000));
+eq('ledger: winner paid buy-ins + rebuys', led.filter(e => e.type === 'payout').map(e => e.amountCents), [4000]);
+
+group('Minimum nights to qualify');
+const qNights = [
+  { eventId: 'q1', date: '2027-01-01', finish: [{ pid: 'a', place: 1 }, { pid: 'b', place: 2 }, { pid: 'c', place: 3 }] },
+  { eventId: 'q2', date: '2027-01-08', finish: [{ pid: 'a', place: 1 }, { pid: 'c', place: 2 }] },
+  { eventId: 'q3', date: '2027-01-15', finish: [{ pid: 'b', place: 1 }, { pid: 'c', place: 2 }] }];
+const qPlayers = [{ id: 'a', name: 'Al' }, { id: 'b', name: 'Bo' }, { id: 'c', name: 'Cy' }];
+const qSet = (min) => normalizeSettings({ season: { minNights: min }, scoring: { table: [10, 5, 2] } });
+const q0 = S.computeStandings(qPlayers, qNights, qSet(0));
+eq('no minimum: leader wins', S.vegasWinner(q0, qNights, qSet(0)).pids, ['a']);
+const q3 = S.computeStandings(qPlayers, qNights, qSet(3));
+eq('min 3: only Cy has played 3', q3.rows.filter(r => r.qualified).map(r => r.pid), ['c']);
+eq('min 3: prize goes to the best qualified player', S.vegasWinner(q3, qNights, qSet(3)).pids, ['c']);
+const q9 = S.computeStandings(qPlayers, qNights, qSet(9));
+eq('nobody qualified yet', S.vegasWinner(q9, qNights, qSet(9)).pids, []);
+
+group('Rules with blank settings');
+eq('blank setting drops its line', fillRules('Buy-in is {buyIn}.\nDues are {dues}.', { buyIn: '$20.00', dues: '' }).text, 'Buy-in is $20.00.');
+eq('bracket text is hidden', fillRules('Starting stack: [to be set].\n\nBe nice.', {}).text, 'Be nice.');
+eq('all blank leaves nothing', fillRules('Vegas target {vegasTarget}.', { vegasTarget: '' }).text, '');
+eq('hidden lines are counted', fillRules('a {x}\nb\n[c]', { x: '' }).hidden, 2);
+eq('unknown {names} are left as typed', fillRules('Hi {nope}', {}).text, 'Hi {nope}');
+const blankVars = ruleVars(normalizeSettings({}));
+eq('blank settings: buy-in, dues, Vegas, min nights are empty', [blankVars.buyIn, blankVars.dues, blankVars.vegasTarget, blankVars.minNights, blankVars.dropWorst], ['', '', '', '', '']);
+const shown = DEFAULT_RULES.sections.map(s => [s.id, fillRules(s.body, blankVars).text]);
+truthy('blank league: no [not set] or $0.00 anywhere', shown.every(([, t]) => !/\[|not set|\$0\.00|\{/.test(t)));
+eq('blank league: only the unfilled Blinds section is hidden', shown.filter(([, t]) => !t).map(([id]) => id), ['blinds']);
 
 group('Rules text');
 eq('describe formula mentions the numbers', S.describeScoring(F)[0].includes('1st gets 32'), true);

@@ -236,6 +236,8 @@ export function computeStandings(players, nights, settings) {
     row.knockouts = played.reduce((s, h) => s + (h.knockouts || 0), 0);
     row.bestFinish = played.length ? Math.min(...played.map(h => h.place)) : null;
     row.avgFinish = played.length ? round2(played.reduce((s, h) => s + h.place, 0) / played.length) : null;
+    // the Vegas prize can require a minimum number of nights played (0 = no minimum)
+    row.qualified = played.length >= (Number(season.minNights) || 0);
     // hide deactivated players who never played this season
     if (row.active || played.length) out.push(row);
   });
@@ -267,9 +269,15 @@ export function vegasWinner(standings, nights, settings) {
     const rows = scoreNight(final, (settings && settings.scoring) || {});
     return { method: 'finalNight', decided: true, pids: rows.filter(r => r.place === 1).map(r => r.pid), note: 'Won the final night.' };
   }
-  const rows = (standings && standings.rows) || [];
-  const leaders = rows.filter(r => r.rank === 1 && r.nights > 0).map(r => r.pid);
-  return { method: 'points', decided: false, pids: leaders, note: leaders.length ? 'Current points leader.' : 'No nights played yet.' };
+  // points: the best-ranked player(s) who have qualified (played the minimum number of nights)
+  const rows = ((standings && standings.rows) || []).filter(r => r.nights > 0);
+  const min = Number(settings && settings.season && settings.season.minNights) || 0;
+  if (!rows.length) return { method: 'points', decided: false, pids: [], note: 'No nights played yet.' };
+  const eligible = rows.filter(r => r.qualified !== false);
+  if (!eligible.length) return { method: 'points', decided: false, pids: [], note: `Nobody has played the ${min} nights needed to qualify yet.` };
+  const best = Math.min(...eligible.map(r => r.rank));
+  const leaders = eligible.filter(r => r.rank === best).map(r => r.pid);
+  return { method: 'points', decided: false, pids: leaders, note: min ? `Points leader among players with ${min}+ nights.` : 'Current points leader.' };
 }
 
 /* ---------- Building a night's finish from the calculator ---------- */

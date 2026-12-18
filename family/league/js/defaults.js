@@ -11,7 +11,8 @@ export const DEFAULT_SETTINGS = {
     end: '',
     nights: 10,             // planned nights, for "Night 3 of 10"
     dropWorst: 0,           // drop each player's N worst nights
-    dropIncludesAbsences: true   // missed nights count as 0 and can be dropped
+    dropIncludesAbsences: true,  // missed nights count as 0 and can be dropped
+    minNights: 0            // nights a player must play to qualify for the Vegas prize; 0 = no minimum
   },
   schedule: {
     defaultTime: '19:00',
@@ -30,6 +31,8 @@ export const DEFAULT_SETTINGS = {
   money: {
     currency: 'USD',
     buyInCents: 0,
+    rebuyCents: 0,          // 0 = no rebuys; a rebuy goes into that night's prize pot
+    addOnCents: 0,          // 0 = no add-ons; same
     duesCents: 0,
     duesSchedule: 'none',   // 'none' | 'season' | 'monthly' | 'nightly'
     vegasPerNightCents: 0,  // per player per night, taken out of the buy-in
@@ -43,14 +46,17 @@ export const DEFAULT_SETTINGS = {
   }
 };
 
+/* Each sentence that uses a {setting} is on its own line: if that setting is blank, the line is
+ * left out (richtext.js fillRules). Lines with [square-bracket] text are unfinished template text,
+ * hidden from members until the commissioner fills them in. A section with nothing left is hidden. */
 export const DEFAULT_RULES = {
   sections: [
-    { id: 'buyin', title: 'Buy-in', body: 'Buy-in is **{buyIn}** a night. {vegasPerNight} of each buy-in goes to the Vegas fund.\n\nPay the host or the commissioner before cards are dealt.' },
+    { id: 'buyin', title: 'Buy-in', body: 'Buy-in is **{buyIn}** a night.\n{vegasPerNight} of each buy-in goes to the Vegas fund.\nRebuys are **{rebuy}** each.\nAdd-ons are **{addOn}** each.\nDues are **{dues}**.\n\nPay the host or the commissioner before cards are dealt.' },
     { id: 'blinds', title: 'Blinds', body: 'Starting stack: [to be set].\n\n- Level 1: [small / big]\n- Level 2: [small / big]\n- Levels go up every [N] minutes.' },
-    { id: 'scoring', title: 'Scoring', body: 'Points are posted after every league night. Each player\'s worst **{dropWorst}** night(s) are dropped at the end of the season.' },
+    { id: 'scoring', title: 'Scoring', body: 'Points are posted after every league night.\nEach player\'s worst **{dropWorst}** night(s) are dropped at the end of the season.' },
     { id: 'tiebreakers', title: 'Tiebreakers', body: 'If two players finish the season on the same points, the tie is broken in this order:\n\n{tiebreakers}' },
     { id: 'conduct', title: 'Conduct', body: '- Act in turn.\n- One player per hand.\n- Be a good host and a good guest.' },
-    { id: 'vegas', title: 'The Vegas prize', body: 'The Vegas fund is building toward **{vegasTarget}**. {vegasMethod}' }
+    { id: 'vegas', title: 'The Vegas prize', body: 'The Vegas fund is building toward **{vegasTarget}**.\n{vegasMethod}\nYou need to play at least **{minNights}** nights to qualify.' }
   ]
 };
 
@@ -85,7 +91,8 @@ export function normalizeSettings(input) {
       end: date(season.end),
       nights: clampInt(season.nights, 0, 200, D.season.nights),
       dropWorst: clampInt(season.dropWorst, 0, 50, D.season.dropWorst),
-      dropIncludesAbsences: season.dropIncludesAbsences == null ? D.season.dropIncludesAbsences : !!season.dropIncludesAbsences
+      dropIncludesAbsences: season.dropIncludesAbsences == null ? D.season.dropIncludesAbsences : !!season.dropIncludesAbsences,
+      minNights: clampInt(season.minNights, 0, 200, 0)
     },
     schedule: {
       defaultTime: time(sched.defaultTime, D.schedule.defaultTime),
@@ -104,6 +111,8 @@ export function normalizeSettings(input) {
     money: {
       currency: str(m.currency, 3, 'USD') || 'USD',
       buyInCents: clampInt(m.buyInCents, 0, MAX_CENTS, 0),
+      rebuyCents: clampInt(m.rebuyCents, 0, MAX_CENTS, 0),
+      addOnCents: clampInt(m.addOnCents, 0, MAX_CENTS, 0),
       duesCents: clampInt(m.duesCents, 0, MAX_CENTS, 0),
       duesSchedule: ['none', 'season', 'monthly', 'nightly'].includes(m.duesSchedule) ? m.duesSchedule : 'none',
       vegasPerNightCents: clampInt(m.vegasPerNightCents, 0, MAX_CENTS, 0),
