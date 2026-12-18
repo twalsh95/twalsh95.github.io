@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex, nofollow">
+<title>Bench figures</title>
+<style>body{font:14px system-ui;background:#eee;margin:1rem}.row{display:flex;flex-wrap:wrap;gap:12px}figure{margin:0;background:#fff;padding:6px}figcaption{font-size:12px}</style>
+</head><body><h1>Figures</h1><div id="out"></div>
+<script type="module">
+import { build, svg, measureMarks } from '../js/figure.js';
+import { fillBody, MEASURES } from '../js/measures.js';
+const out = document.getElementById('out');
+function row(title, items) {
+  const h = document.createElement('h2'); h.textContent = title; out.append(h);
+  const r = document.createElement('div'); r.className = 'row'; out.append(r);
+  for (const [cap, s] of items) { const f = document.createElement('figure'); f.innerHTML = s + `<figcaption>${cap}</figcaption>`; r.append(f); }
+}
+const fem = fillBody({}, 'feminine').m, mas = fillBody({}, 'masculine').m;
+const curvy = fillBody({ height: 160, bust: 112, underbust: 92, waist: 90, hip: 124, thigh: 70 }, 'feminine').m;
+for (const [name, m, base] of [['feminine', fem, 'feminine'], ['masculine', mas, 'masculine'], ['curvy', curvy, 'feminine']]) {
+  row(name, ['front', 'back', 'three', 'walk'].map((pose) => [pose, svg(build(m, { pose, base }), { width: 180 })]).concat([['fashion walk', svg(build(m, { pose: 'walk', base, fashion: true }), { width: 180 })]]));
+}
+row('diagrams', MEASURES.map((d) => { const g = build(fem, { pose: d.view, base: 'feminine', guides: false }); return [d.label, svg(g, { width: 110, marksExtra: measureMarks(d.key, g) })]; }));
+</script></body></html>

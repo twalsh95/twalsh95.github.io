@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#111013"/>
+  <text x="32" y="42" text-anchor="middle" font-family="Didot, 'Bodoni 72', 'Bodoni MT', Georgia, serif" font-size="34" fill="#f1ece4">B</text>
+  <rect x="10" y="49" width="44" height="5" fill="#3fae85"/>
+  <path d="M14 49v2.5M19 49v1.5M24 49v2.5M29 49v1.5M34 49v2.5M39 49v1.5M44 49v2.5M49 49v1.5" stroke="#111013" stroke-width="0.8"/>
+</svg>
