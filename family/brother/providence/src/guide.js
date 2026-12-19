@@ -65,7 +65,9 @@ export function guideHTML() {
 <ul>
   <li><strong>The bank:</strong> 4 of one resource for 1 of any other.</li>
   <li><strong>Trading posts</strong> on the coast (Port of Providence, India Point, Fox Point and others): build on one to trade at 3:1, or 2:1 for its resource.</li>
-  <li><strong>Other players:</strong> offer any deal on your turn. Bots say yes when it helps them, and they won't feed someone close to winning.</li>
+  <li><strong>Other players:</strong> offer a deal to one player, or to the whole room on your turn. Everyone answers in turn, and if more than one says yes, you pick. Bots make offers too.</li>
+  <li><strong>Bots have memories.</strong> Hit them, rob them or shake them down and they may refuse your deals for a while. They also won't feed someone close to winning.</li>
+  <li><strong>Bot levels:</strong> Rookies make mistakes and trade easily. Wiseguys play a solid game. Kingpins play to win: they gang up on the leader and drive harder bargains. Tap any player's card at the top to see who you're up against.</li>
 </ul>
 </section>
 

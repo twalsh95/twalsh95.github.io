@@ -34,6 +34,16 @@ function token(h, x, y) {
   </g>`;
 }
 
+// The space's name runs along its two bottom edges, just inside the border, rounding the bottom corner.
+function nameAlongEdges(h) {
+  const x = h.x, y = h.y;
+  const d = `M${x - 45} ${y + 23} L${x - 9} ${y + 44} Q${x} ${y + 49.5} ${x + 9} ${y + 44} L${x + 45} ${y + 23}`;
+  const size = Math.min(10.5, 118 / (h.name.length * 0.56));
+  return `<path id="nm${h.id}" d="${d}" fill="none"/>
+    <text font-size="${size.toFixed(1)}" font-weight="700" fill="${CREAM}" font-family="Georgia, 'Times New Roman', serif" letter-spacing=".4" paint-order="stroke" stroke="${INK}" stroke-width="2.2" stroke-opacity=".55">
+      <textPath href="#nm${h.id}" startOffset="50%" text-anchor="middle">${esc(h.name)}</textPath></text>`;
+}
+
 export function renderBoard(st, opt = {}) {
   const { targets = null, selected = null } = opt;
   const out = [defs()];
@@ -80,7 +90,7 @@ export function renderBoard(st, opt = {}) {
       <polygon points="${pts(hexCorners(h.x, h.y, HEX_SIZE - 7))}" fill="none" stroke="${CREAM}" stroke-opacity=".14" stroke-width="1.5"/>
       ${icon(kind, { x: h.x, y: h.y - 27, s: 0.78, color: CREAM })}
       ${token(h, h.x, h.y + 4)}
-      <text x="${h.x}" y="${h.y + 40}" text-anchor="middle" font-size="${h.name.length > 15 ? 9.5 : 11}" font-weight="700" fill="${CREAM}" font-family="Georgia, 'Times New Roman', serif" letter-spacing=".3">${esc(h.name)}</text>
+      ${nameAlongEdges(h)}
     </g>`);
   }
   out.push('</g>');

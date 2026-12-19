@@ -1,9 +1,10 @@
 // Providence UI: screens, board interaction, sheets, pass screens, bots, saving.
 import * as E from './engine.js';
-import { botAction, botAcceptsTrade, pickBotNames } from './bots.js';
+import { botAction, botTradeReply, pickBotNames, BOT_PERSONA, PERSONAS, LEVELS } from './bots.js';
 import { renderBoard, pickTarget, VIEW } from './board.js';
-import { resBadge, dieSVG, titleArt, tenementSVG, RES_COLOR } from './art.js';
+import { resBadge, dieSVG, titleArt, tenementSVG, RES_COLOR, ronnieSVG } from './art.js';
 import { guideHTML } from './guide.js';
+import { TIPS, TUTORIAL_SEED } from './tutorial.js';
 
 const { RES, RES_NAME } = E;
 const SAVE_KEY = 'providence:save';
@@ -17,7 +18,8 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 let G = null;          // { st, mem, viewer, lastRound }
 let place = null;      // current placement: { kind, ids, selected, text, onConfirm, cancel }
 let botTimer = null;
-let prefs = Object.assign({ speed: 'normal', names: ['', '', '', ''], soloName: '', bots: 3 }, store.get(PREFS_KEY, {}));
+let prefs = Object.assign({ speed: 'normal', names: ['', '', '', ''], soloName: '', bots: 3, level: 'wiseguy', costOpen: null }, store.get(PREFS_KEY, {}));
+const reduceMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* ================= Screens ================= */
 function show(id) {
@@ -48,6 +50,7 @@ function renderNewGame(mode = 'solo') {
   $('#passFields').hidden = mode !== 'pass';
   $('#soloName').value = prefs.soloName || '';
   for (const b of document.querySelectorAll('[data-bots]')) b.setAttribute('aria-checked', String(+b.dataset.bots === prefs.bots));
+  for (const b of document.querySelectorAll('[data-level]')) b.setAttribute('aria-checked', String(b.dataset.level === prefs.level));
   const seats = $('#seats');
   if (!seats.childElementCount) {
     const defaults = ['human', 'human', 'bot', 'empty'];
@@ -78,7 +81,12 @@ function syncSeats() {
     input.hidden = k !== 'human';
     input.closest('.seat').dataset.kind = k;
   }
+  // Bot skill only matters when there's a bot at the table.
+  const mode = $('#newForm').dataset.mode;
+  $('#levelField').hidden = mode === 'pass' && ![0, 1, 2, 3].some((i) => $(`#seatKind${i}`).value === 'bot');
 }
+// Bots keep their personality from their nickname, and all play at the chosen skill.
+const botSeat = (name, level = prefs.level) => ({ name, kind: 'bot', level, persona: BOT_PERSONA[name] || null });
 
 function startFromForm(ev) {
   ev.preventDefault();
@@ -89,7 +97,7 @@ function startFromForm(ev) {
     prefs.soloName = $('#soloName').value.trim();
     const n = prefs.bots;
     const botNames = pickBotNames(n);
-    seats = [{ name, kind: 'human' }, ...botNames.map((b) => ({ name: b, kind: 'bot' }))];
+    seats = [{ name, kind: 'human' }, ...botNames.map((b) => botSeat(b))];
     // Random seat for the person.
     const s = Math.floor(Math.random() * seats.length);
     [seats[0], seats[s]] = [seats[s], seats[0]];
@@ -106,7 +114,7 @@ function startFromForm(ev) {
     const humanNames = raw.filter((s) => s.kind === 'human').map((s) => s.name.toLowerCase());
     if (new Set(humanNames).size !== humanNames.length) return toast('Give each person a different name.');
     const bots = pickBotNames(raw.filter((s) => s.kind === 'bot').length, raw.map((s) => s.name));
-    seats = raw.map((s) => (s.kind === 'bot' ? { kind: 'bot', name: bots.shift() } : s));
+    seats = raw.map((s) => (s.kind === 'bot' ? botSeat(bots.shift()) : s));
   }
   store.set(PREFS_KEY, prefs);
   const seed = (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
@@ -116,15 +124,27 @@ function startFromForm(ev) {
   enterGame();
 }
 
+// Ronnie's first game: you go first against two Rookies, on a board picked for teaching.
+function startTutorial() {
+  const name = prefs.soloName || 'Boss';
+  const seats = [{ name, kind: 'human' }, botSeat('Tony Meatballs', 'rookie'), botSeat('Rosie Ravioli', 'rookie')];
+  const st = E.newGame({ seed: TUTORIAL_SEED, players: seats });
+  G = { st, mem: st.players.map(() => ({})), viewer: 0, lastRound: 0, tut: { seen: [] } };
+  save();
+  enterGame();
+}
+
 /* ================= Game screen ================= */
 function enterGame() {
   show('game');
   resetZoom();
+  $('#tutor').hidden = true; $('#diceRoll').hidden = true;
+  if (G.seenRolls === undefined) G.seenRolls = G.st.stats.rolls;
   renderAll();
-  advance();
+  if (!tutorCheck()) advance();
 }
 
-function save() { if (G) store.set(SAVE_KEY, { st: G.st, viewer: G.viewer }); }
+function save() { if (G) store.set(SAVE_KEY, { st: G.st, viewer: G.viewer, tut: G.tut || null }); }
 const humans = () => G.st.players.filter((p) => p.kind === 'human').length;
 const waiting = () => E.waitingOn(G.st);
 function handVisible() {
@@ -148,6 +168,52 @@ function renderAll() {
   renderTop();
   renderDock();
   renderLog();
+  renderCostCard();
+}
+
+/* ---- The build cost card on the board ---- */
+const BUILD_ORDER = ['sidewalk', 'tenement', 'neighborhood', 'favor', 'protection', 'hideout'];
+const BUILD_GIVES = { sidewalk: 'Road', tenement: '1 pt', neighborhood: '2 pts', favor: 'Card', protection: '3 rds', hideout: 'Pays' };
+function costOpen() { return prefs.costOpen === null ? window.innerWidth >= 900 : prefs.costOpen; }
+function renderCostCard() {
+  const el = $('#costCard');
+  const st = G.st;
+  const hand = handVisible() && G.viewer !== null && st.phase !== 'over' ? st.players[G.viewer].hand : null;
+  const open = costOpen();
+  el.classList.toggle('is-open', open);
+  el.innerHTML = `<button type="button" class="cc-toggle" aria-expanded="${open}" data-cc>Build costs <span aria-hidden="true">${open ? '▾' : '▸'}</span></button>
+    ${open ? `<ul class="cc-list">${BUILD_ORDER.map((k) => {
+      const c = E.cost(st, k);
+      const can = hand && E.hasAll(hand, c);
+      return `<li class="cc-row${can ? ' can' : ''}"><span class="cc-name">${E.BUILD_NAME[k]}<small>${BUILD_GIVES[k]}</small></span><span class="cc-cost">${costChips(c, hand, 18)}</span>${can ? '<span class="fam-visually-hidden">: you can afford it</span>' : ''}</li>`;
+    }).join('')}</ul>` : ''}`;
+}
+
+/* ---- Dice: a short tumble over the board whenever anyone rolls ---- */
+function rollAnim() {
+  const st = G.st;
+  if (G.seenRolls === undefined) G.seenRolls = st.stats.rolls;
+  if (st.stats.rolls === G.seenRolls || !st.dice) return;
+  G.seenRolls = st.stats.rolls;
+  const el = $('#diceRoll');
+  const [a, b] = st.dice;
+  const who = st.players[st.current];
+  const face = (x, y) => `<span class="die-big d1">${dieSVG(x, 64)}</span><span class="die-big d2">${dieSVG(y, 64)}</span>`;
+  const land = () => {
+    el.innerHTML = `${face(a, b)}<span class="roll-total" style="--pc:${who.color}">${a + b}${a + b === 7 ? '!' : ''}</span>`;
+    el.classList.remove('tumbling'); el.classList.add('landed');
+    clearTimeout(el._h); el._h = setTimeout(() => { el.hidden = true; el.classList.remove('landed'); }, 1100);
+  };
+  el.hidden = false; el.classList.remove('landed');
+  clearInterval(el._i); clearTimeout(el._h);
+  if (reduceMotion()) { land(); return; }
+  el.classList.add('tumbling');
+  let n = 0;
+  el._i = setInterval(() => {
+    n++;
+    if (n >= 8) { clearInterval(el._i); land(); return; }
+    el.innerHTML = face(1 + ((a + n * 5) % 6), 1 + ((b + n * 3) % 6));
+  }, 70);
 }
 
 function renderTop() {
@@ -167,7 +233,7 @@ function renderPlayers() {
     const showDirt = st.phase === 'over' || (handVisible() && G.viewer === i);
     const awards = [st.awards.longWalk === i ? '<span class="award">Long Walk</span>' : '', st.awards.muscle === i ? '<span class="award">Muscle</span>' : ''].join('');
     const prot = E.protectionOf(st, i);
-    return `<div class="pchip${st.current === i ? ' is-current' : ''}${w === i && w !== st.current ? ' is-waiting' : ''}" style="--pc:${p.color}" aria-label="${esc(p.name)}${p.kind === 'bot' ? ', bot' : ''}: ${plural(vp, "point")}, ${plural(E.handSize(p.hand), "card")}, ${plural(p.favors.length, "Favor")}">
+    return `<button type="button" data-pcard="${i}" class="pchip${st.current === i ? ' is-current' : ''}${w === i && w !== st.current ? ' is-waiting' : ''}" style="--pc:${p.color}" aria-label="${esc(p.name)}${p.kind === 'bot' ? ', bot' : ''}: ${plural(vp, "point")}, ${plural(E.handSize(p.hand), "card")}, ${plural(p.favors.length, "Favor")}. Open their player card.">
       <div class="pchip-top"><span class="pdot" aria-hidden="true"></span><span class="pname">${esc(p.name)}</span>${p.kind === 'bot' ? '<span class="pbot">bot</span>' : ''}</div>
       <div class="pchip-stats" aria-hidden="true">
         <span class="pvp" title="Points">★ ${vp}${showDirt && dirt ? `<small>+${dirt}</small>` : ''}</span>
@@ -178,7 +244,7 @@ function renderPlayers() {
         ${prot ? '<span title="Protection">⛨</span>' : ''}
       </div>
       ${awards ? `<div class="pchip-awards">${awards}</div>` : ''}
-    </div>`;
+    </button>`;
   }).join('');
 }
 
@@ -394,13 +460,16 @@ function doAct(a) {
 function after() {
   save();
   renderAll();
+  rollAnim();
   newsflash();
+  if (tutorCheck()) return; // Ronnie has the floor: advance runs when his tip is closed
   advance();
 }
 
 // Decide what happens next: a bot moves, a pass screen, or a prompt for the person.
 function advance() {
   if (!$('#pass').hidden) return; // a pass screen is up: it calls advance when dismissed
+  if (!$('#tutor').hidden) return; // Ronnie is talking
   const st = G.st;
   if (st.phase === 'over') { clearTimeout(botTimer); botTimer = null; if (!G.resultsShown) { G.resultsShown = true; showResults(); } return; }
   const w = waiting();
@@ -423,6 +492,7 @@ function advance() {
     }
   } else if (st.phase === 'discard') openDiscard(w);
   else if (st.phase === 'grant') openGrant(w);
+  else if (st.phase === 'offer') { if (st.pending.choose) openOfferChoose(); else openOfferAnswer(w); }
   else if (st.phase === 'rat') ratPlacement('rat7');
   else if (st.phase === 'roadwork') {
     startPlacement({ kind: 'edge', ids: E.legalSidewalks(st, w), cancel: false,
@@ -435,6 +505,7 @@ function passReason(w) {
   if (st.phase === 'discard') return `${st.players[w].name} has to discard.`;
   if (st.phase === 'grant') return `${st.players[w].name} gets a Neighborhood grant.`;
   if (st.phase === 'rat') return `${st.players[w].name} moves The Rat.`;
+  if (st.phase === 'offer') return st.pending.choose ? 'More than one player took your offer.' : `${st.players[st.pending.from].name} has a trade offer.`;
   return `${st.players[w].name}'s turn.`;
 }
 
@@ -455,13 +526,110 @@ function stepBot() {
   const w = waiting();
   if (w === null || st.players[w].kind !== 'bot') { advance(); return; }
   const a = botAction(st, w, G.mem[w]);
+  // A bot answering a person's open offer says why, in character.
+  if (a && a.type === 'answerOffer' && st.players[st.pending.from].kind === 'human') {
+    const o = st.pending;
+    quip(w, botTradeReply(st, w, { from: o.from, give: o.give, get: o.get }).why);
+  }
   let r = a ? E.act(st, a) : { ok: false, error: 'no action' };
   if (!r.ok) {
     console.warn('Bot action refused', a, r.error);
     if (st.phase === 'main') E.act(st, { type: 'endTurn' });
     else if (st.phase === 'roll') E.act(st, { type: 'roll' });
+    else if (st.phase === 'offer') E.act(st, st.pending.choose ? { type: 'closeOffer', with: null } : { type: 'answerOffer', player: w, yes: false });
   }
   after();
+}
+
+/* ================= Bots talking ================= */
+// What a bot says about a trade, by reason. Picked from the bot's name and the moment, so it varies.
+const QUIPS = {
+  grudge: ['After that Hit? Fuhgeddaboudit.', 'You robbed me blind. No deal.', 'I got a long memory, pal.', 'Ask me again when I forget. I won\'t.'],
+  leader: ['You\'re too close to running this town.', 'I ain\'t helping you win. Nice try.', 'Feed the leader? Do I look stupid?'],
+  value: ['What am I, a charity?', 'Sweeten it and we\'ll talk.', 'That\'s a lousy deal.', 'Nah. I\'m good.'],
+  cards: ['I ain\'t got \'em.', 'Check my pockets. Nothing.'],
+  deal: ['You got yourself a deal.', 'Pleasure doin\' business.', 'Done. Don\'t tell nobody.', 'Shake on it.'],
+  offer: ['I\'m short one. Whaddaya say?', 'Got a deal for ya. Limited time.', 'Help a guy out?', 'This one\'s a steal. Legally.'],
+};
+function quipText(p, why) {
+  const list = QUIPS[why] || QUIPS.value;
+  const n = (G.st.log.length + p * 7 + G.st.players[p].name.length) % list.length;
+  return list[n];
+}
+function quip(p, why) { toast(`${G.st.players[p].name}: “${quipText(p, why)}”`); }
+
+/* ================= Open trade offers ================= */
+function offerLine(o) {
+  return `<div class="offer-line"><span class="ol-k">You get</span>${costChips(o.give)}</div><div class="offer-line"><span class="ol-k">You give</span>${costChips(o.get)}</div>`;
+}
+function openOfferAnswer(p) {
+  const st = G.st, o = st.pending, from = st.players[o.from], pl = st.players[p];
+  const can = RES.every((r) => pl.hand[r] >= o.get[r]);
+  const others = o.to.length > 1 ? `<p class="hint">Offered to ${o.to.length === st.players.length - 1 ? 'the whole room' : o.to.map((i) => esc(st.players[i].name)).join(' and ')}. If more than one says yes, ${esc(from.name)} picks.</p>` : '';
+  const body = openSheet('Trade offer', `<div class="offer-from" style="--pc:${from.color}"><strong>${esc(from.name)}</strong>${from.kind === 'bot' ? ` <span class="hint">“${esc(quipText(o.from, 'offer'))}”</span>` : ' offers you a trade.'}</div>
+    ${offerLine(o)}${others}
+    ${can ? '' : '<p class="warn">You don\'t have the cards they want.</p>'}
+    <div class="sheet-actions"><button class="btn" data-ans="no">Pass</button><button class="btn primary" data-ans="yes" ${can ? '' : 'disabled'}>Take the deal</button></div>`, { dismiss: false });
+  body.onclick = (e) => {
+    const b = e.target.closest('[data-ans]'); if (!b) return;
+    closeSheet();
+    doAct({ type: 'answerOffer', player: p, yes: b.dataset.ans === 'yes' });
+  };
+}
+function openOfferChoose() {
+  const st = G.st, o = st.pending;
+  const body = openSheet('Who gets the deal?', `<p class="sheet-note">More than one player said yes to ${fmtOffer(o)}.</p>
+    <div class="choice-list">${o.choose.map((i) => `<button class="choice" data-with="${i}" style="--pc:${st.players[i].color}"><strong>${esc(st.players[i].name)}</strong><span>${E.publicVP(st, i)} points, ${plural(E.handSize(st.players[i].hand), 'card')}</span></button>`).join('')}
+    <button class="choice" data-with="none"><strong>Call it off</strong><span>Keep your cards.</span></button></div>`, { dismiss: false });
+  body.onclick = (e) => {
+    const b = e.target.closest('[data-with]'); if (!b) return;
+    closeSheet();
+    doAct({ type: 'closeOffer', with: b.dataset.with === 'none' ? null : +b.dataset.with });
+  };
+}
+const fmtOffer = (o) => `${E.fmtCards(o.give)} for ${E.fmtCards(o.get)}`;
+
+/* ================= Player cards ================= */
+function openPlayerCard(i) {
+  const st = G.st, p = st.players[i];
+  const own = st.phase === 'over' || (handVisible() && G.viewer === i);
+  const ten = E.count(st, i, 'tenement'), nb = E.count(st, i, 'neighborhood');
+  const walk = E.longestWalk(st, i);
+  const prot = E.protectionOf(st, i);
+  const hideouts = E.buildingsOf(st, i).filter((b) => b.hideout).map((b) => st.vertices[b.v].hexes.map((h) => st.hexes[h].name)[0]);
+  const posts = st.ports.filter((pt) => { const e = st.edges[pt.edge]; return [e.a, e.b].some((v) => st.buildings[v] && st.buildings[v].owner === i); });
+  // Which rolls pay this player, and how much.
+  const pays = {};
+  for (const b of E.buildingsOf(st, i)) for (const h of st.vertices[b.v].hexes) {
+    const hex = st.hexes[h]; if (!hex.res) continue;
+    pays[hex.num] = (pays[hex.num] || 0) + (b.type === 'neighborhood' ? 2 : 1);
+  }
+  const nums = Object.keys(pays).map(Number).sort((a, b) => a - b);
+  const persona = p.kind === 'bot' && PERSONAS[p.persona];
+  const grudges = p.kind === 'bot' ? st.players.filter((o) => o.id !== i && E.wrongsBy(st, i, o.id) >= 1).map((o) => o.name) : [];
+  const favorKinds = {};
+  p.favors.forEach((f) => { favorKinds[f.type] = (favorKinds[f.type] || 0) + 1; });
+  const row = (k, v) => `<tr><th scope="row">${k}</th><td>${v}</td></tr>`;
+  const html = `<div class="pcard-head" style="--pc:${p.color}">
+      <svg viewBox="-20 -20 40 40" width="48" height="48" aria-hidden="true">${tenementSVG(0, 0, p.color, 1.4)}</svg>
+      <div><p class="pcard-name">${esc(p.name)}</p>
+      <p class="pcard-sub">${p.kind === 'bot' ? `${LEVELS[p.level || 'wiseguy'].label} bot${persona ? ` · ${persona.label}` : ''}` : 'Person'}${own && st.phase !== 'over' ? ' · you' : ''}</p></div></div>
+    ${persona ? `<p class="pcard-blurb">${esc(persona.blurb)}</p>` : ''}
+    <table class="pcard-table"><tbody>
+      ${row('Points showing', `${E.publicVP(st, i)} <span class="hint">(${ten} from Tenements, ${nb * 2} from Neighborhoods${st.awards.longWalk === i ? ', Long Walk 2' : ''}${st.awards.muscle === i ? ', Muscle 2' : ''})</span>`)}
+      ${row('Hidden points', own ? `${E.dirtCount(st, i)} Dirt` : '<span class="hint">Only they know</span>')}
+      ${row('Cards', own ? `${E.handSize(p.hand)}: ${RES.filter((r) => p.hand[r]).map((r) => `${p.hand[r]} ${E.RES_SHORT[r]}`).join(', ') || 'none'}` : `${E.handSize(p.hand)} <span class="hint">(hidden)</span>`)}
+      ${row('Favors', own ? (p.favors.length ? Object.entries(favorKinds).map(([k, n]) => `${E.FAVORS[k].name}${n > 1 ? ` ×${n}` : ''}`).join(', ') : 'none') : `${p.favors.length} <span class="hint">(face down)</span>`)}
+      ${row('Hits called', `${p.hitsPlayed}${st.awards.muscle === i ? ' · holds Muscle' : p.hitsPlayed ? ` · ${Math.max(0, 3 - p.hitsPlayed)} more for Muscle` : ''}`)}
+      ${row('Longest walk', `${walk} Sidewalk${walk === 1 ? '' : 's'}${st.awards.longWalk === i ? ' · holds The Long Walk' : ''}`)}
+      ${row('Paid on rolls', nums.length ? nums.map((n) => `<span class="pay-num">${n}<small>×${pays[n]}</small></span>`).join(' ') : 'nothing yet')}
+      ${row('Hideouts', hideouts.length ? hideouts.map(esc).join(', ') : 'none')}
+      ${row('Protection', prot ? `${esc(st.hexes[prot.hex].name)}, ${plural(Math.max(0, prot.until - st.round), 'round')} left` : 'none')}
+      ${row('Trading posts', posts.length ? posts.map((pt) => `${esc(pt.name)} (${pt.type === 'any' ? '3:1' : `2:1 ${E.RES_SHORT[pt.type]}`})`).join(', ') : 'none')}
+      ${row('Pieces left', `${E.LIMITS.sidewalk - E.count(st, i, 'sidewalk')} Sidewalks, ${E.LIMITS.tenement - ten} Tenements, ${E.LIMITS.neighborhood - nb} Neighborhoods`)}
+      ${grudges.length ? row('Holding a grudge', grudges.map(esc).join(', ')) : ''}
+    </tbody></table>`;
+  openSheet('Player card', html);
 }
 
 /* ================= Newsflash at the start of a round ================= */
@@ -539,10 +707,10 @@ function openBuild() {
     const afford = E.hasAll(pl.hand, c);
     const surcharge = Object.keys(c).some((r) => c[r] !== (E.COSTS[k][r] || 0));
     const ok = afford && legal;
-    return `<li><button class="build-row" data-build="${k}" ${ok ? '' : 'disabled'}>
+    return `<li><button class="build-row${ok ? ' can' : ''}" data-build="${k}" ${ok ? '' : 'disabled'}>
       <span class="br-name">${E.BUILD_NAME[k]}</span>
       <span class="br-cost">${costChips(c, pl.hand)}</span>
-      <span class="br-note">${!legal ? why : !afford ? 'Not enough cards' : note}${surcharge ? ' <em>Headline surcharge.</em>' : ''}</span>
+      <span class="br-note">${!legal ? why : !afford ? 'Short of the cards marked !' : note}${surcharge ? ' <em>Headline surcharge.</em>' : ''}</span>
     </button></li>`;
   }).join('')}</ul>`);
   body.onclick = (e) => {
@@ -560,8 +728,17 @@ function openBuild() {
     void label;
   };
 }
-function costChips(c, hand) {
-  return Object.entries(c).filter(([, n]) => n).map(([r, n]) => `<span class="cost-chip${hand && hand[r] < n ? ' short' : ''}">${resBadge(r, 22)}${n > 1 ? `×${n}` : ''}<span class="fam-visually-hidden"> ${n} ${RES_NAME[r]}</span></span>`).join('');
+// Cost as resource chips. With a hand, any resource it's short of gets a "!" and how many are missing.
+function costChips(c, hand, size = 22) {
+  const named = RES.reduce((s, r) => s + (c[r] || 0), 0);
+  const spare = hand ? RES.reduce((s, r) => s + hand[r], 0) - named : 0;
+  const chips = RES.filter((r) => c[r]).map((r) => {
+    const n = c[r];
+    const short = hand && hand[r] < n ? n - hand[r] : 0;
+    return `<span class="cost-chip${short ? ' short' : ''}">${resBadge(r, size)}${n > 1 ? `×${n}` : ''}${short ? '<b class="lack" aria-hidden="true">!</b>' : ''}<span class="fam-visually-hidden"> ${n} ${RES_NAME[r]}${short ? `, ${short} short` : ''}</span></span>`;
+  });
+  if (c.any) chips.push(`<span class="cost-chip any${hand && spare < c.any ? ' short' : ''}"><span class="any-badge" style="width:${size}px;height:${size}px">?</span>${hand && spare < c.any ? '<b class="lack" aria-hidden="true">!</b>' : ''}<span class="fam-visually-hidden"> plus ${c.any} of your choice</span></span>`);
+  return chips.join('');
 }
 
 /* ---- Trade ---- */
@@ -596,7 +773,9 @@ function openTrade(tab = tradeTab) {
     html += `<div class="trade-cols"><div><h3 class="mini">You give</h3>${RES.map((r) => stepper('pg', r, pl.hand[r])).join('')}</div>
       <div><h3 class="mini">You want</h3>${RES.map((r) => stepper('pr', r, 9)).join('')}</div></div>
       <h3 class="mini">Offer it to</h3><div class="partner-row">${st.players.filter((o) => o.id !== p).map((o) => `
-        <button class="btn partner" data-offer="${o.id}" style="--pc:${o.color}" ${ng && nr ? '' : 'disabled'}>${esc(o.name)}<small>${o.kind === 'bot' ? 'bot' : 'person'} · ${E.handSize(o.hand)} cards</small></button>`).join('')}</div>`;
+        <button class="btn partner" data-offer="${o.id}" style="--pc:${o.color}" ${ng && nr ? '' : 'disabled'}>${esc(o.name)}<small>${o.kind === 'bot' ? 'bot' : 'person'} · ${E.handSize(o.hand)} cards</small></button>`).join('')}</div>
+      ${st.players.length > 2 ? `<button class="btn primary wide" data-offer="all" ${ng && nr ? '' : 'disabled'}>Offer it to the whole room</button>
+      <p class="hint">Everyone answers in turn. If more than one says yes, you pick who gets it.</p>` : ''}`;
   }
   const body = openSheet('Trade', html);
   body.onclick = (e) => {
@@ -612,16 +791,20 @@ function openTrade(tab = tradeTab) {
     const s = e.target.closest('[data-step]');
     if (s) { const [side, r, dv] = s.dataset.step.split(':'); tradeSel[side][r] = Math.max(0, (tradeSel[side][r] || 0) + +dv); if (side === 'pg' && tradeSel[side][r]) tradeSel.pr[r] = 0; if (side === 'pr' && tradeSel[side][r]) tradeSel.pg[r] = 0; openTrade('players'); return; }
     const o = e.target.closest('[data-offer]');
-    if (o) offerTrade(+o.dataset.offer);
+    if (o && o.dataset.offer === 'all') {
+      const give = { ...tradeSel.pg }, get = { ...tradeSel.pr };
+      closeSheet();
+      if (doAct({ type: 'offerTrade', give, get })) { tradeSel.pg = {}; tradeSel.pr = {}; }
+    } else if (o) offerTrade(+o.dataset.offer);
   };
 }
 function offerTrade(other) {
   const st = G.st, p = G.viewer, o = st.players[other];
   const give = { ...tradeSel.pg }, get = { ...tradeSel.pr };
   if (o.kind === 'bot') {
-    const yes = botAcceptsTrade(st, other, { from: p, give, get });
-    if (yes && doAct({ type: 'playerTrade', other, give, get })) { tradeSel.pg = {}; tradeSel.pr = {}; toast(`${o.name} takes the deal.`); openTrade('players'); }
-    else if (!yes) toast(`${o.name} turns it down.`);
+    const reply = botTradeReply(st, other, { from: p, give, get });
+    quip(other, reply.why);
+    if (reply.yes && doAct({ type: 'playerTrade', other, give, get })) { tradeSel.pg = {}; tradeSel.pr = {}; openTrade('players'); }
     return;
   }
   // Another person: pass the device.
@@ -793,7 +976,43 @@ function openMenu() {
   };
 }
 function openGuide() { openSheet('How to play Providence', `<div class="guide">${guideHTML()}</div>`, { wide: true }); }
-function leaveGame() { clearTimeout(botTimer); botTimer = null; place = null; $('#prompt').hidden = true; $('#pass').hidden = true; save(); }
+function leaveGame() { clearTimeout(botTimer); botTimer = null; place = null; $('#prompt').hidden = true; $('#pass').hidden = true; $('#tutor').hidden = true; save(); }
+
+/* ================= Ronnie the Rat's tutorial ================= */
+// Tips fire once each, the first time their moment comes up. The game waits while Ronnie talks.
+function tutorCheck() {
+  if (!G || !G.tut || G.tut.off) return false;
+  if (!$('#tutor').hidden) return true;
+  const st = G.st;
+  const ctx = { st, me: G.st.players.findIndex((p) => p.kind === 'human'), waiting: waiting(), E };
+  const tip = TIPS.find((t) => !G.tut.seen.includes(t.id) && t.when(ctx));
+  if (!tip) return false;
+  G.tut.seen.push(tip.id);
+  save();
+  showTutor(tip);
+  return true;
+}
+function showTutor(tip) {
+  const el = $('#tutor');
+  const last = tip.id === 'end';
+  el.innerHTML = `<div class="tutor-card">
+    <div class="tutor-face">${ronnieSVG(84)}</div>
+    <div class="tutor-talk"><p class="tutor-name">Ronnie the Rat</p>
+      <p class="tutor-text">${tip.text}</p>
+      <div class="tutor-btns">${last ? '' : '<button class="btn quiet" type="button" data-tutor="skip">Skip the tutorial</button>'}
+      <button class="btn primary" type="button" data-tutor="ok">${esc(tip.ok || 'Got it')}</button></div></div></div>`;
+  el.classList.toggle('top', tip.at === 'top');
+  el.hidden = false;
+  clearTimeout(botTimer); botTimer = null;
+  el.querySelector('[data-tutor="ok"]').focus();
+}
+function onTutorClick(e) {
+  const b = e.target.closest('[data-tutor]'); if (!b) return;
+  $('#tutor').hidden = true;
+  if (b.dataset.tutor === 'skip') { G.tut.off = true; save(); toast('Ronnie slinks off. You\'re on your own, kid.'); }
+  // Another tip may be due right away; otherwise the game carries on.
+  if (!tutorCheck()) advance();
+}
 
 /* ================= Toast ================= */
 function toast(msg) {
@@ -810,10 +1029,21 @@ function wire() {
   $('#continueBtn').addEventListener('click', () => {
     const s = store.get(SAVE_KEY, null);
     if (!s) return renderHome();
-    G = { st: s.st, mem: s.st.players.map(() => ({})), viewer: humans2(s.st) > 1 ? null : s.st.players.findIndex((p) => p.kind === 'human'), lastRound: s.st.round };
+    G = { st: s.st, mem: s.st.players.map(() => ({})), viewer: humans2(s.st) > 1 ? null : s.st.players.findIndex((p) => p.kind === 'human'), lastRound: s.st.round, tut: s.tut || null, seenRolls: s.st.stats.rolls };
     enterGame();
   });
   $('#guideBtn').addEventListener('click', openGuide);
+  $('#tutorialBtn').addEventListener('click', () => {
+    const s = store.get(SAVE_KEY, null);
+    if (s && s.st && s.st.phase !== 'over' && !s.tut) {
+      const body = openSheet('Start Ronnie\'s tutorial?', '<p>Your saved game will be lost.</p><div class="sheet-actions"><button class="btn" data-t="no">Keep my game</button><button class="btn primary" data-t="yes">Start the tutorial</button></div>');
+      body.onclick = (e) => { const b = e.target.closest('[data-t]'); if (!b) return; closeSheet(); if (b.dataset.t === 'yes') startTutorial(); };
+    } else startTutorial();
+  });
+  for (const b of document.querySelectorAll('[data-level]')) b.addEventListener('click', () => { prefs.level = b.dataset.level; renderNewGame($('#newForm').dataset.mode); });
+  $('#players').addEventListener('click', (e) => { const b = e.target.closest('[data-pcard]'); if (b && G) openPlayerCard(+b.dataset.pcard); });
+  $('#costCard').addEventListener('click', (e) => { if (!e.target.closest('[data-cc]')) return; prefs.costOpen = !costOpen(); store.set(PREFS_KEY, prefs); renderCostCard(); });
+  $('#tutor').addEventListener('click', onTutorClick);
   for (const b of document.querySelectorAll('[data-pick-mode]')) b.addEventListener('click', () => renderNewGame(b.dataset.pickMode));
   for (const b of document.querySelectorAll('[data-bots]')) b.addEventListener('click', () => { prefs.bots = +b.dataset.bots; renderNewGame('solo'); });
   $('#newForm').addEventListener('submit', startFromForm);

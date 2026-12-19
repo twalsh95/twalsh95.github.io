@@ -29,6 +29,7 @@
       <button id="continueBtn" class="btn primary big" type="button" hidden>Continue game</button>
       <p id="continueNote" class="continue-note" hidden></p>
       <button id="newBtn" class="btn big" type="button">New game</button>
+      <button id="tutorialBtn" class="btn big" type="button">Learn with Ronnie the Rat</button>
       <button id="guideBtn" class="btn quiet" type="button">How to play</button>
     </div>
   </div>
@@ -59,6 +60,13 @@
       <p class="hint">Fill each seat with a person, a bot, or leave it empty. At least 2 seats, at least 1 person. Hands stay hidden between turns.</p>
       <div id="seats" class="seats"></div>
     </div>
+    <div id="levelField" class="field"><span id="levelLabel">Bot skill</span>
+      <div class="seg-row" role="radiogroup" aria-labelledby="levelLabel">
+        <button type="button" role="radio" class="seg" data-level="rookie" aria-checked="false">Rookie<small>Still learning</small></button>
+        <button type="button" role="radio" class="seg" data-level="wiseguy" aria-checked="true">Wiseguy<small>A solid game</small></button>
+        <button type="button" role="radio" class="seg" data-level="kingpin" aria-checked="false">Kingpin<small>Plays to win</small></button>
+      </div>
+    </div>
     <button class="btn primary big wide" type="submit">Start the game</button>
   </form>
 </section>
@@ -81,6 +89,9 @@
     </div>
     <div id="prompt" class="g-prompt" role="region" aria-live="polite" aria-label="Placement" hidden></div>
     <div id="newsflash" class="newsflash" role="status" hidden></div>
+    <div id="diceRoll" class="dice-roll" aria-hidden="true" hidden></div>
+    <aside id="costCard" class="cost-card" aria-label="Build costs"></aside>
+    <div id="tutor" class="tutor" role="dialog" aria-label="Ronnie the Rat" hidden></div>
   </div>
   <div class="g-ticker">
     <p id="tickerText" class="ticker-text" aria-live="polite"></p>

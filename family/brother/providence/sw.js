@@ -1,8 +1,8 @@
 // Offline play for Providence. Scope is this folder only.
-const CACHE = 'providence-v2';
+const CACHE = 'providence-v3';
 const FILES = [
   './', 'index.html', 'icon.svg',
-  'src/app.css', 'src/main.js', 'src/engine.js', 'src/bots.js', 'src/board.js', 'src/art.js', 'src/guide.js',
+  'src/app.css', 'src/main.js', 'src/engine.js', 'src/bots.js', 'src/board.js', 'src/art.js', 'src/guide.js', 'src/tutorial.js',
   '../../shared/family.css', '../../shared/family.js',
 ];
 self.addEventListener('install', (e) => {

@@ -19,7 +19,7 @@
 <h1>Providence balance run</h1>
 <p>Bot-only games. <label>Games per table size <input id="n" type="number" value="200" min="10" max="2000" style="width:6rem"></label>
 <label>First seed <input id="seed" type="number" value="1000" style="width:7rem"></label>
-<button id="go" type="button">Run</button> <button id="cmp" type="button">Compare Hideout variants</button></p>
+<button id="go" type="button">Run</button> <button id="cmp" type="button">Compare Hideout variants</button> <button id="skill" type="button">Compare bot skill and personalities</button></p>
 <p id="status" class="note">Ready.</p>
 <div id="out"></div>
 <script type="module">
@@ -27,7 +27,9 @@ import * as E from '../src/engine.js';
 import { botAction } from '../src/bots.js';
 
 function playGame(seed, n, options = {}) {
-  const st = E.newGame({ seed, players: Array.from({ length: n }, (_, i) => ({ name: 'Bot ' + i, kind: 'bot' })), options });
+  // options.seats: [{ level, persona, tag }] per seat, for the skill and personality comparisons.
+  const seats = options.seats || [];
+  const st = E.newGame({ seed, players: Array.from({ length: n }, (_, i) => ({ name: 'Bot ' + i, kind: 'bot', level: (seats[i] || {}).level, persona: (seats[i] || {}).persona })), options });
   const mem = st.players.map(() => ({}));
   let steps = 0, errors = 0;
   while (st.phase !== 'over' && steps < 30000 && st.round < 200) {
@@ -131,9 +133,15 @@ document.getElementById('go').addEventListener('click', async () => {
   document.title = 'DONE Providence balance run';
 });
 const VARIANTS = [
-  ['Current: cost 2 Ties + Union + Police, disband on 2/12', {}],
-  ['Old rule: disband on 2/7/12', { disband: [2, 7, 12] }],
-  ['Current plus cost 3 (drop Union Guys)', { costs: { hideout: { ties: 2, police: 1 } } }],
+  ['Current: owner disbands on 2/12', {}],
+  ['A: any 2 or 12 disbands one of everyone\'s', { disbandAny: true }],
+  ['B: cost Ties + Union + Police + any 1', { costs: { hideout: { ties: 1, union: 1, police: 1, any: 1 } } }],
+  ['C: Hot spots Headline', { hotspots: true }],
+  ['A + B + C', { disbandAny: true, hotspots: true, costs: { hideout: { ties: 1, union: 1, police: 1, any: 1 } } }],
+  ['Raid: cards go to the bank', { raidToBank: true }],
+  ['Raid: only Hideout owners raid', { raidNeedsHideout: true }],
+  ['Raid: 1 card per player, not per Hideout', { raidOnePerPlayer: true }],
+  ['A + B + C + owners-only raids', { disbandAny: true, hotspots: true, raidNeedsHideout: true, costs: { hideout: { ties: 1, union: 1, police: 1, any: 1 } } }],
 ];
 document.getElementById('cmp').addEventListener('click', async () => {
   const games = Math.max(10, Math.min(2000, +document.getElementById('n').value || 200));
@@ -153,6 +161,65 @@ document.getElementById('cmp').addEventListener('click', async () => {
 });
 if (location.hash === '#run') document.getElementById('go').click();
 if (location.hash === '#cmp') document.getElementById('cmp').click();
+// Skill and personality: rotate the lineup round the table so seat order doesn't skew it.
+import('../src/bots.js').then(({ PERSONAS }) => {
+  document.getElementById('skill').addEventListener('click', async () => {
+    const games = Math.max(10, Math.min(2000, +document.getElementById('n').value || 200));
+    const seed0 = +document.getElementById('seed').value || 1000;
+    const status = document.getElementById('status');
+    const lineups = [
+      ['1 Kingpin v 3 Wiseguys', ['kingpin', 'wiseguy', 'wiseguy', 'wiseguy']],
+      ['  Kingpin without Dirt hunting', ['kingpin', 'wiseguy', 'wiseguy', 'wiseguy'], { dirt: false }],
+      ['  Kingpin without Long Walk chase', ['kingpin', 'wiseguy', 'wiseguy', 'wiseguy'], { walk: false }],
+      ['  Kingpin without refusing near-winners', ['kingpin', 'wiseguy', 'wiseguy', 'wiseguy'], { refuse: false }],
+      ['  Kingpin without tougher trades', ['kingpin', 'wiseguy', 'wiseguy', 'wiseguy'], { margin: false }],
+      ['  Kingpin without extra leader focus', ['kingpin', 'wiseguy', 'wiseguy', 'wiseguy'], { politics: false }],
+      ['  Kingpin with no extras', ['kingpin', 'wiseguy', 'wiseguy', 'wiseguy'], { dirt: false, walk: false, refuse: false, margin: false, politics: false }],
+      ['1 Wiseguy v 3 Rookies', ['wiseguy', 'rookie', 'rookie', 'rookie']],
+      ['1 Kingpin v 3 Rookies', ['kingpin', 'rookie', 'rookie', 'rookie']],
+      ['1 Rookie v 3 Wiseguys', ['rookie', 'wiseguy', 'wiseguy', 'wiseguy']],
+    ];
+    const rows = [];
+    for (const [label, levels, kpFlags] of lineups) {
+      status.textContent = `Running ${label}…`;
+      await new Promise((r) => setTimeout(r, 20));
+      let wins = 0, done = 0, rounds = 0, errors = 0;
+      for (let g = 0; g < games; g++) {
+        const rot = g % 4;
+        const seats = levels.map((_, i) => ({ level: levels[(i - rot + 4) % 4] }));
+        const { st, errors: e } = playGame(seed0 + g, 4, { seats, kp: kpFlags });
+        errors += e;
+        if (st.phase !== 'over') continue;
+        done++; rounds += st.round;
+        if (st.winner === rot) wins++;
+      }
+      rows.push(`<tr><td>${label}</td><td>${pct(wins, done)}</td><td>${f1(rounds / (done || 1))}</td><td>${pct(done, games)}</td><td>${errors}</td></tr>`);
+    }
+    // Personalities: all Wiseguys, every game a different mix of four personalities.
+    status.textContent = 'Running personalities…';
+    await new Promise((r) => setTimeout(r, 20));
+    const keys = Object.keys(PERSONAS);
+    const P = Object.fromEntries(keys.map((k) => [k, { seats: 0, wins: 0, hits: 0, prot: 0, hide: 0 }]));
+    let offers = 0, taken = 0, pgames = 0;
+    for (let g = 0; g < games; g++) {
+      const pick = [0, 1, 2, 3].map((i) => keys[(g + i * (1 + (g % 5))) % keys.length]);
+      if (new Set(pick).size < 4) for (let i = 0; i < 4; i++) pick[i] = keys[(g + i) % keys.length];
+      const { st } = playGame(seed0 + 5000 + g, 4, { seats: pick.map((persona) => ({ level: 'wiseguy', persona })) });
+      if (st.phase !== 'over') continue;
+      pgames++; offers += st.stats.offers || 0; taken += st.stats.offersTaken || 0;
+      pick.forEach((k, i) => { const x = P[k]; x.seats++; if (st.winner === i) x.wins++; x.hits += st.stats.hits[i]; x.prot += st.stats.protections[i]; x.hide += st.stats.hideoutsBuilt[i]; });
+    }
+    document.getElementById('out').innerHTML = `<h2>Bot skill, ${games} four-player games each (fair share is 25%)</h2>
+      <table><tr><th>Lineup</th><th>The odd one out wins</th><th>Rounds</th><th>Finished</th><th>Errors</th></tr>${rows.join('')}</table>
+      <h2>Personalities, ${pgames} games of Wiseguys</h2>
+      <table><tr><th>Personality</th><th>Win rate</th><th>Hits per game</th><th>Protection per game</th><th>Hideouts per game</th></tr>
+      ${keys.map((k) => { const x = P[k]; return `<tr><td>${PERSONAS[k].label}</td><td>${pct(x.wins, x.seats)}</td><td>${f1(x.hits / x.seats)}</td><td>${f1(x.prot / x.seats)}</td><td>${f1(x.hide / x.seats)}</td></tr>`; }).join('')}</table>
+      <p class="note">Open offers to the room: ${f1(offers / (pgames || 1))} per game, ${pct(taken, offers)} taken.</p>`;
+    status.textContent = 'Done.';
+    document.title = 'DONE Providence balance run';
+  });
+  if (location.hash === '#skill') document.getElementById('skill').click();
+});
 </script>
 </body>
 </html>

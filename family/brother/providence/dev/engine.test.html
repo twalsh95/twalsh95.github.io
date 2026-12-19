@@ -19,7 +19,7 @@
 <div id="out"></div>
 <script type="module">
 import * as E from '../src/engine.js';
-import { botAction } from '../src/bots.js';
+import { botAction, PERSONAS } from '../src/bots.js';
 const { RES, act, newGame, handSize, emptyHand, _internal: I } = E;
 
 const out = document.getElementById('out');
@@ -535,7 +535,7 @@ test('Neighborhood grant: everyone tied for fewest points picks 1', () => {
   eq(st.phase, 'roll'); eq(st.players[1].hand.police, 1); eq(st.players[2].hand.ties, 1);
 });
 test('Every Headline has a title and a rule', () => {
-  const ids = Object.keys(E.HEADLINES);
+  const ids = Object.keys(E.HEADLINES).filter((id) => !E.HEADLINES[id].option); // option: balance-run variants only
   eq(ids.length, 28);
   ids.forEach((id) => ok(E.HEADLINES[id].title && E.HEADLINES[id].text, id));
 });
@@ -561,6 +561,68 @@ test('Winning at 12 points (Dirt counts)', () => {
   must(act(st, { type: 'build', kind: 'favor' }));
   eq(st.winner, 0); eq(st.phase, 'over');
   refuse(act(st, { type: 'endTurn' }));
+});
+test('Open offer: everyone answers in turn order, the one yes gets the deal', () => {
+  const st = blank(4); st.phase = 'main';
+  give(st, 0, { ties: 2 }); give(st, 1, { police: 1 }); give(st, 2, {}); give(st, 3, { police: 2 });
+  refuse(act(st, { type: 'offerTrade', give: { ties: 3 }, get: { police: 1 } }));
+  must(act(st, { type: 'offerTrade', give: { ties: 1 }, get: { police: 1 } }));
+  eq(st.phase, 'offer'); eq(E.waitingOn(st), 1);
+  refuse(act(st, { type: 'answerOffer', player: 2, yes: true }));
+  must(act(st, { type: 'answerOffer', player: 1, yes: false }));
+  refuse(act(st, { type: 'answerOffer', player: 2, yes: true })); // has no Police
+  must(act(st, { type: 'answerOffer', player: 2, yes: false }));
+  must(act(st, { type: 'answerOffer', player: 3, yes: true }));
+  eq(st.phase, 'main'); eq(st.players[0].hand.police, 1); eq(st.players[0].hand.ties, 1); eq(st.players[3].hand.ties, 1); eq(st.players[3].hand.police, 1);
+});
+test('Open offer: several yeses let the offerer pick; nobody means no deal', () => {
+  const st = blank(3); st.phase = 'main';
+  give(st, 0, { ties: 2 }); give(st, 1, { police: 1 }); give(st, 2, { police: 1 });
+  must(act(st, { type: 'offerTrade', give: { ties: 1 }, get: { police: 1 } }));
+  must(act(st, { type: 'answerOffer', player: 1, yes: true }));
+  must(act(st, { type: 'answerOffer', player: 2, yes: true }));
+  eq(st.phase, 'offer'); eq(E.waitingOn(st), 0);
+  refuse(act(st, { type: 'endTurn' }));
+  must(act(st, { type: 'closeOffer', with: 2 }));
+  eq(st.players[2].hand.ties, 1); eq(st.players[1].hand.ties, 0);
+  must(act(st, { type: 'offerTrade', give: { ties: 1 }, get: { police: 1 }, to: [1] }));
+  eq(st.pending.to, [1]);
+  must(act(st, { type: 'answerOffer', player: 1, yes: false }));
+  eq(st.phase, 'main'); eq(st.players[0].hand.ties, 1);
+});
+test('Being robbed or Hit is remembered (bots hold grudges)', () => {
+  const st = blank(3); st.phase = 'main';
+  const h = hexWith(st, (x) => x.id !== st.rat);
+  place(st, 1, h.vertices[0]);
+  give(st, 1, { union: 2 });
+  st.players[0].favors = [{ type: 'hit', turn: 0 }];
+  must(act(st, { type: 'playFavor', card: 'hit', mode: 'space', hex: h.id, victim: 1 }));
+  ok(E.wrongsBy(st, 1, 0) >= 2); eq(E.wrongsBy(st, 2, 0), 0);
+});
+test('A cost with "any" takes the named cards plus one of the payer\'s choice', () => {
+  const st = blank(); st.phase = 'main';
+  st.options.costs = { hideout: { ties: 1, union: 1, police: 1, any: 1 } };
+  place(st, 0, st.hexes[0].vertices[0]);
+  give(st, 0, { ties: 1, union: 1, police: 1 });
+  refuse(act(st, { type: 'build', kind: 'hideout', vertex: st.hexes[0].vertices[0] }));
+  give(st, 0, { ties: 1, union: 1, police: 1, power: 1, util: 2 });
+  must(act(st, { type: 'build', kind: 'hideout', vertex: st.hexes[0].vertices[0], extra: 'power' }));
+  eq(E.handSize(st.players[0].hand), 2); eq(st.players[0].hand.util, 2);
+});
+test('Bots of every level and personality finish games', () => {
+  const levels = ['rookie', 'wiseguy', 'kingpin'];
+  const names = Object.keys(PERSONAS);
+  for (let g = 0; g < 6; g++) {
+    const st = newGame({ seed: 300 + g, players: [0, 1, 2, 3].map((i) => ({ name: 'B' + i, kind: 'bot', level: levels[(g + i) % 3], persona: names[(g + i) % names.length] })) });
+    const mem = st.players.map(() => ({}));
+    let steps = 0;
+    while (st.phase !== 'over' && steps < 20000) {
+      const p = E.waitingOn(st); const a = botAction(st, p, mem[p]);
+      const r = act(st, a); if (!r.ok) throw new Error(`bot ${p} ${JSON.stringify(a)}: ${r.error}`);
+      steps++;
+    }
+    eq(st.phase, 'over');
+  }
 });
 test('11 points is not a win', () => {
   const st = blank(); st.phase = 'main'; st.players[0].favors = Array(11).fill(0).map(() => ({ type: 'dirt', turn: 0 }));

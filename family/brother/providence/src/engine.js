@@ -80,10 +80,13 @@ export const HEADLINES = {
   waterfire: { title: 'WaterFire night', text: 'Everyone takes 1 random resource from the bank.', effect: 'waterfire' },
   taxday: { title: 'Tax day', text: 'Anyone holding 8 or more cards returns 1 random card to the bank.', effect: 'taxday' },
   grant: { title: 'Neighborhood grant', text: 'The player or players with the fewest points each take 1 resource of their choice.', effect: 'grant' },
+  // Balance-run variant only: in the deck when options.hotspots is set, replacing one normal day.
+  hotspots: { title: 'Hot spots raided across the city', text: 'Every player with a Hideout loses one of them.', effect: 'hotspots', option: 'hotspots' },
 };
 
-export const PLAYER_COLORS = ['#d9463e', '#e9b949', '#3fb7a6', '#a183e6'];
-export const PLAYER_COLOR_NAMES = ['Red', 'Gold', 'Teal', 'Violet'];
+// Neon-sign colors: bright enough to stand off every space, and apart from each other.
+export const PLAYER_COLORS = ['#ff4d42', '#45b4ff', '#f2ede0', '#ff63d1'];
+export const PLAYER_COLOR_NAMES = ['Red', 'Blue', 'White', 'Pink'];
 
 /* ---------- Seeded random ---------- */
 export function rand(st) {
@@ -106,8 +109,20 @@ export function shuffle(st, arr) {
 export const emptyHand = () => ({ union: 0, util: 0, ties: 0, power: 0, police: 0 });
 export const handSize = (h) => RES.reduce((s, r) => s + h[r], 0);
 export const pips = (n) => (n ? 6 - Math.abs(7 - n) : 0);
-export function hasAll(hand, cost) { return RES.every((r) => hand[r] >= (cost[r] || 0)); }
-function pay(st, p, cost) { for (const r of RES) { const n = cost[r] || 0; st.players[p].hand[r] -= n; st.bank[r] += n; } }
+// A cost may hold `any: n`: n more cards of the payer's choice on top of the named ones.
+export function hasAll(hand, cost) {
+  if (!RES.every((r) => hand[r] >= (cost[r] || 0))) return false;
+  return !cost.any || RES.reduce((s, r) => s + hand[r] - (cost[r] || 0), 0) >= cost.any;
+}
+function pay(st, p, cost, extra) {
+  const hand = st.players[p].hand;
+  for (const r of RES) { const n = cost[r] || 0; hand[r] -= n; st.bank[r] += n; }
+  for (let k = 0; k < (cost.any || 0); k++) {
+    // The chosen card if it is there, otherwise the one the payer holds most of.
+    const r = extra && hand[extra] > 0 ? extra : RES.slice().sort((a, b) => hand[b] - hand[a])[0];
+    hand[r]--; st.bank[r]++;
+  }
+}
 function addCard(st, p, r, n = 1) { st.players[p].hand[r] += n; st.bank[r] -= n; }
 function fmtCards(c) {
   return RES.filter((r) => c[r]).map((r) => `${c[r]} ${RES_NAME[r]}`).join(', ') || 'nothing';
@@ -207,6 +222,7 @@ export function newGame({ seed, players, options = {} }) {
     v: 1, seed: s, rng: s, options: { ...options },
     players: players.map((pl, i) => ({
       id: i, name: pl.name, kind: pl.kind || 'human', color: PLAYER_COLORS[i],
+      ...(pl.kind === 'bot' ? { level: pl.level || 'wiseguy', persona: pl.persona || null } : {}),
       hand: emptyHand(), favors: [], hitsPlayed: 0, turnNo: 0, playedFavor: false,
     })),
     bank: { union: BANK_SIZE, util: BANK_SIZE, ties: BANK_SIZE, power: BANK_SIZE, police: BANK_SIZE },
@@ -214,7 +230,7 @@ export function newGame({ seed, players, options = {} }) {
     awards: { longWalk: null, muscle: null },
     round: 0, turn: 0, current: 0, phase: 'setup', dice: null, lastRoll: null,
     headline: null, headlineDeck: [], favorDeck: [],
-    pending: null, log: [], winner: null,
+    pending: null, log: [], winner: null, wrongs: players.map(() => players.map(() => 0)),
     stats: { hideoutsBuilt: [], hideoutPay: [], raidLoss: [], raidGain: [], disbanded: [], hits: [], hitsRat: [], hitsSpace: [], protections: [], hitsBlocked: 0, rolls: 0 },
   };
   for (const k of ['hideoutsBuilt', 'hideoutPay', 'raidLoss', 'raidGain', 'disbanded', 'hits', 'hitsRat', 'hitsSpace', 'protections']) st.stats[k] = st.players.map(() => 0);
@@ -233,7 +249,12 @@ export function newGame({ seed, players, options = {} }) {
 
 function refillHeadlines(st) {
   const deck = [];
-  for (const [k, h] of Object.entries(HEADLINES)) for (let i = 0; i < (h.copies || 1); i++) deck.push(k);
+  for (const [k, h] of Object.entries(HEADLINES)) {
+    if (h.option && !st.options[h.option]) continue;
+    let n = h.copies || 1;
+    if (k === 'normal') n -= Object.values(HEADLINES).filter((x) => x.option && st.options[x.option]).length;
+    for (let i = 0; i < n; i++) deck.push(k);
+  }
   st.headlineDeck = shuffle(st, deck);
 }
 
@@ -472,6 +493,8 @@ function applyHeadline(st, h) {
         log(st, `${pl.name} returns 1 ${RES_NAME[r]} to the bank.`, pl.id);
       }
     }
+  } else if (h.effect === 'hotspots') {
+    for (const pl of st.players) disbandOne(st, pl.id, 'Hot spots raided: ');
   } else if (h.effect === 'grant') {
     const vps = st.players.map((_, i) => publicVP(st, i));
     const min = Math.min(...vps);
@@ -533,27 +556,37 @@ function hideoutRoll(st, roll) {
       }
     }
   }
-  if (HIDEOUT_RAID.includes(roll)) {
+  const o = st.options;
+  // Raid variants (balance runs only): raidToBank, raidNeedsHideout, raidOnePerPlayer.
+  if (HIDEOUT_RAID.includes(roll) && !(o.raidNeedsHideout && !count(st, roller, 'hideout'))) {
     for (const pl of st.players) {
       if (pl.id === roller) continue;
       const n = count(st, pl.id, 'hideout');
       let took = 0;
-      for (let k = 0; k < n; k++) { if (steal(st, roller, pl.id)) took++; }
+      for (let k = 0; k < (o.raidOnePerPlayer ? Math.min(n, 1) : n); k++) {
+        if (o.raidToBank) { const r = randomCard(st, pl.hand); if (r) { pl.hand[r]--; st.bank[r]++; took++; } }
+        else if (steal(st, roller, pl.id)) took++;
+      }
       if (took) {
-        st.stats.raidLoss[pl.id] += took; st.stats.raidGain[roller] += took;
+        st.stats.raidLoss[pl.id] += took; if (!o.raidToBank) st.stats.raidGain[roller] += took;
+        wrong(st, pl.id, roller, 0.5);
         log(st, `Raid! ${st.players[roller].name} takes ${took} card${took > 1 ? 's' : ''} from ${pl.name}'s Hideout${n > 1 ? 's' : ''}.`, roller);
       }
     }
   }
-  if ((st.options.disband || HIDEOUT_DISBAND).includes(roll)) {
-    const mine = buildingsOf(st, roller).filter((b) => b.hideout);
-    if (mine.length) {
-      const b = mine[randInt(st, mine.length)];
-      st.buildings[b.v].hideout = false;
-      st.stats.disbanded[roller]++;
-      log(st, `${st.players[roller].name} rolled ${roll}: one of their Hideouts disbands.`, roller);
-    }
+  if ((o.disband || HIDEOUT_DISBAND).includes(roll)) {
+    // disbandAny (balance runs only): every Hideout owner loses one, not just the roller.
+    for (const pl of o.disbandAny ? st.players : [st.players[roller]]) disbandOne(st, pl.id, `${st.players[roller].name} rolled ${roll}: `);
   }
+}
+
+function disbandOne(st, p, why) {
+  const mine = buildingsOf(st, p).filter((b) => b.hideout);
+  if (!mine.length) return;
+  const b = mine[randInt(st, mine.length)];
+  st.buildings[b.v].hideout = false;
+  st.stats.disbanded[p]++;
+  log(st, `${why}one of ${st.players[p].name}'s Hideouts disbands.`, p);
 }
 
 function doRoll(st, dice) {
@@ -678,6 +711,45 @@ function dispatch(st, a, p) {
       log(st, `${pl.name} trades ${fmtCards(give)} to ${o.name} for ${fmtCards(get)}.`, p);
       return OK;
     }
+    case 'offerTrade': {
+      // An open offer: to everyone, or to the players named in a.to. They answer in turn order.
+      if (st.phase !== 'main' || !mine) return fail('Offer trades after you roll, on your turn.');
+      const give = cleanCards(a.give), get = cleanCards(a.get);
+      const ng = RES.reduce((s, r) => s + give[r], 0), nr = RES.reduce((s, r) => s + get[r], 0);
+      if (!ng || !nr) return fail('Both sides need to give something.');
+      if (RES.some((r) => give[r] > 0 && get[r] > 0)) return fail('Don\'t trade a resource for itself.');
+      if (!RES.every((r) => pl.hand[r] >= give[r])) return fail(`${pl.name} doesn't have those cards.`);
+      const order = st.players.map((_, i) => (p + 1 + i) % st.players.length).filter((i) => i !== p);
+      const to = a.to ? order.filter((i) => a.to.includes(i)) : order;
+      if (!to.length) return fail('Offer it to someone.');
+      st.pending = { kind: 'offer', from: p, give, get, to, answers: {} };
+      st.phase = 'offer';
+      st.stats.offers = (st.stats.offers || 0) + 1;
+      const who = to.length === st.players.length - 1 && to.length > 1 ? 'the room' : to.map((i) => st.players[i].name).join(' and ');
+      log(st, `${pl.name} offers ${who} ${fmtCards(give)} for ${fmtCards(get)}.`, p);
+      return OK;
+    }
+    case 'answerOffer': {
+      if (st.phase !== 'offer' || st.pending.choose || waitingOn(st) !== p) return fail('No offer to answer.');
+      const o = st.pending;
+      if (a.yes && !RES.every((r) => pl.hand[r] >= o.get[r])) return fail('You don\'t have those cards.');
+      o.answers[p] = !!a.yes;
+      log(st, a.yes ? `${pl.name} is in.` : `${pl.name} passes.`, p);
+      if (o.to.every((i) => i in o.answers)) {
+        const yes = o.to.filter((i) => o.answers[i]);
+        if (!yes.length) { log(st, `Nobody takes ${st.players[o.from].name}'s offer.`, o.from); st.pending = null; st.phase = 'main'; }
+        else if (yes.length === 1) closeOffer(st, yes[0]);
+        else o.choose = yes;
+      }
+      return OK;
+    }
+    case 'closeOffer': {
+      if (st.phase !== 'offer' || !st.pending.choose || p !== st.pending.from) return fail('No offer to close.');
+      if (a.with === null || a.with === undefined) { log(st, `${pl.name} calls the deal off.`, p); st.pending = null; st.phase = 'main'; return OK; }
+      if (!st.pending.choose.includes(a.with)) return fail('Pick a player who said yes.');
+      closeOffer(st, a.with);
+      return OK;
+    }
     case 'playFavor': return playFavor(st, p, a);
     case 'freeSidewalk': {
       if (st.phase !== 'roadwork' || !mine) return fail('No free Sidewalks to place.');
@@ -714,6 +786,24 @@ function dispatch(st, a, p) {
   }
 }
 
+function cleanCards(c = {}) { const h = emptyHand(); for (const r of RES) h[r] = Math.max(0, Math.floor(+c[r] || 0)); return h; }
+function closeOffer(st, other) {
+  const o = st.pending, pl = st.players[o.from], ot = st.players[other];
+  st.pending = null; st.phase = 'main';
+  if (!RES.every((r) => pl.hand[r] >= o.give[r]) || !RES.every((r) => ot.hand[r] >= o.get[r])) { log(st, 'The deal falls through.'); return; }
+  for (const r of RES) { pl.hand[r] += o.get[r] - o.give[r]; ot.hand[r] += o.give[r] - o.get[r]; }
+  st.stats.offersTaken = (st.stats.offersTaken || 0) + 1;
+  log(st, `${pl.name} trades ${fmtCards(o.give)} to ${ot.name} for ${fmtCards(o.get)}.`, o.from);
+}
+
+// Who has wronged whom: st.wrongs[victim][culprit]. Public: everyone saw it happen. Bots hold grudges with it.
+function wrong(st, victim, culprit, n = 1) {
+  if (victim === culprit || victim === undefined || victim === null) return;
+  if (!st.wrongs) st.wrongs = st.players.map(() => st.players.map(() => 0));
+  st.wrongs[victim][culprit] += n;
+}
+export function wrongsBy(st, victim, culprit) { return st.wrongs ? st.wrongs[victim][culprit] : 0; }
+
 function ratAndSteal(st, p, hexId, victim, via) {
   const targets = stealTargets(st, p, hexId, via);
   if (targets.length && !targets.includes(victim)) return fail('Pick a player there to steal from.');
@@ -721,7 +811,7 @@ function ratAndSteal(st, p, hexId, victim, via) {
   log(st, `${st.players[p].name} moves The Rat to ${st.hexes[hexId].name}.`, p);
   if (targets.length) {
     const r = steal(st, p, victim);
-    if (r) log(st, `${st.players[p].name} steals a card from ${st.players[victim].name}.`, p);
+    if (r) { wrong(st, victim, p); log(st, `${st.players[p].name} steals a card from ${st.players[victim].name}.`, p); }
   }
   return OK;
 }
@@ -767,7 +857,7 @@ function build(st, p, a) {
       if (!b || b.owner !== p) return fail('Build a Hideout on your own Tenement or Neighborhood.');
       if (b.hideout) return fail('That building already has a Hideout.');
       if (count(st, p, 'hideout') >= LIMITS.hideout) return fail('Two Hideouts per player.');
-      pay(st, p, c); b.hideout = true;
+      pay(st, p, c, a.extra); b.hideout = true;
       st.stats.hideoutsBuilt[p]++;
       log(st, `${pl.name} opens a Hideout.`, p);
       return OK;
@@ -812,8 +902,9 @@ function playFavor(st, p, a) {
         const t = stealTargets(st, p, a.hex, 'hitSpace');
         if (t.length && !t.includes(a.victim)) return fail('Pick a player there to steal from.');
         st.hits.push({ hex: a.hex, by: p, until: pl.turnNo + 2 });
+        for (const o of ownersOnHex(st, a.hex)) wrong(st, o, p);
         log(st, `${pl.name} calls in a Hit on ${h.name}. It produces nothing until ${pl.name}'s second turn from now.`, p);
-        if (t.length) { steal(st, p, a.victim); log(st, `${pl.name} steals a card from ${st.players[a.victim].name}.`, p); }
+        if (t.length) { steal(st, p, a.victim); wrong(st, a.victim, p); log(st, `${pl.name} steals a card from ${st.players[a.victim].name}.`, p); }
         st.stats.hitsSpace[p]++;
       } else return fail('Choose: Hit on The Rat, or Hit a space.');
       pl.hitsPlayed++; st.stats.hits[p]++;
@@ -842,6 +933,7 @@ function playFavor(st, p, a) {
         if (o.id === p) continue;
         const n = o.hand[a.res];
         o.hand[a.res] = 0; pl.hand[a.res] += n; total += n;
+        if (n) wrong(st, o.id, p, n >= 3 ? 2 : 1);
       }
       log(st, `${pl.name} plays Shakedown on ${RES_NAME[a.res]} and collects ${total}.`, p);
       break;
@@ -859,6 +951,7 @@ export function waitingOn(st) {
   if (st.phase === 'over') return null;
   if (st.phase === 'discard') return Number(Object.keys(st.pending.owed)[0]);
   if (st.phase === 'grant') return st.pending.players[0];
+  if (st.phase === 'offer') { const o = st.pending; return o.choose ? o.from : o.to.find((i) => !(i in o.answers)); }
   return st.current;
 }
 
