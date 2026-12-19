@@ -22,6 +22,13 @@
       "description": "Your tabletop game."
     },
     {
+      "label": "Providence",
+      "title": "",
+      "slug": "providence",
+      "status": "live",
+      "description": "A noir board game: build the city, call in favors, and watch out for The Rat."
+    },
+    {
       "label": "Virtual Claymation Studio",
       "title": "",
       "slug": "claymation",

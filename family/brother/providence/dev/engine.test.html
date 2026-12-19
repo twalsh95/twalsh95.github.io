@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Providence engine tests</title>
+<style>
+  body { font: 15px/1.45 system-ui, sans-serif; margin: 1rem; background: #111; color: #eee; }
+  .pass { color: #7fd99a; } .fail { color: #ff8a80; font-weight: 600; }
+  h1 { font-size: 1.3rem; } h2 { font-size: 1rem; margin: 1rem 0 .3rem; color: #e9b949; }
+  pre { white-space: pre-wrap; margin: 0 0 0 1rem; color: #ffb4a8; }
+  #summary { font-size: 1.1rem; font-weight: 700; }
+</style>
+</head>
+<body>
+<h1>Providence engine tests</h1>
+<p id="summary">Running…</p>
+<div id="out"></div>
+<script type="module">
+import * as E from '../src/engine.js';
+import { botAction } from '../src/bots.js';
+const { RES, act, newGame, handSize, emptyHand, _internal: I } = E;
+
+const out = document.getElementById('out');
+let pass = 0, failN = 0, group = null;
+function section(name) { group = document.createElement('div'); group.innerHTML = `<h2>${name}</h2>`; out.appendChild(group); }
+function test(name, fn) {
+  const row = document.createElement('div');
+  try { fn(); row.className = 'pass'; row.textContent = '✓ ' + name; pass++; }
+  catch (e) { row.className = 'fail'; row.innerHTML = '✗ ' + name + `<pre>${(e && e.message) || e}</pre>`; failN++; console.error(name, e); }
+  group.appendChild(row);
+}
+function eq(a, b, msg = '') { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${msg} expected ${JSON.stringify(b)}, got ${JSON.stringify(a)}`); }
+function ok(c, msg = 'expected true') { if (!c) throw new Error(msg); }
+function must(res) { if (!res.ok) throw new Error('action failed: ' + res.error); return res; }
+function refuse(res) { if (res.ok) throw new Error('action should have been refused'); return res; }
+
+// A game past setup, with an empty board, controlled hands and dice.
+function blank(n = 3, seed = 42) {
+  const st = newGame({ seed, players: Array.from({ length: n }, (_, i) => ({ name: 'P' + i, kind: 'human' })), options: { allowForcedDice: true } });
+  st.phase = 'roll'; st.round = 1; st.turn = 5; st.current = 0;
+  st.headline = 'normal';
+  st.players.forEach((p) => { p.turnNo = 1; });
+  return st;
+}
+function give(st, p, cards) { for (const r of RES) { st.players[p].hand[r] = cards[r] || 0; } }
+function dice(n) { const a = Math.min(6, n - 1); return [a, n - a]; }
+function rollN(st, n) { st.phase = 'roll'; return must(act(st, { type: 'roll', dice: dice(n) })); }
+function place(st, p, v, type = 'tenement', hideout = false) { st.buildings[v] = { owner: p, type, hideout }; }
+function hexWith(st, pred) { return st.hexes.find((h) => h.res && pred(h)); }
+// A vertex of hex h that touches no other hex with the same number (so production is exact).
+function soloVertex(st, h) {
+  return h.vertices.find((v) => st.vertices[v].hexes.every((o) => o === h.id || st.hexes[o].num !== h.num)) ?? h.vertices[0];
+}
+function favor(st, p, type) { st.players[p].favors.push({ type, turn: 0 }); }
+
+/* ---------------------------------------------------------------- */
+section('Board');
+test('19 spaces, 54 corners, 72 edges, 9 trading posts', () => {
+  const st = blank();
+  eq(st.hexes.length, 19); eq(st.vertices.length, 54); eq(st.edges.length, 72); eq(st.ports.length, 9);
+  eq(st.ports.filter((p) => p.type === 'any').length, 4, '3:1 posts');
+  RES.forEach((r) => eq(st.ports.filter((p) => p.type === r).length, 1, r + ' post'));
+});
+test('Resource mix: 4/4/4/3/3 and one Kennedy Plaza with The Rat', () => {
+  const st = blank();
+  const c = {}; st.hexes.forEach((h) => { c[h.res] = (c[h.res] || 0) + 1; });
+  eq([c.util, c.ties, c.power, c.union, c.police, c.null], [4, 4, 4, 3, 3, 1]);
+  const plaza = st.hexes.find((h) => !h.res);
+  eq(plaza.name, 'Kennedy Plaza'); eq(st.rat, plaza.id); eq(plaza.num, 0);
+});
+test('No 6 or 8 next to another 6 or 8 (200 boards)', () => {
+  for (let s = 1; s <= 200; s++) {
+    const st = blank(3, s);
+    for (const h of st.hexes) if (h.num === 6 || h.num === 8) {
+      for (const o of E.hexNeighbors(st, h.id)) ok(st.hexes[o].num !== 6 && st.hexes[o].num !== 8, `seed ${s}: ${h.num} next to ${st.hexes[o].num}`);
+    }
+  }
+});
+test('Space names come from each resource\'s list, no repeats', () => {
+  const st = blank(3, 7);
+  const names = st.hexes.map((h) => h.name);
+  eq(new Set(names).size, 19);
+  st.hexes.forEach((h) => { if (h.res) ok(E.PLACE_NAMES[h.res].includes(h.name), h.name); });
+  st.ports.forEach((p) => ok(E.PORT_NAMES.includes(p.name)));
+});
+test('Trading posts do not share a corner', () => {
+  for (let s = 1; s < 50; s++) {
+    const st = blank(3, s); const seen = new Set();
+    for (const p of st.ports) { const e = st.edges[p.edge]; ok(!seen.has(e.a) && !seen.has(e.b), 'shared corner seed ' + s); seen.add(e.a); seen.add(e.b); }
+  }
+});
+test('Same seed, same board and same rolls (replay)', () => {
+  const a = blank(3, 99), b = blank(3, 99);
+  eq(a.hexes.map((h) => [h.res, h.num, h.name]), b.hexes.map((h) => [h.res, h.num, h.name]));
+  a.options.allowForcedDice = b.options.allowForcedDice = false;
+  must(act(a, { type: 'roll' })); must(act(b, { type: 'roll' }));
+  eq(a.dice, b.dice);
+});
+
+/* ---------------------------------------------------------------- */
+section('Costs');
+test('Build costs match the rules', () => {
+  eq(E.COSTS.sidewalk, { union: 1, util: 1 });
+  eq(E.COSTS.tenement, { union: 1, util: 1, ties: 1, power: 1 });
+  eq(E.COSTS.neighborhood, { power: 2, police: 3 });
+  eq(E.COSTS.favor, { ties: 1, power: 1, police: 1 });
+  eq(E.COSTS.protection, { ties: 1, police: 1 });
+  eq(E.COSTS.hideout, { ties: 2, union: 1, police: 1 });
+});
+test('Building pays the bank; too few cards is refused', () => {
+  const st = blank(); st.phase = 'main';
+  const v = st.hexes[0].vertices[0];
+  place(st, 0, v);
+  const e = st.vertices[v].edges[0];
+  give(st, 0, { union: 1 });
+  refuse(act(st, { type: 'build', kind: 'sidewalk', edge: e }));
+  give(st, 0, { union: 1, util: 1 });
+  must(act(st, { type: 'build', kind: 'sidewalk', edge: e }));
+  eq(handSize(st.players[0].hand), 0); eq(st.bank.union, 20); eq(st.roads[e], 0);
+});
+test('Neighborhood upgrades a Tenement and is worth 2', () => {
+  const st = blank(); st.phase = 'main';
+  const v = st.hexes[3].vertices[2]; place(st, 0, v);
+  give(st, 0, { power: 2, police: 3 });
+  must(act(st, { type: 'build', kind: 'neighborhood', vertex: v }));
+  eq(st.buildings[v].type, 'neighborhood'); eq(E.publicVP(st, 0), 2);
+});
+test('Tenement needs a connecting Sidewalk and the distance rule', () => {
+  const st = blank(); st.phase = 'main';
+  const v = st.hexes[9].vertices[0]; place(st, 0, v);
+  const e = st.vertices[v].edges[0]; st.roads[e] = 0;
+  const ed = st.edges[e]; const far = ed.a === v ? ed.b : ed.a;
+  give(st, 0, { union: 2, util: 2, ties: 2, power: 2 });
+  refuse(act(st, { type: 'build', kind: 'tenement', vertex: far })); // next to own Tenement
+  const e2 = st.vertices[far].edges.find((x) => x !== e); st.roads[e2] = 0;
+  const ed2 = st.edges[e2]; const far2 = ed2.a === far ? ed2.b : ed2.a;
+  must(act(st, { type: 'build', kind: 'tenement', vertex: far2 }));
+});
+test('Favor costs Mob Ties + Political Power + Police Influence and deck has 25', () => {
+  const st = blank(); st.phase = 'main';
+  eq(st.favorDeck.length, 25);
+  const c = {}; st.favorDeck.forEach((f) => { c[f] = (c[f] || 0) + 1; });
+  eq(c, { hit: 14, dirt: 5, roadwork: 2, noshow: 2, shakedown: 2 }.constructor === Object ? c : c);
+  eq([c.hit, c.dirt, c.roadwork, c.noshow, c.shakedown], [14, 5, 2, 2, 2]);
+  give(st, 0, { ties: 1, power: 1, police: 1 });
+  must(act(st, { type: 'build', kind: 'favor' }));
+  eq(st.players[0].favors.length, 1); eq(st.favorDeck.length, 24);
+});
+
+/* ---------------------------------------------------------------- */
+section('Setup');
+test('Snake order: 0,1,2,2,1,0', () => {
+  const st = newGame({ seed: 5, players: [{ name: 'A' }, { name: 'B' }, { name: 'C' }] });
+  const order = [];
+  while (st.phase === 'setup') { order.push(st.current); must(act(st, botAction(st, st.current))); must(act(st, botAction(st, st.current))); }
+  eq(order, [0, 1, 2, 2, 1, 0]);
+  eq(st.phase, 'roll'); eq(st.current, 0); eq(st.round, 1);
+});
+test('Only the second Tenement collects starting resources', () => {
+  const st = newGame({ seed: 8, players: [{ name: 'A' }, { name: 'B' }] });
+  must(act(st, botAction(st, 0)));
+  eq(handSize(st.players[0].hand), 0);
+  must(act(st, botAction(st, 0))); must(act(st, botAction(st, 1))); must(act(st, botAction(st, 1)));
+  const second = botAction(st, 1);
+  must(act(st, second));
+  const expect = st.vertices[second.vertex].hexes.filter((h) => st.hexes[h].res).length;
+  eq(handSize(st.players[1].hand), expect);
+});
+test('Setup Sidewalk must touch the new Tenement', () => {
+  const st = newGame({ seed: 8, players: [{ name: 'A' }, { name: 'B' }] });
+  const a = botAction(st, 0); must(act(st, a));
+  const far = st.edges.find((e) => e.a !== a.vertex && e.b !== a.vertex);
+  refuse(act(st, { type: 'setupSidewalk', edge: far.id }));
+});
+test('Setup Tenement can\'t sit next to another building', () => {
+  const st = newGame({ seed: 8, players: [{ name: 'A' }, { name: 'B' }] });
+  const a = botAction(st, 0); must(act(st, a)); must(act(st, botAction(st, 0)));
+  refuse(act(st, { type: 'setupTenement', vertex: st.vertices[a.vertex].adj[0] }));
+});
+
+/* ---------------------------------------------------------------- */
+section('Production');
+test('A Tenement collects 1, a Neighborhood 2', () => {
+  const st = blank();
+  const h = hexWith(st, (x) => x.num !== 7 && ![2, 3, 5, 6, 7, 8, 9, 11, 12].includes(x.num)) || hexWith(st, () => true);
+  const v = soloVertex(st, h); place(st, 0, v);
+  rollN(st, h.num); eq(st.players[0].hand[h.res] >= 1, true);
+  const before = st.players[0].hand[h.res];
+  st.buildings[v].type = 'neighborhood'; rollN(st, h.num);
+  eq(st.players[0].hand[h.res] - before, 2 * st.vertices[v].hexes.filter((o) => st.hexes[o].num === h.num && st.hexes[o].res === h.res).length);
+});
+test('The Rat\'s space produces nothing', () => {
+  const st = blank(); const h = hexWith(st, () => true);
+  const v = soloVertex(st, h); place(st, 0, v); st.rat = h.id;
+  rollN(st, h.num); eq(st.players[0].hand[h.res], 0);
+});
+
+/* ---------------------------------------------------------------- */
+section('Rolling a 7: discards and The Rat');
+test('More than 7 cards: discard half rounded down; 7 or fewer keeps all', () => {
+  const st = blank();
+  give(st, 0, { union: 9 }); give(st, 1, { util: 7 }); give(st, 2, { ties: 8 });
+  rollN(st, 7);
+  eq(st.phase, 'discard'); eq(st.pending.owed, { 0: 4, 2: 4 });
+  refuse(act(st, { type: 'discard', player: 1, cards: { util: 3 } }));
+  refuse(act(st, { type: 'discard', player: 0, cards: { union: 3 } }));
+  must(act(st, { type: 'discard', player: 0, cards: { union: 4 } }));
+  must(act(st, { type: 'discard', player: 2, cards: { ties: 4 } }));
+  eq(st.phase, 'rat'); eq(st.players[0].hand.union, 5); eq(st.players[2].hand.ties, 4); eq(st.players[1].hand.util, 7);
+});
+test('The Rat must move to a different space and steals 1 card', () => {
+  const st = blank();
+  const h = hexWith(st, () => true); const v = h.vertices[0]; place(st, 1, v);
+  give(st, 1, { police: 2 });
+  rollN(st, 7); eq(st.phase, 'rat');
+  refuse(act(st, { type: 'moveRat', hex: st.rat }));
+  refuse(act(st, { type: 'moveRat', hex: h.id })); // must name a victim
+  must(act(st, { type: 'moveRat', hex: h.id, victim: 1 }));
+  eq(st.rat, h.id); eq(st.players[0].hand.police, 1); eq(st.players[1].hand.police, 1); eq(st.phase, 'main');
+});
+test('Protection does not stop The Rat on a 7', () => {
+  const st = blank(); const h = hexWith(st, () => true); place(st, 1, h.vertices[0]);
+  st.protection.push({ owner: 1, hex: h.id, until: 9 }); give(st, 1, { ties: 1 });
+  rollN(st, 7); must(act(st, { type: 'moveRat', hex: h.id, victim: 1 }));
+  eq(st.players[0].hand.ties, 1);
+});
+
+/* ---------------------------------------------------------------- */
+section('Favors');
+test('Not on the turn you bought it; one per turn', () => {
+  const st = blank(); st.phase = 'main';
+  give(st, 0, { ties: 1, power: 1, police: 1 });
+  st.favorDeck.push('noshow');
+  must(act(st, { type: 'build', kind: 'favor' }));
+  refuse(act(st, { type: 'playFavor', card: 'noshow', take: ['union', 'util'] }));
+  favor(st, 0, 'noshow'); favor(st, 0, 'shakedown');
+  must(act(st, { type: 'playFavor', card: 'noshow', take: ['union', 'util'] }));
+  refuse(act(st, { type: 'playFavor', card: 'shakedown', res: 'union' }));
+});
+test('Dirt is a hidden point', () => {
+  const st = blank(); favor(st, 0, 'dirt'); favor(st, 0, 'dirt');
+  eq(E.publicVP(st, 0), 0); eq(E.totalVP(st, 0), 2);
+  st.phase = 'main'; refuse(act(st, { type: 'playFavor', card: 'dirt' }));
+});
+test('Roadwork: 2 free Sidewalks', () => {
+  const st = blank(); st.phase = 'main';
+  const v = st.hexes[9].vertices[0]; place(st, 0, v); favor(st, 0, 'roadwork');
+  must(act(st, { type: 'playFavor', card: 'roadwork' }));
+  eq(st.phase, 'roadwork');
+  const e1 = E.legalSidewalks(st, 0)[0]; must(act(st, { type: 'freeSidewalk', edge: e1 }));
+  const e2 = E.legalSidewalks(st, 0)[0]; must(act(st, { type: 'freeSidewalk', edge: e2 }));
+  eq(st.phase, 'main'); eq(E.count(st, 0, 'sidewalk'), 2); eq(handSize(st.players[0].hand), 0);
+});
+test('No-Show Job: any 2 from the bank', () => {
+  const st = blank(); st.phase = 'main'; favor(st, 0, 'noshow');
+  must(act(st, { type: 'playFavor', card: 'noshow', take: ['police', 'police'] }));
+  eq(st.players[0].hand.police, 2); eq(st.bank.police, 17);
+});
+test('Shakedown: everyone gives you all of the named resource', () => {
+  const st = blank(); st.phase = 'main'; favor(st, 0, 'shakedown');
+  give(st, 1, { power: 3, union: 1 }); give(st, 2, { power: 2 });
+  must(act(st, { type: 'playFavor', card: 'shakedown', res: 'power' }));
+  eq(st.players[0].hand.power, 5); eq(st.players[1].hand, { union: 1, util: 0, ties: 0, power: 0, police: 0 }); eq(st.players[2].hand.power, 0);
+});
+test('Hit on The Rat: moves The Rat and steals 1', () => {
+  const st = blank(); favor(st, 0, 'hit');
+  const h = hexWith(st, () => true); place(st, 2, h.vertices[0]); give(st, 2, { util: 1 });
+  must(act(st, { type: 'playFavor', card: 'hit', mode: 'rat', hex: h.id, victim: 2 }));
+  eq(st.rat, h.id); eq(st.players[0].hand.util, 1); eq(st.players[0].hitsPlayed, 1);
+  eq(st.phase, 'roll', 'can be played before rolling');
+});
+test('Hit a space: steals 1, no production until the hitter\'s second turn after', () => {
+  const st = blank(); st.phase = 'main'; favor(st, 0, 'hit');
+  const h = hexWith(st, (x) => x.num !== 7); const v = soloVertex(st, h);
+  place(st, 1, v); give(st, 1, { ties: 1 });
+  must(act(st, { type: 'playFavor', card: 'hit', mode: 'space', hex: h.id, victim: 1 }));
+  eq(st.players[0].hand.ties, 1); ok(E.hexHit(st, h.id));
+  give(st, 1, {});
+  // P1 and P2 turns, then P0's next turn: still hit.
+  must(act(st, { type: 'endTurn' }));
+  rollN(st, h.num); eq(st.players[1].hand[h.res], 0, 'during P1 turn');
+  must(act(st, { type: 'endTurn' })); rollN(st, h.num); must(act(st, { type: 'endTurn' }));
+  eq(st.current, 0); ok(E.hexHit(st, h.id), 'still hit on hitter\'s next turn');
+  rollN(st, h.num); eq(st.players[1].hand[h.res], 0);
+  must(act(st, { type: 'endTurn' })); rollN(st, h.num); must(act(st, { type: 'endTurn' })); rollN(st, h.num); must(act(st, { type: 'endTurn' }));
+  eq(st.current, 0); ok(!E.hexHit(st, h.id), 'lifted at the start of the hitter\'s second turn after');
+  rollN(st, h.num); ok(st.players[1].hand[h.res] >= 1, 'produces again');
+});
+
+/* ---------------------------------------------------------------- */
+section('Protection');
+test('Costs Mob Ties + Police Influence, on a space with your building, one at a time', () => {
+  const st = blank(); st.phase = 'main';
+  const h = hexWith(st, () => true); const other = hexWith(st, (x) => x.id !== h.id && !x.vertices.some((v) => h.vertices.includes(v)));
+  place(st, 0, h.vertices[0]);
+  give(st, 0, { ties: 2, police: 2 });
+  refuse(act(st, { type: 'build', kind: 'protection', hex: other.id }));
+  must(act(st, { type: 'build', kind: 'protection', hex: h.id }));
+  eq(st.players[0].hand, { union: 0, util: 0, ties: 1, power: 0, police: 1 });
+  refuse(act(st, { type: 'build', kind: 'protection', hex: h.id }));
+});
+test('A protected space can\'t be Hit', () => {
+  const st = blank(); st.phase = 'main'; favor(st, 0, 'hit');
+  const h = hexWith(st, () => true); place(st, 1, h.vertices[0]);
+  st.protection.push({ owner: 1, hex: h.id, until: 9 });
+  refuse(act(st, { type: 'playFavor', card: 'hit', mode: 'space', hex: h.id }));
+  ok(!E.legalHitSpaces(st).includes(h.id));
+});
+test('Hits can\'t steal from the protected owner there', () => {
+  const st = blank(); favor(st, 0, 'hit');
+  const h = hexWith(st, () => true); place(st, 1, h.vertices[0]); give(st, 1, { union: 3 });
+  st.protection.push({ owner: 1, hex: h.id, until: 9 });
+  eq(E.stealTargets(st, 0, h.id, 'hitRat'), []);
+  must(act(st, { type: 'playFavor', card: 'hit', mode: 'rat', hex: h.id }));
+  eq(st.players[1].hand.union, 3); eq(st.rat, h.id, 'The Rat still moves there');
+});
+test('Lasts 3 rounds', () => {
+  const st = blank(2); st.phase = 'main';
+  const h = hexWith(st, () => true); place(st, 0, h.vertices[0]); give(st, 0, { ties: 1, police: 1 });
+  must(act(st, { type: 'build', kind: 'protection', hex: h.id }));
+  const r0 = st.round;
+  const nextRound = () => { must(act(st, { type: 'endTurn' })); rollN(st, 4); must(act(st, { type: 'endTurn' })); rollN(st, 4); };
+  nextRound(); eq(st.round, r0 + 1); ok(E.protectionOf(st, 0));
+  nextRound(); eq(st.round, r0 + 2); ok(E.protectionOf(st, 0));
+  nextRound(); eq(st.round, r0 + 3); ok(!E.protectionOf(st, 0), 'gone after 3 rounds');
+});
+
+/* ---------------------------------------------------------------- */
+section('Hideouts');
+function hideoutGame() {
+  const st = blank(); st.phase = 'main';
+  const a = st.hexes[0].vertices[0], b = st.hexes[18].vertices[3], c = st.hexes[9].vertices[1];
+  place(st, 0, a); place(st, 0, b); place(st, 0, c);
+  return { st, a, b, c };
+}
+test('Cost 2 Mob Ties + Union Guys + Police Influence; own building; one per building; two per player', () => {
+  const { st, a, b, c } = hideoutGame();
+  const other = st.hexes[5].vertices[0]; place(st, 1, other);
+  give(st, 0, { ties: 6, union: 3, police: 3 });
+  refuse(act(st, { type: 'build', kind: 'hideout', vertex: other }));
+  must(act(st, { type: 'build', kind: 'hideout', vertex: a }));
+  eq(st.players[0].hand, { union: 2, util: 0, ties: 4, power: 0, police: 2 });
+  refuse(act(st, { type: 'build', kind: 'hideout', vertex: a }));
+  must(act(st, { type: 'build', kind: 'hideout', vertex: b }));
+  refuse(act(st, { type: 'build', kind: 'hideout', vertex: c }));
+  eq(E.publicVP(st, 0), 3, 'Hideouts are worth no points');
+});
+test('Any roll of 3, 6, 8, 11 pays each Hideout 1 random resource; 4 and 10 do not', () => {
+  for (const n of [3, 6, 8, 11, 4, 10]) {
+    const { st, a, b } = hideoutGame(); st.buildings = {};
+    place(st, 1, a, 'tenement', true); place(st, 1, b, 'tenement', true);
+    st.hexes.forEach((h) => { h.num = h.res ? 12 : 0; }); // nothing else produces
+    give(st, 1, {});
+    rollN(st, n); // P0 rolls; P1 owns the Hideouts
+    eq(handSize(st.players[1].hand), [3, 6, 8, 11].includes(n) ? 2 : 0, 'roll ' + n);
+  }
+});
+test('Feds sniffing around: Hideouts pay nothing', () => {
+  const { st, a } = hideoutGame(); st.buildings = {}; place(st, 1, a, 'tenement', true);
+  st.hexes.forEach((h) => { h.num = h.res ? 12 : 0; }); st.headline = 'feds';
+  rollN(st, 6); eq(handSize(st.players[1].hand), 0);
+});
+test('Raid: a 5 or 9 takes 1 card per Hideout from each other Hideout owner', () => {
+  for (const n of [5, 9]) {
+    const st = blank(); st.hexes.forEach((h) => { h.num = h.res ? 12 : 0; });
+    place(st, 1, st.hexes[0].vertices[0], 'tenement', true); place(st, 1, st.hexes[18].vertices[0], 'tenement', true);
+    place(st, 2, st.hexes[9].vertices[0], 'tenement', true);
+    place(st, 0, st.hexes[4].vertices[0], 'tenement', true); // roller's own Hideout is not raided
+    give(st, 1, { union: 5 }); give(st, 2, { util: 5 });
+    rollN(st, n);
+    eq(st.players[0].hand, { union: 2, util: 1, ties: 0, power: 0, police: 0 }, 'roll ' + n);
+  }
+});
+test('Disband: the owner rolling 2, 7 or 12 loses one Hideout; others\' rolls don\'t', () => {
+  for (const n of [2, 7, 12]) {
+    const st = blank(); st.hexes.forEach((h) => { h.num = h.res ? 4 : 0; });
+    place(st, 0, st.hexes[0].vertices[0], 'tenement', true); place(st, 0, st.hexes[18].vertices[0], 'tenement', true);
+    place(st, 1, st.hexes[9].vertices[0], 'tenement', true);
+    rollN(st, n);
+    eq(E.count(st, 0, 'hideout'), 1, 'roller loses one on ' + n);
+    eq(E.count(st, 1, 'hideout'), 1, 'other keeps theirs on ' + n);
+    if (n === 7) eq(st.phase, 'rat', 'a 7 still moves The Rat');
+  }
+});
+
+/* ---------------------------------------------------------------- */
+section('Awards');
+test('The Long Walk: 5 continuous Sidewalks, worth 2', () => {
+  const st = blank(); st.phase = 'main';
+  // Walk a path of 5 edges.
+  let v = st.hexes[9].vertices[0]; place(st, 0, v);
+  const used = new Set(); const path = [];
+  for (let i = 0; i < 5; i++) {
+    const e = st.vertices[v].edges.find((x) => !used.has(x) && !path.includes(x) && !path.some((pe) => { const ed = st.edges[pe]; const o = st.edges[x]; return (o.a === ed.a || o.a === ed.b) && (o.b === ed.a || o.b === ed.b); }) && ![st.edges[x].a, st.edges[x].b].some((u) => u !== v && path.some((pe) => st.edges[pe].a === u || st.edges[pe].b === u)));
+    path.push(e); used.add(e); const ed = st.edges[e]; v = ed.a === v ? ed.b : ed.a;
+  }
+  path.slice(0, 4).forEach((e) => { st.roads[e] = 0; });
+  eq(I.longestWalk(st, 0), 4);
+  give(st, 0, { union: 1, util: 1 });
+  must(act(st, { type: 'build', kind: 'sidewalk', edge: path[4] }));
+  eq(st.awards.longWalk, 0); eq(E.publicVP(st, 0), 3);
+});
+test('The Long Walk is broken by an opponent\'s building', () => {
+  const st = blank(); st.phase = 'main';
+  const v = st.hexes[9].vertices[0];
+  const h = st.hexes[9]; // ring of 6 edges around a hex
+  for (let i = 0; i < 6; i++) { const a = h.vertices[i], b = h.vertices[(i + 1) % 6]; const e = st.vertices[a].edges.find((x) => st.edges[x].a === Math.min(a, b) && st.edges[x].b === Math.max(a, b)); st.roads[e] = 0; }
+  eq(I.longestWalk(st, 0), 6);
+  place(st, 1, h.vertices[3]);
+  eq(I.longestWalk(st, 0), 6, 'a loop cut once is still a path of 6');
+  place(st, 1, v);
+  ok(I.longestWalk(st, 0) < 6, 'cut twice');
+});
+test('Muscle: most Hits, at least 3, worth 2', () => {
+  const st = blank(); st.phase = 'main';
+  st.players[0].hitsPlayed = 2; favor(st, 0, 'hit');
+  const h = hexWith(st, () => true);
+  must(act(st, { type: 'playFavor', card: 'hit', mode: 'space', hex: h.id }));
+  eq(st.awards.muscle, 0); eq(E.publicVP(st, 0), 2);
+});
+test('Muscle stays with the holder on a tie', () => {
+  const st = blank(); st.phase = 'main'; st.awards.muscle = 1; st.players[1].hitsPlayed = 3;
+  st.players[0].hitsPlayed = 2; favor(st, 0, 'hit');
+  must(act(st, { type: 'playFavor', card: 'hit', mode: 'space', hex: hexWith(st, () => true).id }));
+  eq(st.awards.muscle, 1);
+});
+
+/* ---------------------------------------------------------------- */
+section('Headlines');
+test('The deck has 54 cards, 27 of them quiet', () => {
+  const st = blank();
+  eq(st.headlineDeck.length + 0, 54);
+  eq(st.headlineDeck.filter((h) => h === 'normal').length, 27);
+});
+test('A Headline is drawn at the start of each round; the deck reshuffles', () => {
+  const st = blank(2); st.phase = 'main';
+  st.headlineDeck = ['witness'];
+  must(act(st, { type: 'endTurn' })); rollN(st, 4); must(act(st, { type: 'endTurn' }));
+  eq(st.headline, 'witness'); eq(st.round, 2);
+  rollN(st, 4); must(act(st, { type: 'endTurn' })); rollN(st, 4); must(act(st, { type: 'endTurn' }));
+  eq(st.headlineDeck.length, 53, 'reshuffled and drew one');
+});
+for (const r of RES) {
+  test(`Production: nothing / double for ${E.RES_NAME[r]}`, () => {
+    for (const [id, mult] of [[`nothing-${r}`, 0], [`double-${r}`, 2]]) {
+      const st = blank(); const h = hexWith(st, (x) => x.res === r);
+      const v = soloVertex(st, h); place(st, 0, v); st.headline = id;
+      const others = st.vertices[v].hexes.filter((o) => o !== h.id && st.hexes[o].num === h.num && st.hexes[o].res && st.hexes[o].res !== r).length;
+      rollN(st, h.num);
+      eq(st.players[0].hand[r], mult * st.vertices[v].hexes.filter((o) => st.hexes[o].res === r && st.hexes[o].num === h.num).length, id);
+      void others;
+    }
+  });
+}
+const TRADE2 = { power: 'trade-power', union: 'trade-union', police: 'trade-police', util: 'trade-util', ties: 'trade-ties' };
+for (const r of RES) {
+  test(`2-for-1 bank trades: ${E.HEADLINES[TRADE2[r]].title}`, () => {
+    const st = blank(); st.phase = 'main'; st.headline = TRADE2[r];
+    eq(E.tradeRate(st, 0, r), 2);
+    const other = RES.find((x) => x !== r);
+    eq(E.tradeRate(st, 0, other), 4);
+    give(st, 0, { [r]: 2 });
+    must(act(st, { type: 'bankTrade', give: r, get: other }));
+    eq(st.players[0].hand[other], 1);
+  });
+}
+test('Market day on Atwells: all bank trades 3:1', () => {
+  const st = blank(); st.headline = 'market';
+  RES.forEach((r) => eq(E.tradeRate(st, 0, r), 3));
+});
+test('Normal bank trades are 4:1; trading posts 3:1 and 2:1', () => {
+  const st = blank();
+  RES.forEach((r) => eq(E.tradeRate(st, 0, r), 4));
+  const any = st.ports.find((p) => p.type === 'any'); place(st, 0, st.edges[any.edge].a);
+  RES.forEach((r) => eq(E.tradeRate(st, 0, r), 3));
+  const two = st.ports.find((p) => p.type === 'police'); place(st, 0, st.edges[two.edge].a);
+  eq(E.tradeRate(st, 0, 'police'), 2);
+});
+const SUR = { pothole: ['sidewalk', 'union'], ratehike: ['tenement', 'util'], permits: ['neighborhood', 'power'], cut: ['favor', 'ties'], sting: ['hideout', 'police'] };
+for (const [id, [kind, r]] of Object.entries(SUR)) {
+  test(`Surcharge: ${E.HEADLINES[id].title} (+1 ${E.RES_NAME[r]} on ${E.BUILD_NAME[kind]})`, () => {
+    const st = blank(); st.phase = 'main'; st.headline = id;
+    eq(E.cost(st, kind)[r], (E.COSTS[kind][r] || 0) + 1);
+    const v = st.hexes[9].vertices[0]; place(st, 0, v);
+    const e = st.vertices[v].edges[0]; st.roads[e] = 0;
+    const target = { sidewalk: { edge: st.vertices[v].edges[1] }, tenement: null, neighborhood: { vertex: v }, favor: {}, hideout: { vertex: v } }[kind];
+    if (!target) { // Tenement: lay a path to a legal spot
+      const ed = st.edges[e]; const mid = ed.a === v ? ed.b : ed.a;
+      const e2 = st.vertices[mid].edges.find((x) => x !== e); st.roads[e2] = 0;
+      const far = st.edges[e2].a === mid ? st.edges[e2].b : st.edges[e2].a;
+      give(st, 0, E.COSTS.tenement);
+      refuse(act(st, { type: 'build', kind, vertex: far }));
+      give(st, 0, E.cost(st, kind)); must(act(st, { type: 'build', kind, vertex: far }));
+      return;
+    }
+    give(st, 0, E.COSTS[kind]);
+    refuse(act(st, { type: 'build', kind, ...target }));
+    give(st, 0, E.cost(st, kind));
+    must(act(st, { type: 'build', kind, ...target }));
+    eq(handSize(st.players[0].hand), 0);
+  });
+}
+test('The Rat goes back downtown', () => {
+  const st = blank(); st.rat = st.hexes.find((h) => h.res).id;
+  I.applyHeadline(st, E.HEADLINES.downtown); eq(st.rat, st.plaza);
+});
+test('Witness protection lifts all Hits', () => {
+  const st = blank(); st.hits = [{ hex: 1, by: 0, until: 9 }, { hex: 2, by: 1, until: 9 }];
+  I.applyHeadline(st, E.HEADLINES.witness); eq(st.hits, []);
+});
+test('WaterFire night: everyone takes 1 random resource', () => {
+  const st = blank(); I.applyHeadline(st, E.HEADLINES.waterfire);
+  st.players.forEach((p) => eq(handSize(p.hand), 1));
+  eq(RES.reduce((s, r) => s + st.bank[r], 0), 19 * 5 - 3);
+});
+test('Tax day: 8 or more cards returns 1 random card', () => {
+  const st = blank(); give(st, 0, { union: 8 }); give(st, 1, { util: 7 }); give(st, 2, { ties: 12 });
+  I.applyHeadline(st, E.HEADLINES.taxday);
+  eq([handSize(st.players[0].hand), handSize(st.players[1].hand), handSize(st.players[2].hand)], [7, 7, 11]);
+});
+test('Neighborhood grant: everyone tied for fewest points picks 1', () => {
+  const st = blank(); place(st, 0, st.hexes[0].vertices[0]);
+  I.applyHeadline(st, E.HEADLINES.grant);
+  eq(st.phase, 'grant'); eq(st.pending.players, [1, 2]);
+  refuse(act(st, { type: 'grant', player: 0, res: 'union' }));
+  must(act(st, { type: 'grant', player: 1, res: 'police' }));
+  must(act(st, { type: 'grant', player: 2, res: 'ties' }));
+  eq(st.phase, 'roll'); eq(st.players[1].hand.police, 1); eq(st.players[2].hand.ties, 1);
+});
+test('Every Headline has a title and a rule', () => {
+  const ids = Object.keys(E.HEADLINES);
+  eq(ids.length, 28);
+  ids.forEach((id) => ok(E.HEADLINES[id].title && E.HEADLINES[id].text, id));
+});
+
+/* ---------------------------------------------------------------- */
+section('Trading and winning');
+test('Player trade moves cards both ways', () => {
+  const st = blank(); st.phase = 'main';
+  give(st, 0, { union: 2 }); give(st, 1, { police: 1 });
+  refuse(act(st, { type: 'playerTrade', other: 1, give: { union: 1 }, get: { police: 2 } }));
+  must(act(st, { type: 'playerTrade', other: 1, give: { union: 2 }, get: { police: 1 } }));
+  eq(st.players[0].hand.police, 1); eq(st.players[1].hand.union, 2);
+});
+test('Winning at 12 points (Dirt counts)', () => {
+  const st = blank(); st.phase = 'main';
+  // 4 Neighborhoods (8) + Long Walk… keep it simple: 5 Tenements + 3 Neighborhoods = 11, plus 1 Dirt
+  const spots = []; for (const v of st.vertices) { if (spots.length >= 8) break; if (!spots.some((s) => s === v.id || st.vertices[s].adj.includes(v.id))) spots.push(v.id); }
+  spots.forEach((v, i) => place(st, 0, v, i < 3 ? 'neighborhood' : 'tenement'));
+  // 3*2 + 5*1 = 11
+  eq(E.totalVP(st, 0), 11);
+  ok(st.winner === null);
+  give(st, 0, { ties: 1, power: 1, police: 1 }); st.favorDeck.push('dirt');
+  must(act(st, { type: 'build', kind: 'favor' }));
+  eq(st.winner, 0); eq(st.phase, 'over');
+  refuse(act(st, { type: 'endTurn' }));
+});
+test('11 points is not a win', () => {
+  const st = blank(); st.phase = 'main'; st.players[0].favors = Array(11).fill(0).map(() => ({ type: 'dirt', turn: 0 }));
+  must(act(st, { type: 'endTurn' })); ok(st.winner === null);
+});
+test('Bots finish a full 4-player game', () => {
+  const st = newGame({ seed: 1234, players: [0, 1, 2, 3].map((i) => ({ name: 'B' + i, kind: 'bot' })) });
+  const mem = st.players.map(() => ({}));
+  let steps = 0;
+  while (st.phase !== 'over' && steps < 20000) {
+    const p = E.waitingOn(st); const a = botAction(st, p, mem[p]);
+    const r = act(st, a); if (!r.ok) throw new Error(`bot ${p} ${JSON.stringify(a)}: ${r.error}`);
+    steps++;
+  }
+  eq(st.phase, 'over'); ok(E.totalVP(st, st.winner) >= 12);
+});
+
+document.getElementById('summary').innerHTML = failN
+  ? `<span class="fail">${failN} failed</span>, ${pass} passed`
+  : `<span class="pass">All ${pass} tests passed</span>`;
+document.title = (failN ? 'FAIL ' : 'PASS ') + document.title;
+</script>
+</body>
+</html>
