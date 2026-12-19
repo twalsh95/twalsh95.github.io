@@ -195,7 +195,7 @@ function hexScore(st, p, hexId, mode) {
   // Variants where The Rat or a Hit costs a Hideout something: aim at the rivals' Hideouts.
   const o = st.options;
   const heat = mode === 'rat' ? (o.ratBust ? 5 : o.ratRaid ? 2.5 : o.ratTip ? 1.5 : o.heatRat ? 1.5 : 0)
-    : (o.hitBust ? 5 : o.heatHit ? 1.5 : 0);
+    : (o.hitBust ? 5 : o.noHitHeat ? 0 : 1.5);
   if (heat) for (const v of hex.vertices) { const b = st.buildings[v]; if (b && b.hideout) s += b.owner === p ? -heat * 1.5 : heat * threat(st, p, b.owner); }
   if (mode === 'rat' && hexId === st.rat) return -99;
   const lv = L(st, p);

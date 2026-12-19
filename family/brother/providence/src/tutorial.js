@@ -92,6 +92,7 @@ export const TIPS = [
     when: (c) => c.st.round >= 5 && c.st.phase === 'main' && mine(c),
     text: `Got spare cards? Open a <strong>Hideout</strong> on one of your buildings. It pays ya a random card whenever anybody rolls 3, 6, 8 or 11.
       But when somebody else rolls 5 or 9, they raid ya. And if <em>you</em> roll 2 or 12, one gets busted.
+      Hit lands next door? Your Hideout lies low: no pay, but no raids neither.
       Who tipped off the cops? Don't look at me.`,
   },
   {

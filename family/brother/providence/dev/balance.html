@@ -138,12 +138,11 @@ document.getElementById('go').addEventListener('click', async () => {
 // The rule now: cost Ties + Union + Police + 1 of your choice; Hot spots Headline in the deck.
 // Below: ways The Rat and Hits could touch Hideouts.
 const VARIANTS = [
-  ['New rule (B + C), Rat and Hits ignore Hideouts', {}],
-  ['Heat: no pay next to a Hit', { heatHit: true }],
-  ['Lie low: next to a Hit, no pay and no raids', { heatHit: true, lieLow: true }],
-  ['Lie low: next to The Rat or a Hit, no pay and no raids', { heatRat: true, heatHit: true, lieLow: true }],
-  ['Rat tip-off: moving The Rat next to a Hideout sends 1 of its owner\'s cards to the bank', { ratTip: true }],
-  ['Rat raid: moving The Rat next to a Hideout, the mover takes a card', { ratRaid: true }],
+  ['Before: Rat and Hits ignore Hideouts', { noHitHeat: true }],
+  ['The rule now: lie low next to a Hit', {}],
+  ['Lie low next to The Rat too', { heatRat: true }],
+  ['Rat tip-off: moving The Rat next to a Hideout sends 1 of its owner\'s cards to the bank', { ratTip: true, noHitHeat: true }],
+  ['Rat raid: moving The Rat next to a Hideout, the mover takes a card', { ratRaid: true, noHitHeat: true }],
 ];
 document.getElementById('cmp').addEventListener('click', async () => {
   const games = Math.max(10, Math.min(2000, +document.getElementById('n').value || 200));

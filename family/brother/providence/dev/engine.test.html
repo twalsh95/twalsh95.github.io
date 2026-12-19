@@ -374,6 +374,20 @@ test('Raid: a 5 or 9 takes 1 card per Hideout from each other Hideout owner', ()
     eq(st.players[0].hand, { union: 2, util: 1, ties: 0, power: 0, police: 0 }, 'roll ' + n);
   }
 });
+test('Lying low: a Hideout next to a Hit pays nothing and can\'t be raided; The Rat doesn\'t matter', () => {
+  const st = blank(); st.hexes.forEach((h) => { h.num = h.res ? 12 : 0; });
+  const hot = st.hexes.find((h) => h.res);
+  const vHot = hot.vertices[0];
+  const vCold = st.vertices.find((v) => !v.hexes.includes(hot.id) && v.hexes.every((h) => !st.vertices[vHot].hexes.includes(h))).id;
+  place(st, 1, vHot, 'tenement', true); place(st, 1, vCold, 'tenement', true);
+  st.hits.push({ hex: hot.id, by: 2, until: 99 });
+  ok(E.hideoutLyingLow(st, vHot)); ok(!E.hideoutLyingLow(st, vCold));
+  st.rat = st.vertices[vCold].hexes[0]; ok(!E.hideoutLyingLow(st, vCold), 'The Rat next door changes nothing');
+  rollN(st, 6); eq(handSize(st.players[1].hand), 1, 'only the Hideout away from the Hit pays');
+  give(st, 1, { union: 5 });
+  rollN(st, 5); eq(handSize(st.players[0].hand), 1, 'only the Hideout away from the Hit is raided');
+  st.hits = []; ok(!E.hideoutLyingLow(st, vHot), 'back in business when the Hit lifts');
+});
 test('Disband: the owner rolling 2 or 12 loses one Hideout; others\' rolls don\'t', () => {
   for (const n of [2, 12]) {
     const st = blank(); st.hexes.forEach((h) => { h.num = h.res ? 4 : 0; });

@@ -533,17 +533,18 @@ function produce(st, roll) {
   }
   gains.forEach((g, i) => { if (handSize(g)) log(st, `${st.players[i].name} collects ${fmtCards(g)}.`, i); });
 }
-
-// Balance-run variants for how The Rat and Hits touch Hideouts (st.options):
-//   heatRat / heatHit: a Hideout next to The Rat / a Hit space lies low and pays nothing;
-//   lieLow: a Hideout lying low can't be raided either;
-//   ratRaid: moving The Rat next to a Hideout steals 1 more card from its owner;
+// The rule: a Hideout on a corner of a space under a Hit lies low. It pays nothing and can't be raided.
+// Balance-run variants (st.options):
+//   noHitHeat: Hits don't touch Hideouts (the rule before 2026-12-19);
+//   heatRat: The Rat next door makes a Hideout lie low too;
+//   ratTip / ratRaid: moving The Rat next to a Hideout costs its owner a card (to the bank / to the mover);
 //   ratBust / hitBust: moving The Rat / calling a Hit next to a Hideout busts it.
-function hideoutHot(st, b) {
-  const o = st.options, hexes = st.vertices[b.v].hexes;
-  return (o.heatRat && hexes.includes(st.rat)) || (o.heatHit && hexes.some((h) => hexHit(st, h)));
+function hideoutHot(st, v) {
+  const o = st.options, hexes = st.vertices[v].hexes;
+  return (o.heatRat && hexes.includes(st.rat)) || (!o.noHitHeat && hexes.some((h) => hexHit(st, h)));
 }
-const liveHideouts = (st, p) => buildingsOf(st, p).filter((b) => b.hideout && !hideoutHot(st, b)).length;
+export function hideoutLyingLow(st, v) { const b = st.buildings[v]; return !!(b && b.hideout && hideoutHot(st, v)); }
+const liveHideouts = (st, p) => buildingsOf(st, p).filter((b) => b.hideout && !hideoutHot(st, b.v)).length;
 function hideoutsOnHex(st, hexId, notOwner) {
   return st.hexes[hexId].vertices.map((v) => st.buildings[v]).filter((b) => b && b.hideout && b.owner !== notOwner);
 }
@@ -571,7 +572,7 @@ function hideoutRoll(st, roll) {
   if (HIDEOUT_RAID.includes(roll) && !(o.raidNeedsHideout && !count(st, roller, 'hideout'))) {
     for (const pl of st.players) {
       if (pl.id === roller) continue;
-      const n = o.lieLow ? liveHideouts(st, pl.id) : count(st, pl.id, 'hideout');
+      const n = liveHideouts(st, pl.id); // a Hideout lying low can't be raided
       let took = 0;
       for (let k = 0; k < (o.raidOnePerPlayer ? Math.min(n, 1) : n); k++) {
         if (o.raidToBank) { const r = randomCard(st, pl.hand); if (r) { pl.hand[r]--; st.bank[r]++; took++; } }

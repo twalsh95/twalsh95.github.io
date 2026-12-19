@@ -1,5 +1,5 @@
 // SVG board renderer. Reads game state, returns SVG markup. No game logic.
-import { hexCorners, HEX_SIZE, pips, hexHit, RES_NAME } from './engine.js';
+import { hexCorners, HEX_SIZE, pips, hexHit, RES_NAME, hideoutLyingLow } from './engine.js';
 import { RES_COLOR, CREAM, INK, icon, ratSVG, tenementSVG, neighborhoodSVG, hideoutSVG, shieldSVG, hitSVG } from './art.js';
 
 export const VIEW = { x: -330, y: -320, w: 660, h: 640 };
@@ -120,7 +120,12 @@ export function renderBoard(st, opt = {}) {
     const vx = st.vertices[v];
     const color = st.players[b.owner].color;
     out.push(b.type === 'neighborhood' ? neighborhoodSVG(vx.x, vx.y, color, 1.05) : tenementSVG(vx.x, vx.y, color, 1.05));
-    if (b.hideout) out.push(hideoutSVG(vx.x + 13, vx.y + 11, color, 0.95));
+    if (b.hideout) {
+      // Next to a Hit, a Hideout lies low: drawn dimmed behind a dashed ring.
+      const low = hideoutLyingLow(st, v);
+      out.push(`<g${low ? ' opacity=".45"' : ''}>${hideoutSVG(vx.x + 13, vx.y + 11, color, 0.95)}</g>`);
+      if (low) out.push(`<circle cx="${vx.x + 13}" cy="${vx.y + 11}" r="10.5" fill="none" stroke="${CREAM}" stroke-width="1.5" stroke-dasharray="3 2.5"><title>Lying low: next to a Hit</title></circle>`);
+    }
   }
   out.push('</g>');
 

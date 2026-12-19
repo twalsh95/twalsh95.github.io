@@ -113,6 +113,7 @@ export function guideHTML() {
 <ul>
   <li><strong>Payout:</strong> when anyone rolls 3, 6, 8 or 11, each Hideout gives its owner 1 random resource from the bank. 4 and 10 do nothing.</li>
   <li><strong>Raid:</strong> whoever rolls a 5 or 9 takes 1 random card for each Hideout from each other player who has Hideouts.</li>
+  <li><strong>Lying low:</strong> a Hideout on a corner of a space under a Hit lies low until the Hit lifts. It pays nothing, but it can't be raided either. The Rat doesn't affect Hideouts.</li>
   <li><strong>Disband:</strong> when you roll 2 or 12, one of your Hideouts, chosen at random, is removed. Other players' rolls don't affect yours, and a 7 doesn't disband anything.</li>
   <li><strong>Hot spots:</strong> one Headline, "Hot spots raided across the city", makes every player with a Hideout lose one at random.</li>
 </ul>
