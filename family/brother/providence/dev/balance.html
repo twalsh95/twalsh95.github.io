@@ -48,9 +48,12 @@ function run(n, games, seed0, options = {}) {
     hideoutsBuilt: 0, playersWithHideout: 0, players: 0, pay: 0, raidLoss: 0, raidGain: 0, disbanded: 0,
     winsWithHideout: 0, winsWithout: 0, withHideout: 0, without: 0,
     hitsRat: 0, hitsSpace: 0, protections: 0, gamesWithProtection: 0, longWalk: 0, muscle: 0, winVP: [], dirtWins: 0,
-    netPerBuilder: [], rolls: 0, hc };
+    netPerBuilder: [], rolls: 0, hc, abstainWins: 0 };
   for (let g = 0; g < games; g++) {
-    const { st, errors } = playGame(seed0 + g, n, options);
+    // options.abstain: one seat, moving round the table, never builds a Hideout. The fair test of their edge.
+    const seat = g % n;
+    const { st, errors } = playGame(seed0 + g, n, options.abstain ? { ...options, noHideout: [seat] } : options);
+    if (options.abstain && st.phase === 'over' && st.winner === seat) R.abstainWins++;
     R.games++; R.errors += errors; R.rolls += st.stats.rolls;
     if (st.phase !== 'over') continue;
     R.finished++; R.rounds.push(st.round); R.winsBySeat[st.winner]++;
@@ -132,30 +135,38 @@ document.getElementById('go').addEventListener('click', async () => {
   status.textContent = 'Done.';
   document.title = 'DONE Providence balance run';
 });
+// The rule now: cost Ties + Union + Police + 1 of your choice; Hot spots Headline in the deck.
+// Below: ways The Rat and Hits could touch Hideouts.
 const VARIANTS = [
-  ['Current: owner disbands on 2/12', {}],
-  ['A: any 2 or 12 disbands one of everyone\'s', { disbandAny: true }],
-  ['B: cost Ties + Union + Police + any 1', { costs: { hideout: { ties: 1, union: 1, police: 1, any: 1 } } }],
-  ['C: Hot spots Headline', { hotspots: true }],
-  ['A + B + C', { disbandAny: true, hotspots: true, costs: { hideout: { ties: 1, union: 1, police: 1, any: 1 } } }],
-  ['Raid: cards go to the bank', { raidToBank: true }],
-  ['Raid: only Hideout owners raid', { raidNeedsHideout: true }],
-  ['Raid: 1 card per player, not per Hideout', { raidOnePerPlayer: true }],
-  ['A + B + C + owners-only raids', { disbandAny: true, hotspots: true, raidNeedsHideout: true, costs: { hideout: { ties: 1, union: 1, police: 1, any: 1 } } }],
+  ['New rule (B + C), Rat and Hits ignore Hideouts', {}],
+  ['Heat: no pay next to a Hit', { heatHit: true }],
+  ['Lie low: next to a Hit, no pay and no raids', { heatHit: true, lieLow: true }],
+  ['Lie low: next to The Rat or a Hit, no pay and no raids', { heatRat: true, heatHit: true, lieLow: true }],
+  ['Rat tip-off: moving The Rat next to a Hideout sends 1 of its owner\'s cards to the bank', { ratTip: true }],
+  ['Rat raid: moving The Rat next to a Hideout, the mover takes a card', { ratRaid: true }],
 ];
 document.getElementById('cmp').addEventListener('click', async () => {
   const games = Math.max(10, Math.min(2000, +document.getElementById('n').value || 200));
   const seed0 = +document.getElementById('seed').value || 1000;
   const status = document.getElementById('status');
   const rows = [];
-  for (const n of [4, 3]) for (const [label, opt] of VARIANTS) {
-    status.textContent = `Running ${label}, ${n} bots…`;
+  const n = 4;
+  for (const [label, opt] of VARIANTS) {
+    status.textContent = `Running ${label}…`;
     await new Promise((r) => setTimeout(r, 20));
     const R = run(n, games, seed0, opt);
+    status.textContent = `Running ${label}, with one bot that never builds…`;
+    await new Promise((r) => setTimeout(r, 20));
+    const A = run(n, games, seed0 + 50000, { ...opt, abstain: true });
     const ph = R.hideoutsBuilt || 1;
-    rows.push(`<tr><td>${n}</td><td>${label}</td><td>${f1(R.hideoutsBuilt / R.finished)}</td><td>${pct(R.playersWithHideout, R.players)}</td><td>${f1(R.pay / ph)}</td><td>${f1(R.raidLoss / ph)}</td><td>${pct(R.disbanded, R.hideoutsBuilt)}</td><td>${f1((R.pay - R.raidLoss - R.hc * R.hideoutsBuilt) / ph)}</td><td>${pct(R.winsWithHideout, R.withHideout)} / ${pct(R.winsWithout, R.without)}</td><td>${f1(avg(R.rounds))}</td><td>${R.errors}</td></tr>`);
+    const nets = R.netPerBuilder;
+    const behind = nets.filter((x) => x < 0).length;
+    const sd = Math.sqrt(avg(nets.map((x) => (x - avg(nets)) ** 2)));
+    rows.push(`<tr><td>${label}</td><td>${pct(R.playersWithHideout, R.players)}</td><td>${f1(R.pay / ph)}</td><td>${f1(R.raidLoss / ph)}</td><td>${pct(R.disbanded, R.hideoutsBuilt)}</td><td>${f1(avg(nets))}</td><td>${pct(behind, nets.length)}</td><td>${f1(sd)}</td><td>${pct(R.winsWithHideout, R.withHideout)} / ${pct(R.winsWithout, R.without)}</td><td><strong>${pct(A.abstainWins, A.finished)}</strong></td><td>${f1(avg(R.rounds))}</td><td>${R.errors + A.errors}</td></tr>`);
+    document.getElementById('out').innerHTML = `<h2>Hideout variants, ${games} four-bot games each</h2>
+      <p>Net = cards a builder got from Hideouts, minus raids and what they paid. "Never builds" is one bot, moving round the table, that never opens a Hideout: a fair share is 25%, so under 25% means building gives an edge.</p>
+      <table><tr><th>Variant</th><th>Players who built</th><th>Pay per Hideout</th><th>Raided per Hideout</th><th>Busted</th><th>Net per builder</th><th>Builders behind</th><th>Net spread (sd)</th><th>Win: built / didn't</th><th>Never-builder wins</th><th>Rounds</th><th>Errors</th></tr>${rows.join('')}</table>`;
   }
-  document.getElementById('out').innerHTML = `<h2>Hideout variants, ${games} games each</h2><table><tr><th>Bots</th><th>Variant</th><th>Built/game</th><th>Players who built</th><th>Pay each</th><th>Raided each</th><th>Disbanded</th><th>Net each</th><th>Win: built / didn't</th><th>Rounds</th><th>Errors</th></tr>${rows.join('')}</table>`;
   status.textContent = 'Done.';
   document.title = 'DONE Providence balance run';
 });

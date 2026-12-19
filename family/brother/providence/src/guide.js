@@ -2,7 +2,7 @@
 import { HEADLINES, FAVORS, RES, RES_NAME } from './engine.js';
 import { resBadge } from './art.js';
 
-const costRow = (name, cost, note) => `<tr><th scope="row">${name}</th><td>${Object.entries(cost).map(([r, n]) => `<span class="cost-chip">${resBadge(r, 22)}${n > 1 ? `×${n}` : ''}<span class="fam-visually-hidden"> ${n} ${RES_NAME[r]}</span></span>`).join('')}</td><td>${note}</td></tr>`;
+const costRow = (name, cost, note) => `<tr><th scope="row">${name}</th><td>${Object.entries(cost).map(([r, n]) => r === 'any' ? `<span class="cost-chip"><span class="any-badge" style="width:22px;height:22px">?</span><span class="fam-visually-hidden"> plus ${n} of your choice</span></span>` : `<span class="cost-chip">${resBadge(r, 22)}${n > 1 ? `×${n}` : ''}<span class="fam-visually-hidden"> ${n} ${RES_NAME[r]}</span></span>`).join('')}</td><td>${note}</td></tr>`;
 
 export function guideHTML() {
   const heads = Object.entries(HEADLINES).filter(([k]) => k !== 'normal');
@@ -54,7 +54,7 @@ export function guideHTML() {
   ${costRow('Neighborhood', { power: 2, police: 3 }, '2 points. Upgrades one of your Tenements. Collects 2.')}
   ${costRow('Favor', { ties: 1, power: 1, police: 1 }, 'Draw a Favor card.')}
   ${costRow('Protection', { ties: 1, police: 1 }, 'Guards one space from Hits for 3 rounds.')}
-  ${costRow('Hideout', { ties: 2, union: 1, police: 1 }, 'A side business on one of your buildings. No points.')}
+  ${costRow('Hideout', { ties: 1, union: 1, police: 1, any: 1 }, 'A side business on one of your buildings. No points. The ? is 1 card of your choice.')}
 </tbody>
 </table>
 <p>You have 15 Sidewalks, 5 Tenements and 4 Neighborhoods. An opponent's building cuts a Sidewalk path.</p>
@@ -114,6 +114,7 @@ export function guideHTML() {
   <li><strong>Payout:</strong> when anyone rolls 3, 6, 8 or 11, each Hideout gives its owner 1 random resource from the bank. 4 and 10 do nothing.</li>
   <li><strong>Raid:</strong> whoever rolls a 5 or 9 takes 1 random card for each Hideout from each other player who has Hideouts.</li>
   <li><strong>Disband:</strong> when you roll 2 or 12, one of your Hideouts, chosen at random, is removed. Other players' rolls don't affect yours, and a 7 doesn't disband anything.</li>
+  <li><strong>Hot spots:</strong> one Headline, "Hot spots raided across the city", makes every player with a Hideout lose one at random.</li>
 </ul>
 </section>
 

@@ -192,6 +192,11 @@ function hexScore(st, p, hexId, mode) {
     if (b.owner === p) s -= w * 2.2;
     else s += w * threat(st, p, b.owner);
   }
+  // Variants where The Rat or a Hit costs a Hideout something: aim at the rivals' Hideouts.
+  const o = st.options;
+  const heat = mode === 'rat' ? (o.ratBust ? 5 : o.ratRaid ? 2.5 : o.ratTip ? 1.5 : o.heatRat ? 1.5 : 0)
+    : (o.hitBust ? 5 : o.heatHit ? 1.5 : 0);
+  if (heat) for (const v of hex.vertices) { const b = st.buildings[v]; if (b && b.hideout) s += b.owner === p ? -heat * 1.5 : heat * threat(st, p, b.owner); }
   if (mode === 'rat' && hexId === st.rat) return -99;
   const lv = L(st, p);
   if (lv !== 'kingpin') s += (noise(st, p, 'hex' + hexId) - 0.5) * (lv === 'rookie' ? 9 : 3); // misreads the board
@@ -337,7 +342,7 @@ export function botAction(st, p, mem = {}) {
       if (g && miss > 0 && miss <= 2) {
         const take = []; for (const r of RES) for (let k = 0; k < n[r]; k++) take.push(r);
         while (take.length < 2) take.push(RES.slice().sort((a, b) => hand[a] - hand[b])[0]);
-        if (take.every((r) => st.bank[r] > 0)) return { type: 'playFavor', card: 'noshow', take };
+        if (RES.every((r) => st.bank[r] >= take.filter((x) => x === r).length)) return { type: 'playFavor', card: 'noshow', take };
       }
     }
     if (playable('shakedown')) {
@@ -442,7 +447,8 @@ export function botAction(st, p, mem = {}) {
   const spareFor = (kind) => { const c = cost(st, kind); return hasAll(hand, c) && RES.every((r) => sp[r] >= (c[r] || 0) || handSize(hand) > 8); };
   const hideoutOk = lv === 'rookie' ? noise(st, p, 'ho') < 0.35 && hasAll(hand, cost(st, 'hideout'))
     : spareFor('hideout') || (pr.risk >= 1.5 && hasAll(hand, cost(st, 'hideout')) && handSize(hand) >= 6);
-  if (hideoutOk && count(st, p, 'hideout') < LIMITS.hideout && myVP <= WIN_VP - 3) {
+  const abstain = (st.options.noHideout || []).includes(p); // balance runs only
+  if (hideoutOk && !abstain && count(st, p, 'hideout') < LIMITS.hideout && myVP <= WIN_VP - 3) {
     const spots = buildingsOf(st, p).filter((b) => !b.hideout);
     if (spots.length) return { type: 'build', kind: 'hideout', vertex: spots.sort((a, c) => vertexValue(st, p, c.v) - vertexValue(st, p, a.v))[0].v };
   }

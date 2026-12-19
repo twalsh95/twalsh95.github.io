@@ -723,10 +723,20 @@ function openBuild() {
     if (k === 'sidewalk') startPlacement({ kind: 'edge', ids: E.legalSidewalks(st, p), text: 'Build a Sidewalk where?', onConfirm: (id) => doAct({ type: 'build', kind: k, edge: id }) });
     if (k === 'tenement') startPlacement({ kind: 'vertex', ids: E.legalTenements(st, p), text: 'Build a Tenement where?', onConfirm: (id) => doAct({ type: 'build', kind: k, vertex: id }) });
     if (k === 'neighborhood') startPlacement({ kind: 'vertex', ids: E.legalNeighborhoods(st, p), text: 'Upgrade which Tenement?', onConfirm: (id) => doAct({ type: 'build', kind: k, vertex: id }) });
-    if (k === 'hideout') startPlacement({ kind: 'vertex', ids: E.legalHideouts(st, p), text: 'Open a Hideout on which building?', onConfirm: (id) => doAct({ type: 'build', kind: k, vertex: id }) });
+    if (k === 'hideout') startPlacement({ kind: 'vertex', ids: E.legalHideouts(st, p), text: 'Open a Hideout on which building?', onConfirm: (id) => pickExtra(k, (extra) => doAct({ type: 'build', kind: k, vertex: id, extra })) });
     if (k === 'protection') startPlacement({ kind: 'hex', ids: E.legalProtection(st, p), text: 'Protect which space?', onConfirm: (id) => doAct({ type: 'build', kind: k, hex: id }) });
     void label;
   };
+}
+// A cost with a card of your choice: ask which one, unless only one kind is left to give.
+function pickExtra(kind, then) {
+  const st = G.st, hand = st.players[G.viewer].hand, c = E.cost(st, kind);
+  if (!c.any) { then(undefined); return; }
+  const left = RES.filter((r) => hand[r] - (c[r] || 0) > 0);
+  if (left.length <= 1) { then(left[0]); return; }
+  const body = openSheet('Pay which extra card?', `<p class="sheet-note">A ${E.BUILD_NAME[kind]} takes one more card of your choice.</p>
+    <div class="choice-list">${left.map((r) => `<button class="choice" data-extra="${r}">${resBadge(r, 26)}<strong>${RES_NAME[r]}</strong><span>You'd keep ${hand[r] - (c[r] || 0) - 1}</span></button>`).join('')}</div>`);
+  body.onclick = (e) => { const b = e.target.closest('[data-extra]'); if (!b) return; closeSheet(); then(b.dataset.extra); };
 }
 // Cost as resource chips. With a hand, any resource it's short of gets a "!" and how many are missing.
 function costChips(c, hand, size = 22) {

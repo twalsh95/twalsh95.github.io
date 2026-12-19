@@ -44,7 +44,8 @@ function blank(n = 3, seed = 42) {
   st.players.forEach((p) => { p.turnNo = 1; });
   return st;
 }
-function give(st, p, cards) { for (const r of RES) { st.players[p].hand[r] = cards[r] || 0; } }
+// A cost's "any" cards are given as Utilities here.
+function give(st, p, cards) { for (const r of RES) { st.players[p].hand[r] = (cards[r] || 0) + (r === 'util' ? cards.any || 0 : 0); } }
 function dice(n) { const a = Math.min(6, n - 1); return [a, n - a]; }
 function rollN(st, n) { st.phase = 'roll'; return must(act(st, { type: 'roll', dice: dice(n) })); }
 function place(st, p, v, type = 'tenement', hideout = false) { st.buildings[v] = { owner: p, type, hideout }; }
@@ -107,7 +108,7 @@ test('Build costs match the rules', () => {
   eq(E.COSTS.neighborhood, { power: 2, police: 3 });
   eq(E.COSTS.favor, { ties: 1, power: 1, police: 1 });
   eq(E.COSTS.protection, { ties: 1, police: 1 });
-  eq(E.COSTS.hideout, { ties: 2, union: 1, police: 1 });
+  eq(E.COSTS.hideout, { ties: 1, union: 1, police: 1, any: 1 });
 });
 test('Building pays the bank; too few cards is refused', () => {
   const st = blank(); st.phase = 'main';
@@ -434,10 +435,10 @@ test('Muscle stays with the holder on a tie', () => {
 
 /* ---------------------------------------------------------------- */
 section('Headlines');
-test('The deck has 54 cards, 27 of them quiet', () => {
+test('The deck has 56 cards, 28 of them quiet', () => {
   const st = blank();
-  eq(st.headlineDeck.length + 0, 54);
-  eq(st.headlineDeck.filter((h) => h === 'normal').length, 27);
+  eq(st.headlineDeck.length + 0, 56);
+  eq(st.headlineDeck.filter((h) => h === 'normal').length, 28);
 });
 test('A Headline is drawn at the start of each round; the deck reshuffles', () => {
   const st = blank(2); st.phase = 'main';
@@ -445,7 +446,7 @@ test('A Headline is drawn at the start of each round; the deck reshuffles', () =
   must(act(st, { type: 'endTurn' })); rollN(st, 4); must(act(st, { type: 'endTurn' }));
   eq(st.headline, 'witness'); eq(st.round, 2);
   rollN(st, 4); must(act(st, { type: 'endTurn' })); rollN(st, 4); must(act(st, { type: 'endTurn' }));
-  eq(st.headlineDeck.length, 53, 'reshuffled and drew one');
+  eq(st.headlineDeck.length, 55, 'reshuffled and drew one');
 });
 for (const r of RES) {
   test(`Production: nothing / double for ${E.RES_NAME[r]}`, () => {
@@ -534,9 +535,22 @@ test('Neighborhood grant: everyone tied for fewest points picks 1', () => {
   must(act(st, { type: 'grant', player: 2, res: 'ties' }));
   eq(st.phase, 'roll'); eq(st.players[1].hand.police, 1); eq(st.players[2].hand.ties, 1);
 });
+test('Hot spots: every player with a Hideout loses one, picked at random', () => {
+  const st = blank();
+  place(st, 0, st.hexes[0].vertices[0], 'tenement', true); place(st, 0, st.hexes[0].vertices[2], 'tenement', true);
+  place(st, 1, st.hexes[9].vertices[0], 'tenement', true);
+  I.applyHeadline(st, E.HEADLINES.hotspots);
+  eq(E.count(st, 0, 'hideout'), 1); eq(E.count(st, 1, 'hideout'), 0); eq(E.count(st, 2, 'hideout'), 0);
+});
+test('Hot spots is in every Headline deck', () => {
+  const st = E.newGame({ seed: 7, players: [{ name: 'A' }, { name: 'B' }, { name: 'C' }] });
+  I.refillHeadlines(st); const deck = st.headlineDeck;
+  eq(deck.filter((k) => k === 'hotspots').length, 1); eq(deck.filter((k) => k === 'normal').length, 28);
+});
 test('Every Headline has a title and a rule', () => {
-  const ids = Object.keys(E.HEADLINES).filter((id) => !E.HEADLINES[id].option); // option: balance-run variants only
-  eq(ids.length, 28);
+  const ids = Object.keys(E.HEADLINES);
+  eq(ids.length, 29);
+  eq(E.HEADLINES.normal.copies, 28, 'one more seemingly normal day to go with Hot spots');
   ids.forEach((id) => ok(E.HEADLINES[id].title && E.HEADLINES[id].text, id));
 });
 
@@ -601,7 +615,6 @@ test('Being robbed or Hit is remembered (bots hold grudges)', () => {
 });
 test('A cost with "any" takes the named cards plus one of the payer\'s choice', () => {
   const st = blank(); st.phase = 'main';
-  st.options.costs = { hideout: { ties: 1, union: 1, police: 1, any: 1 } };
   place(st, 0, st.hexes[0].vertices[0]);
   give(st, 0, { ties: 1, union: 1, police: 1 });
   refuse(act(st, { type: 'build', kind: 'hideout', vertex: st.hexes[0].vertices[0] }));

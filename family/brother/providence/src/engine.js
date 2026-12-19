@@ -15,7 +15,7 @@ export const COSTS = {
   neighborhood: { power: 2, police: 3 },
   favor: { ties: 1, power: 1, police: 1 },
   protection: { ties: 1, police: 1 },
-  hideout: { ties: 2, union: 1, police: 1 },
+  hideout: { ties: 1, union: 1, police: 1, any: 1 },
 };
 export const BUILD_NAME = {
   sidewalk: 'Sidewalk', tenement: 'Tenement', neighborhood: 'Neighborhood',
@@ -52,7 +52,7 @@ export const PORT_NAMES = ['Port of Providence', 'India Point', 'Fox Point', 'Fi
 
 // Headlines: 54 cards. Each lasts one round.
 export const HEADLINES = {
-  normal: { title: 'A seemingly normal day in Providence…', text: 'Nothing happens this round.', copies: 27 },
+  normal: { title: 'A seemingly normal day in Providence…', text: 'Nothing happens this round.', copies: 28 },
   'nothing-util': { title: "Nor'easter knocks out the power", text: 'Utilities spaces produce nothing this round.', prod: ['util', 0] },
   'double-util': { title: 'Plow contracts awarded', text: 'Utilities spaces produce double this round.', prod: ['util', 2] },
   'nothing-union': { title: 'Strike!', text: 'Union Guys spaces produce nothing this round.', prod: ['union', 0] },
@@ -80,8 +80,7 @@ export const HEADLINES = {
   waterfire: { title: 'WaterFire night', text: 'Everyone takes 1 random resource from the bank.', effect: 'waterfire' },
   taxday: { title: 'Tax day', text: 'Anyone holding 8 or more cards returns 1 random card to the bank.', effect: 'taxday' },
   grant: { title: 'Neighborhood grant', text: 'The player or players with the fewest points each take 1 resource of their choice.', effect: 'grant' },
-  // Balance-run variant only: in the deck when options.hotspots is set, replacing one normal day.
-  hotspots: { title: 'Hot spots raided across the city', text: 'Every player with a Hideout loses one of them.', effect: 'hotspots', option: 'hotspots' },
+  hotspots: { title: 'Hot spots raided across the city', text: 'Every player with a Hideout loses one of them, picked at random.', effect: 'hotspots' },
 };
 
 // Neon-sign colors: bright enough to stand off every space, and apart from each other.
@@ -249,12 +248,7 @@ export function newGame({ seed, players, options = {} }) {
 
 function refillHeadlines(st) {
   const deck = [];
-  for (const [k, h] of Object.entries(HEADLINES)) {
-    if (h.option && !st.options[h.option]) continue;
-    let n = h.copies || 1;
-    if (k === 'normal') n -= Object.values(HEADLINES).filter((x) => x.option && st.options[x.option]).length;
-    for (let i = 0; i < n; i++) deck.push(k);
-  }
+  for (const [k, h] of Object.entries(HEADLINES)) for (let i = 0; i < (h.copies || 1); i++) deck.push(k);
   st.headlineDeck = shuffle(st, deck);
 }
 
@@ -540,15 +534,32 @@ function produce(st, roll) {
   gains.forEach((g, i) => { if (handSize(g)) log(st, `${st.players[i].name} collects ${fmtCards(g)}.`, i); });
 }
 
+// Balance-run variants for how The Rat and Hits touch Hideouts (st.options):
+//   heatRat / heatHit: a Hideout next to The Rat / a Hit space lies low and pays nothing;
+//   lieLow: a Hideout lying low can't be raided either;
+//   ratRaid: moving The Rat next to a Hideout steals 1 more card from its owner;
+//   ratBust / hitBust: moving The Rat / calling a Hit next to a Hideout busts it.
+function hideoutHot(st, b) {
+  const o = st.options, hexes = st.vertices[b.v].hexes;
+  return (o.heatRat && hexes.includes(st.rat)) || (o.heatHit && hexes.some((h) => hexHit(st, h)));
+}
+const liveHideouts = (st, p) => buildingsOf(st, p).filter((b) => b.hideout && !hideoutHot(st, b)).length;
+function hideoutsOnHex(st, hexId, notOwner) {
+  return st.hexes[hexId].vertices.map((v) => st.buildings[v]).filter((b) => b && b.hideout && b.owner !== notOwner);
+}
+
 function hideoutRoll(st, roll) {
   const roller = st.current;
+  const o = st.options;
   if (HIDEOUT_PAY.includes(roll)) {
     const h = headline(st);
     const owners = st.players.map((_, i) => count(st, i, 'hideout'));
     if (owners.some((n) => n)) {
       if (h && h.feds) log(st, 'Feds sniffing around: Hideouts pay nothing.');
       else {
-        owners.forEach((n, i) => {
+        owners.forEach((all, i) => {
+          const n = liveHideouts(st, i);
+          if (n < all) log(st, `${st.players[i].name}'s Hideout${all - n > 1 ? 's lie' : ' lies'} low: too much heat nearby.`, i);
           const got = emptyHand();
           for (let k = 0; k < n; k++) { const r = bankRandom(st); if (r) { addCard(st, i, r); got[r]++; st.stats.hideoutPay[i]++; } }
           if (handSize(got)) log(st, `${st.players[i].name}'s Hideout${n > 1 ? 's pay' : ' pays'} ${fmtCards(got)}.`, i);
@@ -556,12 +567,11 @@ function hideoutRoll(st, roll) {
       }
     }
   }
-  const o = st.options;
   // Raid variants (balance runs only): raidToBank, raidNeedsHideout, raidOnePerPlayer.
   if (HIDEOUT_RAID.includes(roll) && !(o.raidNeedsHideout && !count(st, roller, 'hideout'))) {
     for (const pl of st.players) {
       if (pl.id === roller) continue;
-      const n = count(st, pl.id, 'hideout');
+      const n = o.lieLow ? liveHideouts(st, pl.id) : count(st, pl.id, 'hideout');
       let took = 0;
       for (let k = 0; k < (o.raidOnePerPlayer ? Math.min(n, 1) : n); k++) {
         if (o.raidToBank) { const r = randomCard(st, pl.hand); if (r) { pl.hand[r]--; st.bank[r]++; took++; } }
@@ -577,6 +587,30 @@ function hideoutRoll(st, roll) {
   if ((o.disband || HIDEOUT_DISBAND).includes(roll)) {
     // disbandAny (balance runs only): every Hideout owner loses one, not just the roller.
     for (const pl of o.disbandAny ? st.players : [st.players[roller]]) disbandOne(st, pl.id, `${st.players[roller].name} rolled ${roll}: `);
+  }
+}
+
+// The Rat or a Hit lands next to Hideouts (balance-run variants: ratRaid, ratBust, hitBust).
+function heatLands(st, p, hexId, by) {
+  const o = st.options;
+  for (const b of hideoutsOnHex(st, hexId, p)) {
+    if ((by === 'rat' && o.ratBust) || (by === 'hit' && o.hitBust)) {
+      b.hideout = false; st.stats.disbanded[b.owner]++;
+      wrong(st, b.owner, p);
+      log(st, `${st.players[p].name} busts ${st.players[b.owner].name}'s Hideout by ${st.hexes[hexId].name}.`, p);
+    } else if (by === 'rat' && o.ratTip) {
+      const r = randomCard(st, st.players[b.owner].hand);
+      if (r) {
+        st.players[b.owner].hand[r]--; st.bank[r]++; st.stats.raidLoss[b.owner]++;
+        log(st, `The Rat tips off the cops: ${st.players[b.owner].name}'s Hideout by ${st.hexes[hexId].name} loses a card.`, b.owner);
+      }
+    } else if (by === 'rat' && o.ratRaid) {
+      if (steal(st, p, b.owner)) {
+        st.stats.raidLoss[b.owner]++; st.stats.raidGain[p]++;
+        wrong(st, b.owner, p, 0.5);
+        log(st, `The Rat sniffs out ${st.players[b.owner].name}'s Hideout: ${st.players[p].name} takes a card.`, p);
+      }
+    }
   }
 }
 
@@ -813,6 +847,7 @@ function ratAndSteal(st, p, hexId, victim, via) {
     const r = steal(st, p, victim);
     if (r) { wrong(st, victim, p); log(st, `${st.players[p].name} steals a card from ${st.players[victim].name}.`, p); }
   }
+  heatLands(st, p, hexId, 'rat');
   return OK;
 }
 
@@ -905,6 +940,7 @@ function playFavor(st, p, a) {
         for (const o of ownersOnHex(st, a.hex)) wrong(st, o, p);
         log(st, `${pl.name} calls in a Hit on ${h.name}. It produces nothing until ${pl.name}'s second turn from now.`, p);
         if (t.length) { steal(st, p, a.victim); wrong(st, a.victim, p); log(st, `${pl.name} steals a card from ${st.players[a.victim].name}.`, p); }
+        heatLands(st, p, a.hex, 'hit');
         st.stats.hitsSpace[p]++;
       } else return fail('Choose: Hit on The Rat, or Hit a space.');
       pl.hitsPlayed++; st.stats.hits[p]++;
@@ -958,4 +994,4 @@ export function waitingOn(st) {
 export function clone(st) { return JSON.parse(JSON.stringify(st)); }
 
 // For the browser tests only.
-export const _internal = { beginTurn, beginRound, applyHeadline, produce, longestWalk };
+export const _internal = { beginTurn, beginRound, applyHeadline, produce, longestWalk, refillHeadlines };
