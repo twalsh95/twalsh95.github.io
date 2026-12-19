@@ -28,7 +28,7 @@ export const HAND_LIMIT = 7;
 export const PROTECTION_ROUNDS = 3;
 export const HIDEOUT_PAY = [3, 6, 8, 11];
 export const HIDEOUT_RAID = [5, 9];
-export const HIDEOUT_DISBAND = [2, 7, 12];
+export const HIDEOUT_DISBAND = [2, 12];
 
 export const FAVORS = {
   hit: { name: 'Call in a Hit', copies: 14, text: 'Either move The Rat and steal 1 card, or hit a space: it produces nothing until the start of your second turn after this one, and you steal 1 card from a player there.' },

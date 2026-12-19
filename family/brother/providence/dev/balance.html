@@ -131,10 +131,9 @@ document.getElementById('go').addEventListener('click', async () => {
   document.title = 'DONE Providence balance run';
 });
 const VARIANTS = [
-  ['Current: cost 2 Ties + Union + Police, disband on 2/7/12', {}],
-  ['Cost 3 (drop Union Guys)', { costs: { hideout: { ties: 2, police: 1 } } }],
-  ['Disband on 2 and 12 only', { disband: [2, 12] }],
-  ['Both changes', { costs: { hideout: { ties: 2, police: 1 } }, disband: [2, 12] }],
+  ['Current: cost 2 Ties + Union + Police, disband on 2/12', {}],
+  ['Old rule: disband on 2/7/12', { disband: [2, 7, 12] }],
+  ['Current plus cost 3 (drop Union Guys)', { costs: { hideout: { ties: 2, police: 1 } } }],
 ];
 document.getElementById('cmp').addEventListener('click', async () => {
   const games = Math.max(10, Math.min(2000, +document.getElementById('n').value || 200));

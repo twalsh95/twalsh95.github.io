@@ -1,5 +1,5 @@
 // Offline play for Providence. Scope is this folder only.
-const CACHE = 'providence-v1';
+const CACHE = 'providence-v2';
 const FILES = [
   './', 'index.html', 'icon.svg',
   'src/app.css', 'src/main.js', 'src/engine.js', 'src/bots.js', 'src/board.js', 'src/art.js', 'src/guide.js',

@@ -373,16 +373,21 @@ test('Raid: a 5 or 9 takes 1 card per Hideout from each other Hideout owner', ()
     eq(st.players[0].hand, { union: 2, util: 1, ties: 0, power: 0, police: 0 }, 'roll ' + n);
   }
 });
-test('Disband: the owner rolling 2, 7 or 12 loses one Hideout; others\' rolls don\'t', () => {
-  for (const n of [2, 7, 12]) {
+test('Disband: the owner rolling 2 or 12 loses one Hideout; others\' rolls don\'t', () => {
+  for (const n of [2, 12]) {
     const st = blank(); st.hexes.forEach((h) => { h.num = h.res ? 4 : 0; });
     place(st, 0, st.hexes[0].vertices[0], 'tenement', true); place(st, 0, st.hexes[18].vertices[0], 'tenement', true);
     place(st, 1, st.hexes[9].vertices[0], 'tenement', true);
     rollN(st, n);
     eq(E.count(st, 0, 'hideout'), 1, 'roller loses one on ' + n);
     eq(E.count(st, 1, 'hideout'), 1, 'other keeps theirs on ' + n);
-    if (n === 7) eq(st.phase, 'rat', 'a 7 still moves The Rat');
   }
+});
+test('A 7 does not disband Hideouts; it only moves The Rat', () => {
+  const st = blank(); st.hexes.forEach((h) => { h.num = h.res ? 4 : 0; });
+  place(st, 0, st.hexes[0].vertices[0], 'tenement', true); place(st, 0, st.hexes[18].vertices[0], 'tenement', true);
+  rollN(st, 7);
+  eq(E.count(st, 0, 'hideout'), 2); eq(st.phase, 'rat');
 });
 
 /* ---------------------------------------------------------------- */
