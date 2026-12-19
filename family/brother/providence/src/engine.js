@@ -246,7 +246,7 @@ export function log(st, text, p = null) {
 export function headline(st) { return st.headline ? HEADLINES[st.headline] : null; }
 
 export function cost(st, kind) {
-  const c = { ...COSTS[kind] };
+  const c = { ...((st.options.costs && st.options.costs[kind]) || COSTS[kind]) }; // options.costs: balance-run variants only
   const h = headline(st);
   if (h && h.surcharge && h.surcharge[0] === kind) c[h.surcharge[1]] = (c[h.surcharge[1]] || 0) + 1;
   return c;
@@ -545,7 +545,7 @@ function hideoutRoll(st, roll) {
       }
     }
   }
-  if (HIDEOUT_DISBAND.includes(roll)) {
+  if ((st.options.disband || HIDEOUT_DISBAND).includes(roll)) {
     const mine = buildingsOf(st, roller).filter((b) => b.hideout);
     if (mine.length) {
       const b = mine[randInt(st, mine.length)];

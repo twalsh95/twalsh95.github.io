@@ -19,15 +19,15 @@
 <h1>Providence balance run</h1>
 <p>Bot-only games. <label>Games per table size <input id="n" type="number" value="200" min="10" max="2000" style="width:6rem"></label>
 <label>First seed <input id="seed" type="number" value="1000" style="width:7rem"></label>
-<button id="go" type="button">Run</button></p>
+<button id="go" type="button">Run</button> <button id="cmp" type="button">Compare Hideout variants</button></p>
 <p id="status" class="note">Ready.</p>
 <div id="out"></div>
 <script type="module">
 import * as E from '../src/engine.js';
 import { botAction } from '../src/bots.js';
 
-function playGame(seed, n) {
-  const st = E.newGame({ seed, players: Array.from({ length: n }, (_, i) => ({ name: 'Bot ' + i, kind: 'bot' })) });
+function playGame(seed, n, options = {}) {
+  const st = E.newGame({ seed, players: Array.from({ length: n }, (_, i) => ({ name: 'Bot ' + i, kind: 'bot' })), options });
   const mem = st.players.map(() => ({}));
   let steps = 0, errors = 0;
   while (st.phase !== 'over' && steps < 30000 && st.round < 200) {
@@ -40,14 +40,15 @@ function playGame(seed, n) {
   return { st, steps, errors };
 }
 
-function run(n, games, seed0) {
+function run(n, games, seed0, options = {}) {
+  const hc = Object.values((options.costs && options.costs.hideout) || E.COSTS.hideout).reduce((s, x) => s + x, 0);
   const R = { games: 0, finished: 0, rounds: [], winsBySeat: Array(n).fill(0), errors: 0,
     hideoutsBuilt: 0, playersWithHideout: 0, players: 0, pay: 0, raidLoss: 0, raidGain: 0, disbanded: 0,
     winsWithHideout: 0, winsWithout: 0, withHideout: 0, without: 0,
     hitsRat: 0, hitsSpace: 0, protections: 0, gamesWithProtection: 0, longWalk: 0, muscle: 0, winVP: [], dirtWins: 0,
-    netPerBuilder: [], rolls: 0 };
+    netPerBuilder: [], rolls: 0, hc };
   for (let g = 0; g < games; g++) {
-    const { st, errors } = playGame(seed0 + g, n);
+    const { st, errors } = playGame(seed0 + g, n, options);
     R.games++; R.errors += errors; R.rolls += st.stats.rolls;
     if (st.phase !== 'over') continue;
     R.finished++; R.rounds.push(st.round); R.winsBySeat[st.winner]++;
@@ -64,7 +65,7 @@ function run(n, games, seed0) {
       if (s.protections[i]) anyProt = true;
       if (s.hideoutsBuilt[i]) {
         R.playersWithHideout++; R.withHideout++; if (st.winner === i) R.winsWithHideout++;
-        R.netPerBuilder.push(s.hideoutPay[i] - s.raidLoss[i] - 4 * s.hideoutsBuilt[i]);
+        R.netPerBuilder.push(s.hideoutPay[i] - s.raidLoss[i] - hc * s.hideoutsBuilt[i]);
       } else { R.without++; if (st.winner === i) R.winsWithout++; }
     });
     if (anyProt) R.gamesWithProtection++;
@@ -98,7 +99,7 @@ function report(n, R) {
   <tr><th>Paid out per Hideout built (cards)</th><td>${f1(R.pay / perHideout)}</td></tr>
   <tr><th>Lost to raids per Hideout built</th><td>${f1(R.raidLoss / perHideout)}</td></tr>
   <tr><th>Disbanded (share of built)</th><td>${pct(R.disbanded, R.hideoutsBuilt)}</td></tr>
-  <tr><th>Net cards per Hideout (pay − raids − 4 cost)</th><td>${f1((R.pay - R.raidLoss - 4 * R.hideoutsBuilt) / perHideout)}</td></tr>
+  <tr><th>Net cards per Hideout (pay − raids − ${R.hc} cost)</th><td>${f1((R.pay - R.raidLoss - R.hc * R.hideoutsBuilt) / perHideout)}</td></tr>
   <tr><th>Net cards per builder, average</th><td>${f1(avg(R.netPerBuilder))}</td></tr>
   <tr><th>Win rate: built a Hideout / didn't</th><td>${pct(R.winsWithHideout, R.withHideout)} / ${pct(R.winsWithout, R.without)}</td></tr>
   <tr><th>Cards taken in raids, per game</th><td>${f1(R.raidGain / fin)}</td></tr>
@@ -129,7 +130,30 @@ document.getElementById('go').addEventListener('click', async () => {
   status.textContent = 'Done.';
   document.title = 'DONE Providence balance run';
 });
+const VARIANTS = [
+  ['Current: cost 2 Ties + Union + Police, disband on 2/7/12', {}],
+  ['Cost 3 (drop Union Guys)', { costs: { hideout: { ties: 2, police: 1 } } }],
+  ['Disband on 2 and 12 only', { disband: [2, 12] }],
+  ['Both changes', { costs: { hideout: { ties: 2, police: 1 } }, disband: [2, 12] }],
+];
+document.getElementById('cmp').addEventListener('click', async () => {
+  const games = Math.max(10, Math.min(2000, +document.getElementById('n').value || 200));
+  const seed0 = +document.getElementById('seed').value || 1000;
+  const status = document.getElementById('status');
+  const rows = [];
+  for (const n of [4, 3]) for (const [label, opt] of VARIANTS) {
+    status.textContent = `Running ${label}, ${n} bots…`;
+    await new Promise((r) => setTimeout(r, 20));
+    const R = run(n, games, seed0, opt);
+    const ph = R.hideoutsBuilt || 1;
+    rows.push(`<tr><td>${n}</td><td>${label}</td><td>${f1(R.hideoutsBuilt / R.finished)}</td><td>${pct(R.playersWithHideout, R.players)}</td><td>${f1(R.pay / ph)}</td><td>${f1(R.raidLoss / ph)}</td><td>${pct(R.disbanded, R.hideoutsBuilt)}</td><td>${f1((R.pay - R.raidLoss - R.hc * R.hideoutsBuilt) / ph)}</td><td>${pct(R.winsWithHideout, R.withHideout)} / ${pct(R.winsWithout, R.without)}</td><td>${f1(avg(R.rounds))}</td><td>${R.errors}</td></tr>`);
+  }
+  document.getElementById('out').innerHTML = `<h2>Hideout variants, ${games} games each</h2><table><tr><th>Bots</th><th>Variant</th><th>Built/game</th><th>Players who built</th><th>Pay each</th><th>Raided each</th><th>Disbanded</th><th>Net each</th><th>Win: built / didn't</th><th>Rounds</th><th>Errors</th></tr>${rows.join('')}</table>`;
+  status.textContent = 'Done.';
+  document.title = 'DONE Providence balance run';
+});
 if (location.hash === '#run') document.getElementById('go').click();
+if (location.hash === '#cmp') document.getElementById('cmp').click();
 </script>
 </body>
 </html>
