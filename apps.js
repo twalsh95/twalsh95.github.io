@@ -208,7 +208,50 @@ window.WC_APPS = [
     status: "live",
     icon: "sparkle",
     color: "#7CB342",
-    note: "No sign-in. Teachers: add ?teacher=1 to the address for set-up tools."
+    note: "No sign-in. Teachers: set-up steps are under About.",
+    about: {
+      summary:
+        "Natural Selection Lab lets students watch evolution happen in a population. They predict which traits will help, then run generations through droughts, cold snaps, predators and other events, and see which variants spread. Teacher mode sets the scenario and the events for the whole class, so everyone's results can be compared.",
+      students: [
+        "Meet the population and its habitat, then predict which traits will help it survive.",
+        "Found a population and run it generation by generation as events arrive.",
+        "Step in as a field biologist a set number of times per run, and compare that run with a control.",
+        "Keep field notes, with Punnett squares and allele counts, and fill in My report: predictions, results and conclusions."
+      ],
+      classroom: [
+        "Set up: open the lab with ?teacher=1 at the end of the address (walshclassroom.com/natural-selection-lab/?teacher=1). It opens to Teacher tools. Nothing to sign into, and no student data is stored.",
+        "Pick a scenario: Finches of Daphne Major (the tutorial), The Peppered Moth, Tundra: Wild Winters, Desert: The Dry Years, or Salt Marsh: Rising Tides, set on Narragansett Bay.",
+        "Set a class seed. Everyone with the same seed gets the same events at the same times, so the class can compare results. Use a new seed for each class period if you like.",
+        "Choose how many field biologist actions students get (0 to 5), whether they see the effects table before they start, and whether they can play the Field Station game afterward.",
+        "Simplified traits limits the genetics to dominant and recessive alleles, matching the MCAS boundary for 8.MS-LS3-4.",
+        "Under the settings you'll see every event for that seed, with when it happens, and the effects table. That's your answer key.",
+        "Tap Copy link and post it in Google Classroom. The settings are built into the link, so students go straight into that scenario and can't change them. Try it as a student shows exactly what they'll see.",
+        "Using a Google Site? Links may lose their settings there. Give students the seed number instead; they type it on the Found your population screen.",
+        "To hand in, students tap Copy report and paste it into a Google Doc or the assignment, or tap Print / Save as PDF, which includes the charts."
+      ],
+      details: {
+        "Best for": "Life science and biology: natural selection, variation, inheritance, 8.MS-LS3-4",
+        "Class time": "One class period for a scenario and report. The tutorial runs shorter.",
+        "Scenarios": "Finches, Peppered Moth, Tundra, Desert, Salt Marsh",
+        "Sign-in": "None",
+        "Saves": "Only while the tab is open. Closing the tab loses the work, so have students finish in one sitting or copy their report first.",
+        "Devices": "Any browser: Chromebooks, laptops, tablets and phones.",
+        "Teacher mode": "Not locked. Anyone who adds ?teacher=1 can open it, answer key included, so it's best not to mention it to students."
+      }
+    },
+    help: {
+      steps: [
+        "Open the link your teacher posted. It takes you straight to your scenario.",
+        "Read about the population, then make your predictions.",
+        "Found your population and run it, one generation at a time.",
+        "Fill in My report as you go, then tap Copy report or Print / Save as PDF to hand it in."
+      ],
+      faq: [
+        { q: "Does my work save?", a: "Only while the tab is open. If you close it, your work is gone. Copy your report before you stop." },
+        { q: "My teacher gave me a seed number.", a: "Type it on the Found your population screen so you get the same events as your class." },
+        { q: "Copy report doesn't work.", a: "The lab shows the report text instead. Select it all, copy it, and paste it into your Google Doc." }
+      ]
+    }
   },
   {
     // The page is premiere_cheatsheet.html, not index.html, so href points at the file.
