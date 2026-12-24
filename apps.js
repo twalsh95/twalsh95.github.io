@@ -198,6 +198,19 @@ window.WC_APPS = [
     }
   },
   {
+    name: "Natural Selection Lab",
+    tagline: "Run a population through changing worlds and watch evolution happen.",
+    description:
+      "Predict which traits will help, then run generations through droughts, cold snaps and predators and see how the population changes. Keep field notes and build a report as you go.",
+    href: "/natural-selection-lab/",
+    kind: "Skill builder",
+    tags: ["Science", "Biology"],
+    status: "live",
+    icon: "sparkle",
+    color: "#7CB342",
+    note: "No sign-in. Teachers: add ?teacher=1 to the address for set-up tools."
+  },
+  {
     // The page is premiere_cheatsheet.html, not index.html, so href points at the file.
     id: "premiere-cheat-sheet",
     name: "Premiere Podcast Editing",

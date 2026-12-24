@@ -392,6 +392,7 @@
     var linkOut = h('input', { type: 'text', readonly: true, style: 'width:100%', 'aria-label': 'Student link' });
     function link() {
       var base = location.href.split('?')[0].split('#')[0];
+      base = base.replace('/family/natural-selection-lab/', '/natural-selection-lab/'); // student links come from the public copy
       return base + '?s=' + st.s + '&seed=' + st.seed + '&actions=' + st.actions + (st.table ? '&table=1' : '') + (st.nogame ? '&game=0' : '') + (st.simple ? '&simple=1' : '');
     }
     function refresh() { save(); render(); }
