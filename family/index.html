@@ -44,6 +44,15 @@
     .hub-card--soon .hub-card__title { color: var(--fam-ink-soft); }
     .hub-card--soon .fam-badge { align-self: flex-start; margin-top: auto; }
 
+    /* A card with extra links: "Open" stretches over the whole card, the extra links sit above it. */
+    .hub-card--links .hub-card__go { color: var(--fam-accent); font-weight: 700; text-decoration: none; }
+    .hub-card--links .hub-card__go::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+    .hub-card--links:hover { transform: translateY(-2px); }
+    .hub-card--links { transition: transform .2s var(--fam-ease); }
+    .hub-card__more { position: relative; z-index: 2; display: flex; flex-wrap: wrap; gap: var(--fam-space-2); margin-top: auto; padding-top: var(--fam-space-3); }
+    .hub-card__more .fam-btn { flex: 1 1 9rem; }
+    .hub-card--links .hub-card__go { padding-top: var(--fam-space-2); }
+
     /* One note for everyone, above the cards. Hidden while it still has [placeholder] text. */
     .hub-note { margin: 0 0 var(--fam-space-5); background: var(--fam-surface); border: 1px solid var(--fam-line); border-radius: var(--fam-radius); overflow: hidden; box-shadow: var(--fam-shadow); }
     .hub-note .fam-gift__body h2 { margin-top: 0; }
@@ -97,10 +106,19 @@ Merry Christmas. I love you all.</p>
           app.title ? el('span', { className: 'hub-card__title', text: app.title }) : null,
           app.description ? el('p', { className: 'hub-card__desc', text: app.description }) : null
         ];
+        var href = live ? encodeURIComponent(app.slug) + '/' + (app.hash ? '#' + encodeURIComponent(app.hash) : '') : '';
+        if (live && app.links && app.links.length) {
+          // Links can't nest, so this card is a box: "Open" covers the card, and its extra links sit on top.
+          kids.push(el('a', { className: 'hub-card__go', href: href, text: 'Open →', attrs: { 'aria-label': 'Open ' + (app.title || app.label || '') } }));
+          kids.push(el('div', { className: 'hub-card__more' }, app.links.map(function (l) {
+            return el('a', { className: 'fam-btn fam-btn--outline', href: l.href, text: l.label });
+          })));
+          return el('div', { className: 'hub-card hub-card--links' }, kids);
+        }
         if (live) {
           kids.push(el('span', { className: 'hub-card__go', text: 'Open →', attrs: { 'aria-hidden': 'true' } }));
           // optional "hash": tells the app it was opened from here (this page sends no referrer)
-          return el('a', { className: 'hub-card', href: encodeURIComponent(app.slug) + '/' + (app.hash ? '#' + encodeURIComponent(app.hash) : '') }, kids);
+          return el('a', { className: 'hub-card', href: href }, kids);
         }
         kids.push(el('span', { className: 'fam-badge', text: 'Coming soon' }));
         return el('div', { className: 'hub-card hub-card--soon', attrs: { 'aria-disabled': 'true' } }, kids);

@@ -6,7 +6,11 @@
       "slug": "natural-selection-lab",
       "hash": "gift",
       "status": "live",
-      "description": "Run populations through changing worlds and watch evolution happen, with field notes and a report."
+      "description": "Run populations through changing worlds and watch evolution happen, with field notes and a report.",
+      "links": [
+        { "label": "How to assign it", "href": "natural-selection-lab/assign.html" },
+        { "label": "Teacher mode", "href": "natural-selection-lab/?teacher=1#gift" }
+      ]
     },
     {
       "label": "For Dad",
