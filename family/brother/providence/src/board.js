@@ -45,7 +45,7 @@ function nameAlongEdges(h) {
 }
 
 export function renderBoard(st, opt = {}) {
-  const { targets = null, selected = null } = opt;
+  const { targets = null, selected = null, peek = null } = opt;
   const out = [defs()];
   out.push(`<rect x="${VIEW.x - 400}" y="${VIEW.y - 400}" width="${VIEW.w + 800}" height="${VIEW.h + 800}" fill="#0b1220"/>`);
   out.push(`<rect x="${VIEW.x - 400}" y="${VIEW.y - 400}" width="${VIEW.w + 800}" height="${VIEW.h + 800}" fill="url(#rainWater)"/>`);
@@ -133,6 +133,14 @@ export function renderBoard(st, opt = {}) {
   const rh = st.hexes[st.rat];
   out.push(ratSVG(rh.x - 26, rh.y + 4, 0.95));
 
+
+  // A tapped space: outline it and ring its corners that are still open for a Tenement.
+  if (peek && peek.hex !== undefined) {
+    const h = st.hexes[peek.hex];
+    out.push(`<polygon class="peek-hex" points="${pts(hexCorners(h.x, h.y, HEX_SIZE - 2))}" fill="none" stroke="${CREAM}" stroke-width="3" stroke-dasharray="7 5"/>`);
+    for (const v of peek.corners) { const p = st.vertices[v]; out.push(`<circle class="peek-corner" cx="${p.x}" cy="${p.y}" r="9" fill="rgb(217 164 65 / .35)" stroke="#d9a441" stroke-width="2.5"/>`); }
+  }
+  if (peek && peek.v !== undefined) { const p = st.vertices[peek.v]; out.push(`<circle class="peek-corner" cx="${p.x}" cy="${p.y}" r="17" fill="none" stroke="${CREAM}" stroke-width="2.5" stroke-dasharray="5 4"/>`); }
   // Targets for the current placement
   if (targets) {
     out.push('<g class="targets">');

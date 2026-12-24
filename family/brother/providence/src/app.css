@@ -420,3 +420,22 @@ button.pchip:hover { border-color: var(--pc); }
 /* Ronnie moves up top when he's talking about the hand and buttons at the bottom. */
 .tutor.top { top: calc(6.9rem + var(--fam-safe-top)); bottom: auto; }
 @media (min-width: 900px) { .tutor.top { top: 4.5rem; } }
+
+/* ---------- Cards flying to a hand or player ---------- */
+.fly { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; width: 26px; height: 26px; filter: drop-shadow(0 4px 6px rgb(0 0 0 / .55)); }
+.fly svg { display: block; }
+.caught { animation: caught .35s ease-out; }
+@keyframes caught { 40% { transform: scale(1.08); box-shadow: 0 0 0 3px var(--brass); } }
+
+/* ---------- Tap to identify ---------- */
+.peek-hex, .peek-corner { pointer-events: none; }
+.peek-corner { animation: peek 1.1s ease-in-out infinite alternate; }
+@keyframes peek { from { opacity: .55; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .peek-corner, .caught { animation: none; } }
+
+/* ---------- House rules on the new-game screen ---------- */
+.rule-row { display: flex; align-items: center; justify-content: space-between; gap: .8rem; margin-top: .5rem; }
+.rule-name { display: flex; flex-direction: column; font-weight: 700; }
+.rule-name small { font-weight: 500; color: var(--fam-ink-soft); font-size: .82rem; }
+.rule-row .seg-row { flex: none; }
+.rule-row .seg { min-width: 4.2rem; }

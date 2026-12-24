@@ -18,7 +18,7 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 let G = null;          // { st, mem, viewer, lastRound }
 let place = null;      // current placement: { kind, ids, selected, text, onConfirm, cancel }
 let botTimer = null;
-let prefs = Object.assign({ speed: 'normal', names: ['', '', '', ''], soloName: '', bots: 3, level: 'wiseguy', costOpen: null }, store.get(PREFS_KEY, {}));
+let prefs = Object.assign({ speed: 'normal', names: ['', '', '', ''], soloName: '', bots: 3, level: 'wiseguy', costOpen: null, headlines: true, hideouts: true }, store.get(PREFS_KEY, {}));
 const reduceMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* ================= Screens ================= */
@@ -51,6 +51,7 @@ function renderNewGame(mode = 'solo') {
   $('#soloName').value = prefs.soloName || '';
   for (const b of document.querySelectorAll('[data-bots]')) b.setAttribute('aria-checked', String(+b.dataset.bots === prefs.bots));
   for (const b of document.querySelectorAll('[data-level]')) b.setAttribute('aria-checked', String(b.dataset.level === prefs.level));
+  for (const b of document.querySelectorAll('[data-rule]')) b.setAttribute('aria-checked', String((b.dataset.on === '1') === (prefs[b.dataset.rule] !== false)));
   const seats = $('#seats');
   if (!seats.childElementCount) {
     const defaults = ['human', 'human', 'bot', 'empty'];
@@ -118,7 +119,7 @@ function startFromForm(ev) {
   }
   store.set(PREFS_KEY, prefs);
   const seed = (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
-  const st = E.newGame({ seed, players: seats });
+  const st = E.newGame({ seed, players: seats, options: { noHeadlines: prefs.headlines === false, noHideouts: prefs.hideouts === false } });
   G = { st, mem: st.players.map(() => ({})), viewer: null, lastRound: 0 };
   save();
   enterGame();
@@ -182,7 +183,7 @@ function renderCostCard() {
   const open = costOpen();
   el.classList.toggle('is-open', open);
   el.innerHTML = `<button type="button" class="cc-toggle" aria-expanded="${open}" data-cc>Build costs <span aria-hidden="true">${open ? '▾' : '▸'}</span></button>
-    ${open ? `<ul class="cc-list">${BUILD_ORDER.map((k) => {
+    ${open ? `<ul class="cc-list">${BUILD_ORDER.filter((k) => k !== 'hideout' || !G.st.options.noHideouts).map((k) => {
       const c = E.cost(st, k);
       const can = hand && E.hasAll(hand, c);
       return `<li class="cc-row${can ? ' can' : ''}"><span class="cc-name">${E.BUILD_NAME[k]}<small>${BUILD_GIVES[k]}</small></span><span class="cc-cost">${costChips(c, hand, 18)}</span>${can ? '<span class="fam-visually-hidden">: you can afford it</span>' : ''}</li>`;
@@ -221,7 +222,7 @@ function renderTop() {
   const h = E.headline(st);
   const chip = $('#headlineBtn');
   if (st.phase === 'setup') { chip.innerHTML = '<span class="hl-k">Setup</span><span class="hl-t">Place Tenements and Sidewalks</span>'; }
-  else chip.innerHTML = `<span class="hl-k">Round ${st.round}</span><span class="hl-t">${esc(h ? h.title : '')}</span>`;
+  else chip.innerHTML = `<span class="hl-k">Round ${st.round}</span><span class="hl-t">${esc(h ? h.title : st.options.noHeadlines ? 'No Headlines this game' : '')}</span>`;
 }
 
 function renderPlayers() {
@@ -323,7 +324,7 @@ function zoomAt(clientX, clientY, factor) {
 }
 function renderBoardNow() {
   const svg = $('#board');
-  svg.innerHTML = renderBoard(G.st, { targets: place ? { kind: place.kind, ids: place.ids } : null, selected: place ? place.selected : null });
+  svg.innerHTML = renderBoard(G.st, { targets: place ? { kind: place.kind, ids: place.ids } : null, selected: place ? place.selected : null, peek: place ? null : peek });
   applyView();
 }
 
@@ -379,12 +380,45 @@ function setupBoardInput() {
 }
 
 function onBoardTap(x, y) {
-  if (!place) return;
   const p = svgPoint(x, y);
+  if (!place) { identify(p.x, p.y); return; }
   const id = pickTarget(G.st, { kind: place.kind, ids: place.ids }, p.x, p.y);
   if (id === null) return;
   place.selected = id;
   renderBoardNow(); renderPrompt();
+}
+
+// Outside placement, a tap says what's there: a building, or a space with what it pays
+// and which of its corners are still open for a Tenement.
+let peek = null;
+function identify(x, y) {
+  const st = G.st;
+  let best = null, bd = 22;
+  for (const v of Object.keys(st.buildings)) { const c = st.vertices[v]; const d = Math.hypot(c.x - x, c.y - y); if (d < bd) { bd = d; best = +v; } }
+  clearTimeout(identify.t);
+  if (best !== null) {
+    const b = st.buildings[best], owner = st.players[b.owner];
+    const kind = b.type === 'neighborhood' ? 'Neighborhood' : 'Tenement';
+    const low = b.hideout && E.hideoutLyingLow(st, best);
+    peek = { v: best };
+    toast(`${owner.name}'s ${kind}${b.hideout ? ` with a Hideout${low ? ', lying low' : ''}` : ''} (${b.type === 'neighborhood' ? '2 points, collects 2' : '1 point, collects 1'}).`, 4200);
+  } else {
+    let hex = null, hd = 56;
+    for (const h of st.hexes) { const d = Math.hypot(h.x - x, h.y - y); if (d < hd) { hd = d; hex = h; } }
+    if (!hex) { if (peek) { peek = null; renderBoardNow(); } return; }
+    const corners = hex.vertices.filter((v) => E.vertexOpen(st, v));
+    const notes = [];
+    if (hex.id === st.rat) notes.push('The Rat is here: it pays nothing');
+    const hit = E.hexHit(st, hex.id);
+    if (hit) notes.push(`Hit by ${st.players[hit.by].name}: it pays nothing`);
+    const prot = st.protection.find((pr) => pr.hex === hex.id);
+    if (prot) notes.push(`Protected by ${st.players[prot.owner].name}`);
+    const pays = hex.res ? `pays ${RES_NAME[hex.res]} on a ${hex.num}` : 'pays nothing';
+    peek = { hex: hex.id, corners };
+    toast(`${hex.name}: ${pays}. ${corners.length ? `${plural(corners.length, 'corner')} open for a Tenement.` : 'No corners open.'}${notes.length ? ' ' + notes.join('. ') + '.' : ''}`, 4200);
+  }
+  renderBoardNow();
+  identify.t = setTimeout(() => { peek = null; if (G) renderBoardNow(); }, 3500);
 }
 
 /* ================= Placement ================= */
@@ -461,6 +495,7 @@ function after() {
   save();
   renderAll();
   rollAnim();
+  flyCards();
   newsflash();
   if (tutorCheck()) return; // Ronnie has the floor: advance runs when his tip is closed
   advance();
@@ -509,23 +544,36 @@ function passReason(w) {
   return `${st.players[w].name}'s turn.`;
 }
 
+// Bot pacing, in ms, by what comes next. Normal leaves time to see each move; after a roll,
+// a Rat move or a Hit there's an extra beat to watch the dice and the cards fly.
+const SPEED_NAME = { slow: 'Slow', normal: 'Normal', fast: 'Fast' };
+const PACE = {
+  slow: { base: 2200, setup: 1500, roll: 2000, quick: 1100, after: 1600 },
+  normal: { base: 1400, setup: 1000, roll: 1300, quick: 700, after: 1000 },
+  fast: { base: 260, setup: 160, roll: 320, quick: 160, after: 200 },
+};
 function scheduleBot() {
   if (botTimer) return;
   const st = G.st;
-  const fast = prefs.speed === 'fast';
-  let d = fast ? 220 : 750;
-  if (st.phase === 'setup') d = fast ? 150 : 450;
-  if (st.phase === 'roll') d = fast ? 300 : 950;
-  if (st.phase === 'discard' || st.phase === 'grant') d = fast ? 150 : 500;
-  botTimer = setTimeout(stepBot, d);
+  const pace = PACE[prefs.speed] || PACE.normal;
+  let d = pace.base;
+  if (st.phase === 'setup') d = pace.setup;
+  if (st.phase === 'roll') d = pace.roll;
+  if (st.phase === 'discard' || st.phase === 'grant' || st.phase === 'offer') d = pace.quick;
+  const last = G.lastBotMove;
+  if (last && (last.type === 'roll' || last.type === 'moveRat' || last.type === 'playFavor')) d += pace.after;
+  botTimer = setTimeout(stepBot, reduceMotion() && prefs.speed !== 'slow' ? Math.min(d, pace.base) : d);
 }
 function stepBot() {
   botTimer = null;
   if (!G || $('#game').hidden) return;
+  // Hold while the Headline is on screen, so nothing happens behind the paper.
+  if (!$('#newsflash').hidden) { botTimer = setTimeout(stepBot, 400); return; }
   const st = G.st;
   const w = waiting();
   if (w === null || st.players[w].kind !== 'bot') { advance(); return; }
   const a = botAction(st, w, G.mem[w]);
+  G.lastBotMove = a;
   // A bot answering a person's open offer says why, in character.
   if (a && a.type === 'answerOffer' && st.players[st.pending.from].kind === 'human') {
     const o = st.pending;
@@ -623,7 +671,7 @@ function openPlayerCard(i) {
       ${row('Hits called', `${p.hitsPlayed}${st.awards.muscle === i ? ' · holds Muscle' : p.hitsPlayed ? ` · ${Math.max(0, 3 - p.hitsPlayed)} more for Muscle` : ''}`)}
       ${row('Longest walk', `${walk} Sidewalk${walk === 1 ? '' : 's'}${st.awards.longWalk === i ? ' · holds The Long Walk' : ''}`)}
       ${row('Paid on rolls', nums.length ? nums.map((n) => `<span class="pay-num">${n}<small>×${pays[n]}</small></span>`).join(' ') : 'nothing yet')}
-      ${row('Hideouts', hideouts.length ? hideouts.map(esc).join(', ') : 'none')}
+      ${st.options.noHideouts ? '' : row('Hideouts', hideouts.length ? hideouts.map(esc).join(', ') : 'none')}
       ${row('Protection', prot ? `${esc(st.hexes[prot.hex].name)}, ${plural(Math.max(0, prot.until - st.round), 'round')} left` : 'none')}
       ${row('Trading posts', posts.length ? posts.map((pt) => `${esc(pt.name)} (${pt.type === 'any' ? '3:1' : `2:1 ${E.RES_SHORT[pt.type]}`})`).join(', ') : 'none')}
       ${row('Pieces left', `${E.LIMITS.sidewalk - E.count(st, i, 'sidewalk')} Sidewalks, ${E.LIMITS.tenement - ten} Tenements, ${E.LIMITS.neighborhood - nb} Neighborhoods`)}
@@ -632,6 +680,60 @@ function openPlayerCard(i) {
   openSheet('Player card', html);
 }
 
+
+/* ================= Card flights ================= */
+// The engine reports each card that moves (E.onCardMove); after the screen redraws, small cards
+// fly from the space, Hideout or player to the hand or player chip. A steal is public, but what was
+// taken is secret: unless you are the thief or the victim, it flies face down.
+let flights = [];
+E.onCardMove((e) => { if (G) flights.push(e); });
+const CARD_BACK = '<svg viewBox="0 0 26 26" width="26" height="26" aria-hidden="true"><rect x="3" y="1" width="20" height="24" rx="4" fill="#1d2740" stroke="#d9a441" stroke-width="2"/><path d="M8 8 L18 18 M18 8 L8 18" stroke="#d9a441" stroke-width="1.6"/></svg>';
+function boardPoint(x, y) {
+  const svg = $('#board'), m = svg.getScreenCTM();
+  if (!m) return null;
+  const pt = svg.createSVGPoint(); pt.x = x; pt.y = y;
+  const s = pt.matrixTransform(m);
+  return { x: s.x, y: s.y };
+}
+function elCenter(el) { if (!el) return null; const r = el.getBoundingClientRect(); return r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; }
+function flyEnd(p, r) {
+  if (handVisible() && G.viewer === p) { const tile = $('#hand').querySelectorAll('.card-tile')[RES.indexOf(r)]; if (tile) return { el: tile, at: elCenter(tile) }; }
+  const chip = document.querySelector(`[data-pcard="${p}"]`);
+  return { el: chip, at: elCenter(chip) };
+}
+function flyStart(from) {
+  const st = G.st;
+  if (from.hex !== undefined) return boardPoint(st.hexes[from.hex].x, st.hexes[from.hex].y);
+  if (from.v !== undefined) return boardPoint(st.vertices[from.v].x + 13, st.vertices[from.v].y + 11);
+  if (from.p !== undefined) return (G.viewer === from.p && handVisible() ? elCenter($('#hand')) : null) || elCenter(document.querySelector(`[data-pcard="${from.p}"]`));
+  return null;
+}
+function flyCards() {
+  const list = flights; flights = [];
+  if (!list.length || reduceMotion() || document.hidden || $('#game').hidden || prefs.speed === 'fast' && list.length > 12) return;
+  let i = 0;
+  const wait = $('#diceRoll').hidden ? 0 : 750; // let the dice land first
+  for (const e of list) {
+    const a = flyStart(e.from), end = flyEnd(e.to.p, e.r);
+    if (!a || !end.at) continue;
+    const secret = e.from.p !== undefined && !e.trade && !(handVisible() && (G.viewer === e.from.p || G.viewer === e.to.p));
+    for (let k = 0; k < Math.min(e.n, 3); k++, i++) {
+      const el = document.createElement('div');
+      el.className = 'fly';
+      el.innerHTML = secret ? CARD_BACK : resBadge(e.r, 26);
+      document.body.appendChild(el);
+      const dx = end.at.x - a.x, dy = end.at.y - a.y;
+      const lift = Math.min(90, 30 + Math.hypot(dx, dy) * 0.15);
+      const anim = el.animate([
+        { transform: `translate(${a.x - 13}px, ${a.y - 13}px) scale(.6)`, opacity: 0 },
+        { transform: `translate(${a.x - 13 + dx * 0.5}px, ${a.y - 13 + dy * 0.5 - lift}px) scale(1.15)`, opacity: 1, offset: 0.5 },
+        { transform: `translate(${end.at.x - 13}px, ${end.at.y - 13}px) scale(.85)`, opacity: 1 },
+      ], { duration: 750, delay: wait + i * 90, easing: 'cubic-bezier(.4,.1,.3,1)', fill: 'backwards' });
+      const done = setTimeout(() => el.remove(), wait + i * 90 + 1500); // backstop if the tab is put away mid-flight
+      anim.onfinish = () => { clearTimeout(done); el.remove(); if (end.el) { end.el.classList.remove('caught'); void end.el.offsetWidth; end.el.classList.add('caught'); } };
+    }
+  }
+}
 /* ================= Newsflash at the start of a round ================= */
 function newsflash() {
   const st = G.st;
@@ -700,9 +802,9 @@ function openBuild() {
     ['neighborhood', E.legalNeighborhoods(st, p).length && E.count(st, p, 'neighborhood') < E.LIMITS.neighborhood, 'Upgrade needs one of your Tenements', '2 points. Upgrades a Tenement.'],
     ['favor', st.favorDeck.length, 'The deck is empty', `${st.favorDeck.length} left in the deck.`],
     ['protection', E.legalProtection(st, p).length, E.protectionOf(st, p) ? 'You already protect a space' : 'Needs a space with your building', 'No Hits on that space for 3 rounds.'],
-    ['hideout', E.legalHideouts(st, p).length, E.count(st, p, 'hideout') >= 2 ? 'Two per player' : 'Needs a building without one', 'Pays on 3, 6, 8, 11. Raided on others\' 5, 9.'],
+    !st.options.noHideouts && ['hideout', E.legalHideouts(st, p).length, E.count(st, p, 'hideout') >= 2 ? 'Two per player' : 'Needs a building without one', 'Pays on 3, 6, 8, 11. Raided on others\' 5, 9.'],
   ];
-  const body = openSheet('Build', `<ul class="build-list">${rows.map(([k, legal, why, note]) => {
+  const body = openSheet('Build', `<ul class="build-list">${rows.filter(Boolean).map(([k, legal, why, note]) => {
     const c = E.cost(st, k);
     const afford = E.hasAll(pl.hand, c);
     const surcharge = Object.keys(c).some((r) => c[r] !== (E.COSTS[k][r] || 0));
@@ -959,6 +1061,7 @@ function showResults() {
 }
 function openHeadline() {
   const st = G.st, h = E.headline(st);
+  if (st.phase !== 'setup' && !h) { openSheet(`Round ${st.round}`, '<p>Headlines are off in this game: every round is an ordinary day.</p>'); return; }
   openSheet(st.phase === 'setup' ? 'Setup' : `Round ${st.round} Headline`, st.phase === 'setup'
     ? '<p>Everyone places two Tenements and two Sidewalks in snake order. The first Headline is drawn when the first round starts.</p>'
     : `<div class="paper static"><div class="paper-mast">The Providence Evening Bulletin</div><div class="paper-head">${esc(h.title)}</div><div class="paper-text">${esc(h.text)}</div></div>
@@ -968,7 +1071,7 @@ function openMenu() {
   const body = openSheet('Menu', `<div class="choice-list">
     <button class="choice" data-m="guide"><strong>How to play</strong><span>The full rules guide.</span></button>
     <button class="choice" data-m="log"><strong>Game log</strong><span>Everything that's happened.</span></button>
-    <button class="choice" data-m="speed"><strong>Bot speed: ${prefs.speed === 'fast' ? 'Fast' : 'Normal'}</strong><span>Tap to switch.</span></button>
+    <button class="choice" data-m="speed"><strong>Bot speed: ${SPEED_NAME[prefs.speed] || 'Normal'}</strong><span>Tap to switch: Slow, Normal, Fast.</span></button>
     <button class="choice" data-m="home"><strong>Save and go to the title screen</strong><span>Your game is saved after every move.</span></button>
     <button class="choice" data-m="new"><strong>Start a new game</strong><span>Ends this one.</span></button>
   </div>`);
@@ -977,7 +1080,7 @@ function openMenu() {
     const m = b.dataset.m;
     if (m === 'guide') openGuide();
     else if (m === 'log') openSheet('Game log', `<ol class="log-full">${G.st.log.slice().reverse().map((l) => `<li${l.p !== null ? ` style="--pc:${G.st.players[l.p].color}" class="has-p"` : ''}>${esc(l.text)}</li>`).join('')}</ol>`);
-    else if (m === 'speed') { prefs.speed = prefs.speed === 'fast' ? 'normal' : 'fast'; store.set(PREFS_KEY, prefs); openMenu(); }
+    else if (m === 'speed') { prefs.speed = { slow: 'normal', normal: 'fast', fast: 'slow' }[prefs.speed] || 'normal'; store.set(PREFS_KEY, prefs); openMenu(); }
     else if (m === 'home') { closeSheet(); leaveGame(); renderHome(); }
     else if (m === 'new') {
       const body2 = openSheet('Start a new game?', '<p>This game will be lost.</p><div class="sheet-actions"><button class="btn" data-n="no">Keep playing</button><button class="btn primary" data-n="yes">New game</button></div>');
@@ -1025,12 +1128,12 @@ function onTutorClick(e) {
 }
 
 /* ================= Toast ================= */
-function toast(msg) {
+function toast(msg, ms = 2600) {
   const t = $('#toast');
   t.textContent = msg;
   t.classList.add('show');
   clearTimeout(t._t);
-  t._t = setTimeout(() => t.classList.remove('show'), 2600);
+  t._t = setTimeout(() => t.classList.remove('show'), ms);
 }
 
 /* ================= Wiring ================= */
@@ -1051,6 +1154,7 @@ function wire() {
     } else startTutorial();
   });
   for (const b of document.querySelectorAll('[data-level]')) b.addEventListener('click', () => { prefs.level = b.dataset.level; renderNewGame($('#newForm').dataset.mode); });
+  for (const b of document.querySelectorAll('[data-rule]')) b.addEventListener('click', () => { prefs[b.dataset.rule] = b.dataset.on === '1'; renderNewGame($('#newForm').dataset.mode); });
   $('#players').addEventListener('click', (e) => { const b = e.target.closest('[data-pcard]'); if (b && G) openPlayerCard(+b.dataset.pcard); });
   $('#costCard').addEventListener('click', (e) => { if (!e.target.closest('[data-cc]')) return; prefs.costOpen = !costOpen(); store.set(PREFS_KEY, prefs); renderCostCard(); });
   $('#tutor').addEventListener('click', onTutorClick);

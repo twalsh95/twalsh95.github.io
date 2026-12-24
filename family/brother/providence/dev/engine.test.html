@@ -569,6 +569,71 @@ test('Every Headline has a title and a rule', () => {
 });
 
 /* ---------------------------------------------------------------- */
+// Through the real start of a round, the way a game draws it, not by calling the effect directly.
+function drawRound(st, id) {
+  st.headlineDeck = [id]; st.phase = 'main'; st.current = st.players.length - 1;
+  must(act(st, { type: 'endTurn' }));
+}
+test('Every effect Headline works when a round starts with it', () => {
+  // The Rat goes back downtown
+  let st = blank(); st.rat = st.hexes.find((h) => h.res).id;
+  drawRound(st, 'downtown'); eq(st.headline, 'downtown'); eq(st.rat, st.plaza, 'The Rat is back at Kennedy Plaza');
+  // ...and says so when it was already there
+  st = blank(); drawRound(st, 'downtown'); ok(st.log.some((l) => l.text === 'The Rat is already at Kennedy Plaza.'));
+  // Witness protection
+  st = blank(); st.hits = [{ hex: 0, by: 1, until: 99 }]; drawRound(st, 'witness'); eq(st.hits, []);
+  // WaterFire night
+  st = blank(); drawRound(st, 'waterfire'); st.players.forEach((p) => eq(handSize(p.hand), 1));
+  // Tax day
+  st = blank(); give(st, 1, { union: 8 }); give(st, 2, { union: 7 }); drawRound(st, 'taxday');
+  eq(handSize(st.players[1].hand), 7); eq(handSize(st.players[2].hand), 7);
+  // Neighborhood grant
+  st = blank(); drawRound(st, 'grant'); eq(st.phase, 'grant'); eq(st.pending.players.length, 3);
+  // Hot spots
+  st = blank(); place(st, 1, st.hexes[0].vertices[0], 'tenement', true); drawRound(st, 'hotspots'); eq(E.count(st, 1, 'hideout'), 0);
+  // The rest change costs, trades or production for the round: they only need to be the Headline.
+  for (const id of Object.keys(E.HEADLINES).filter((k) => !E.HEADLINES[k].effect)) { st = blank(); drawRound(st, id); eq(st.headline, id); eq(st.phase, 'roll', id); }
+});
+
+section('House rules');
+test('Headlines off: no Headline, ever', () => {
+  const st = newGame({ seed: 3, players: [{ name: 'A' }, { name: 'B' }, { name: 'C' }], options: { allowForcedDice: true, noHeadlines: true } });
+  st.phase = 'main'; st.round = 1; st.current = 2; st.players.forEach((p) => { p.turnNo = 1; });
+  must(act(st, { type: 'endTurn' }));
+  eq(st.round, 2); eq(st.headline, null); eq(E.headline(st), null);
+  ok(!st.log.some((l) => l.text.includes('Headline')));
+});
+test('Hideouts off: none can be built, and the Hideout-only Headlines leave the deck', () => {
+  const st = blank(); st.options.noHideouts = true; st.phase = 'main';
+  const v = st.hexes[0].vertices[0]; place(st, 0, v);
+  give(st, 0, { ties: 2, union: 2, police: 2, power: 2 });
+  eq(E.legalHideouts(st, 0), []);
+  refuse(act(st, { type: 'build', kind: 'hideout', vertex: v }));
+  I.refillHeadlines(st);
+  for (const k of E.HIDEOUT_HEADLINES) ok(!st.headlineDeck.includes(k), k + ' is out');
+  eq(st.headlineDeck.length, 53);
+});
+test('Both off: bots still finish a game', () => {
+  const st = newGame({ seed: 11, players: [0, 1, 2].map((i) => ({ name: 'B' + i, kind: 'bot' })), options: { noHeadlines: true, noHideouts: true } });
+  const mem = st.players.map(() => ({}));
+  for (let k = 0; k < 20000 && st.phase !== 'over'; k++) { const p = E.waitingOn(st); must(act(st, botAction(st, p, mem[p]))); }
+  eq(st.phase, 'over'); eq(E.count(st, 0, 'hideout') + E.count(st, 1, 'hideout') + E.count(st, 2, 'hideout'), 0);
+});
+
+section('Card moves for the screen');
+test('Production and steals report where each card came from', () => {
+  const st = blank(); const seen = []; E.onCardMove((e) => seen.push(e));
+  const hex = st.hexes.find((h) => h.res); st.hexes.forEach((h) => { h.num = h.res ? 12 : 0; }); hex.num = 6;
+  place(st, 1, hex.vertices[0]);
+  rollN(st, 6);
+  E.onCardMove(null);
+  eq(seen, [{ r: hex.res, n: 1, from: { hex: hex.id }, to: { p: 1 } }]);
+  const st2 = blank(); const seen2 = []; E.onCardMove((e) => seen2.push(e));
+  const h2 = st2.hexes.find((h) => h.res); place(st2, 1, h2.vertices[0]); give(st2, 1, { power: 1 });
+  st2.phase = 'rat'; must(act(st2, { type: 'moveRat', hex: h2.id, victim: 1 }));
+  E.onCardMove(null);
+  eq(seen2, [{ r: 'power', n: 1, from: { p: 1 }, to: { p: 0 } }]);
+});
 section('Trading and winning');
 test('Player trade moves cards both ways', () => {
   const st = blank(); st.phase = 'main';

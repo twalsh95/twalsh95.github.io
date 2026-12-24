@@ -447,7 +447,7 @@ export function botAction(st, p, mem = {}) {
   const spareFor = (kind) => { const c = cost(st, kind); return hasAll(hand, c) && RES.every((r) => sp[r] >= (c[r] || 0) || handSize(hand) > 8); };
   const hideoutOk = lv === 'rookie' ? noise(st, p, 'ho') < 0.35 && hasAll(hand, cost(st, 'hideout'))
     : spareFor('hideout') || (pr.risk >= 1.5 && hasAll(hand, cost(st, 'hideout')) && handSize(hand) >= 6);
-  const abstain = (st.options.noHideout || []).includes(p); // balance runs only
+  const abstain = st.options.noHideouts || (st.options.noHideout || []).includes(p); // noHideout: balance runs only
   if (hideoutOk && !abstain && count(st, p, 'hideout') < LIMITS.hideout && myVP <= WIN_VP - 3) {
     const spots = buildingsOf(st, p).filter((b) => !b.hideout);
     if (spots.length) return { type: 'build', kind: 'hideout', vertex: spots.sort((a, c) => vertexValue(st, p, c.v) - vertexValue(st, p, a.v))[0].v };

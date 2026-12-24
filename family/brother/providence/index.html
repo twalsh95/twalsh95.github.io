@@ -67,6 +67,23 @@
         <button type="button" role="radio" class="seg" data-level="kingpin" aria-checked="false">Kingpin<small>Plays to win</small></button>
       </div>
     </div>
+    <div class="field"><span id="rulesLabel">House rules</span>
+      <div class="rule-row">
+        <span class="rule-name" id="ruleHl">Headlines<small>A news event every round</small></span>
+        <div class="seg-row" role="radiogroup" aria-labelledby="ruleHl">
+          <button type="button" role="radio" class="seg" data-rule="headlines" data-on="1" aria-checked="true">On</button>
+          <button type="button" role="radio" class="seg" data-rule="headlines" data-on="0" aria-checked="false">Off</button>
+        </div>
+      </div>
+      <div class="rule-row">
+        <span class="rule-name" id="ruleHo">Hideouts<small>Side businesses that pay, get raided, get busted</small></span>
+        <div class="seg-row" role="radiogroup" aria-labelledby="ruleHo">
+          <button type="button" role="radio" class="seg" data-rule="hideouts" data-on="1" aria-checked="true">On</button>
+          <button type="button" role="radio" class="seg" data-rule="hideouts" data-on="0" aria-checked="false">Off</button>
+        </div>
+      </div>
+      <p class="hint">Turn both off for the plainest game: build, trade, roll, and watch out for The Rat.</p>
+    </div>
     <button class="btn primary big wide" type="submit">Start the game</button>
   </form>
 </section>

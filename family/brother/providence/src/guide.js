@@ -23,6 +23,15 @@ export function guideHTML() {
 </ul>
 </section>
 
+<section id="g-house">
+<h3>House rules and handy taps</h3>
+<ul>
+  <li><strong>Headlines</strong> and <strong>Hideouts</strong> can each be turned off when you start a new game. With both off, it's the plainest game: build, trade, roll, and watch out for The Rat.</li>
+  <li><strong>Tap the board</strong> to see what's there: whose building it is, or what a space pays and which of its corners are still open for a Tenement.</li>
+  <li><strong>Bot speed</strong> (Slow, Normal, Fast) is in the menu.</li>
+</ul>
+</section>
+
 <section id="g-res">
 <h3>Resources</h3>
 <p>The city has 19 spaces. Each one is a real Providence neighborhood, renamed at random every game, and produces one resource.</p>

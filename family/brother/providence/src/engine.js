@@ -246,9 +246,16 @@ export function newGame({ seed, players, options = {} }) {
   return st;
 }
 
+// Game switches in st.options, chosen at setup: noHeadlines (no Headline each round),
+// noHideouts (no Hideouts, and no Hideout-only Headlines). Both off is the plainest game.
+export const HIDEOUT_HEADLINES = ['feds', 'sting', 'hotspots'];
 function refillHeadlines(st) {
   const deck = [];
-  for (const [k, h] of Object.entries(HEADLINES)) for (let i = 0; i < (h.copies || 1); i++) deck.push(k);
+  // With Hideouts off, the Hideout-only cards (Feds, Undercover sting, Hot spots) stay out of the deck.
+  for (const [k, h] of Object.entries(HEADLINES)) {
+    if (st.options.noHideouts && HIDEOUT_HEADLINES.includes(k)) continue;
+    for (let i = 0; i < (h.copies || 1); i++) deck.push(k);
+  }
   st.headlineDeck = shuffle(st, deck);
 }
 
@@ -308,7 +315,7 @@ export function tradeRate(st, p, r) {
   return rate;
 }
 
-function vertexOpen(st, v) {
+export function vertexOpen(st, v) {
   if (st.buildings[v]) return false;
   return !st.vertices[v].adj.some((a) => st.buildings[a]);
 }
@@ -337,7 +344,7 @@ export function legalTenements(st, p) {
 export function legalSidewalks(st, p) { return st.edges.filter((e) => canSidewalkAt(st, p, e.id)).map((e) => e.id); }
 export function legalNeighborhoods(st, p) { return buildingsOf(st, p).filter((b) => b.type === 'tenement').map((b) => b.v); }
 export function legalHideouts(st, p) {
-  if (count(st, p, 'hideout') >= LIMITS.hideout) return [];
+  if (st.options.noHideouts || count(st, p, 'hideout') >= LIMITS.hideout) return [];
   return buildingsOf(st, p).filter((b) => !b.hideout).map((b) => b.v);
 }
 export function legalProtection(st, p) {
@@ -432,10 +439,17 @@ function randomCard(st, hand) {
   for (const r of RES) { if (k < hand[r]) return r; k -= hand[r]; }
   return null;
 }
+// Card movements for the screen to animate. Not part of the game state: only a listener sees them.
+// emit({ r, n, from: { hex } | { v } | { p }, to: { p } })
+let fxListener = null;
+export function onCardMove(fn) { fxListener = fn; }
+function emit(e) { if (fxListener && e.n > 0) fxListener(e); }
+
 function steal(st, thief, victim) {
   const r = randomCard(st, st.players[victim].hand);
   if (!r) return null;
   st.players[victim].hand[r]--; st.players[thief].hand[r]++;
+  emit({ r, n: 1, from: { p: victim }, to: { p: thief } });
   return r;
 }
 function bankRandom(st) { return randomCard(st, st.bank); }
@@ -461,6 +475,7 @@ function beginRound(st) {
   const ending = st.protection.filter((pr) => st.round >= pr.until);
   for (const pr of ending) log(st, `${st.players[pr.owner].name}'s Protection on ${st.hexes[pr.hex].name} runs out.`, pr.owner);
   st.protection = st.protection.filter((pr) => !ending.includes(pr));
+  if (st.options.noHeadlines) { st.headline = null; return; }
   if (!st.headlineDeck.length) { refillHeadlines(st); log(st, 'The Headlines deck is reshuffled.'); }
   st.headline = st.headlineDeck.pop();
   const h = HEADLINES[st.headline];
@@ -471,6 +486,7 @@ function beginRound(st) {
 function applyHeadline(st, h) {
   if (h.effect === 'ratHome') {
     if (st.rat !== st.plaza) { st.rat = st.plaza; log(st, 'The Rat goes back to Kennedy Plaza.'); }
+    else log(st, 'The Rat is already at Kennedy Plaza.');
   } else if (h.effect === 'liftHits') {
     if (st.hits.length) log(st, `${st.hits.length} Hit${st.hits.length > 1 ? 's are' : ' is'} lifted.`);
     st.hits = [];
@@ -501,6 +517,7 @@ function applyHeadline(st, h) {
 function produce(st, roll) {
   const h = headline(st);
   const claims = {}; // r -> {p: n}
+  const from = []; // where each claim came from, for the screen
   for (const hex of st.hexes) {
     if (hex.num !== roll || !hex.res) continue;
     if (hex.id === st.rat) { log(st, `${hex.name} produces nothing: The Rat is there.`); continue; }
@@ -514,6 +531,7 @@ function produce(st, roll) {
       const n = (b.type === 'neighborhood' ? 2 : 1) * mult;
       claims[hex.res] = claims[hex.res] || {};
       claims[hex.res][b.owner] = (claims[hex.res][b.owner] || 0) + n;
+      from.push({ r: hex.res, hex: hex.id, p: b.owner, n });
     }
   }
   if (h && h.prod) {
@@ -531,6 +549,8 @@ function produce(st, roll) {
     else { log(st, `The bank is out of ${RES_NAME[r]}: nobody collects it.`); continue; }
     owners.forEach((o) => { const n = gains[o][r]; if (n) addCard(st, o, r, n); });
   }
+  const left = gains.map((g) => ({ ...g }));
+  for (const f of from) { const n = Math.min(f.n, left[f.p][f.r]); left[f.p][f.r] -= n; emit({ r: f.r, n, from: { hex: f.hex }, to: { p: f.p } }); }
   gains.forEach((g, i) => { if (handSize(g)) log(st, `${st.players[i].name} collects ${fmtCards(g)}.`, i); });
 }
 // The rule: a Hideout on a corner of a space under a Hit lies low. It pays nothing and can't be raided.
@@ -562,7 +582,8 @@ function hideoutRoll(st, roll) {
           const n = liveHideouts(st, i);
           if (n < all) log(st, `${st.players[i].name}'s Hideout${all - n > 1 ? 's lie' : ' lies'} low: too much heat nearby.`, i);
           const got = emptyHand();
-          for (let k = 0; k < n; k++) { const r = bankRandom(st); if (r) { addCard(st, i, r); got[r]++; st.stats.hideoutPay[i]++; } }
+          const live = buildingsOf(st, i).filter((b) => b.hideout && !hideoutHot(st, b.v));
+          for (let k = 0; k < n; k++) { const r = bankRandom(st); if (r) { addCard(st, i, r); got[r]++; st.stats.hideoutPay[i]++; emit({ r, n: 1, from: { v: live[k] ? live[k].v : live[0].v }, to: { p: i } }); } }
           if (handSize(got)) log(st, `${st.players[i].name}'s Hideout${n > 1 ? 's pay' : ' pays'} ${fmtCards(got)}.`, i);
         });
       }
@@ -743,6 +764,7 @@ function dispatch(st, a, p) {
       if (!RES.every((r) => pl.hand[r] >= (give[r] || 0))) return fail(`${pl.name} doesn't have those cards.`);
       if (!RES.every((r) => o.hand[r] >= (get[r] || 0))) return fail(`${o.name} doesn't have those cards.`);
       for (const r of RES) { pl.hand[r] += (get[r] || 0) - (give[r] || 0); o.hand[r] += (give[r] || 0) - (get[r] || 0); }
+      for (const r of RES) { emit({ r, n: give[r] || 0, from: { p }, to: { p: a.other }, trade: true }); emit({ r, n: get[r] || 0, from: { p: a.other }, to: { p }, trade: true }); }
       log(st, `${pl.name} trades ${fmtCards(give)} to ${o.name} for ${fmtCards(get)}.`, p);
       return OK;
     }
@@ -827,6 +849,7 @@ function closeOffer(st, other) {
   st.pending = null; st.phase = 'main';
   if (!RES.every((r) => pl.hand[r] >= o.give[r]) || !RES.every((r) => ot.hand[r] >= o.get[r])) { log(st, 'The deal falls through.'); return; }
   for (const r of RES) { pl.hand[r] += o.get[r] - o.give[r]; ot.hand[r] += o.give[r] - o.get[r]; }
+  for (const r of RES) { emit({ r, n: o.give[r], from: { p: o.from }, to: { p: other }, trade: true }); emit({ r, n: o.get[r], from: { p: other }, to: { p: o.from }, trade: true }); }
   st.stats.offersTaken = (st.stats.offersTaken || 0) + 1;
   log(st, `${pl.name} trades ${fmtCards(o.give)} to ${ot.name} for ${fmtCards(o.get)}.`, o.from);
 }
@@ -889,6 +912,7 @@ function build(st, p, a) {
       return OK;
     }
     case 'hideout': {
+      if (st.options.noHideouts) return fail('Hideouts are off in this game.');
       const b = st.buildings[a.vertex];
       if (!b || b.owner !== p) return fail('Build a Hideout on your own Tenement or Neighborhood.');
       if (b.hideout) return fail('That building already has a Hideout.');

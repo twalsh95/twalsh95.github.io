@@ -35,7 +35,7 @@ export const TIPS = [
   },
   {
     id: 'headline',
-    when: (c) => c.st.round >= 1,
+    when: (c) => c.st.round >= 1 && !!c.st.headline,
     text: `Every round the paper prints a <strong>Headline</strong>. Strikes, plow contracts, feds sniffin' around.
       Tap it up top to read it again. Me? I don't talk to the papers. Or the cops. <em>Ever.</em> Why would ya even ask that?`,
   },
@@ -89,7 +89,7 @@ export const TIPS = [
   },
   {
     id: 'hideout', at: 'top',
-    when: (c) => c.st.round >= 5 && c.st.phase === 'main' && mine(c),
+    when: (c) => !c.st.options.noHideouts && c.st.round >= 5 && c.st.phase === 'main' && mine(c),
     text: `Got spare cards? Open a <strong>Hideout</strong> on one of your buildings. It pays ya a random card whenever anybody rolls 3, 6, 8 or 11.
       But when somebody else rolls 5 or 9, they raid ya. And if <em>you</em> roll 2 or 12, one gets busted.
       Hit lands next door? Your Hideout lies low: no pay, but no raids neither.
